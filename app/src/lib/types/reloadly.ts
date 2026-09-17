@@ -40,3 +40,25 @@ export interface ReloadlyOperator {
   logoUrls: string[];
   country: { isoName: string; name: string };
 }
+
+/**
+ * Mirrors the fields Reloadly returns from GET /billers (Utility Payments
+ * API, type=TV_BILL_PAYMENT — see https://developers.reloadly.com/utilities-api).
+ * This is a DIFFERENT API/audience than ReloadlyOperator above (Topups API)
+ * — same client id/secret, different OAuth audience/host (see
+ * backend/src/services/reloadlyClient.ts's reloadlyUtilitiesRequest).
+ * Kept as a hand-written subset, same as ReloadlyOperator.
+ */
+export interface ReloadlyBiller {
+  id: number;
+  name: string;
+  serviceType?: string;
+  countryCode: string;
+  /** Local-currency transaction limits, when Reloadly provides them for this biller. */
+  minLocalTransactionAmount?: number | null;
+  maxLocalTransactionAmount?: number | null;
+  /** USD transaction limits (what this app actually charges, since it calls with useLocalAmount=false). */
+  minTransactionAmount?: number | null;
+  maxTransactionAmount?: number | null;
+  localTransactionCurrencyCode?: string | null;
+}

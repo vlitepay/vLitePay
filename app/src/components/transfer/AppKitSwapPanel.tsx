@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
+import { useAccount, useDisconnect } from "wagmi";
 import { ArrowDownUp, Info, Loader2 } from "lucide-react";
 import { APPKIT_SWAP_TOKENS, AppKitSwapToken, TOKENS } from "@/lib/constants";
 import { TokenIcon } from "@/components/TokenIcon";
@@ -11,6 +12,18 @@ import { formatTokenAmount } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { ReceiptCard } from "@/components/ReceiptCard";
+
+// Substrings (matched case-insensitively) that mean the Circle session/
+// device-registration expired or was rejected — never shown to the user
+// verbatim (e.g. never "Provided device ID is not found in the system.").
+// Display-only: this doesn't change what error the swap hook actually
+// throws or how quoting/execution behave, just how that one message reads.
+const SESSION_EXPIRED_SUBSTRINGS = ["device id is not found", "deviceid", "401", "unauthorized", "invalid user token", "session expired"];
+
+function isSessionExpiredError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return SESSION_EXPIRED_SUBSTRINGS.some((s) => lower.includes(s));
+}
 
 /**
  * Circle App Kit Swap (docs: https://docs.arc.network/app-kit/swap) — the
@@ -33,6 +46,31 @@ export function AppKitSwapPanel() {
   const { balances, refetch: refetchBalances } = useTokenBalances();
   const { quote, quoting, getQuote, executeSwap, swapping, error, result, reset } = useAppKitSwap();
   const markFirstActionComplete = useVLiteStore((s) => s.markFirstActionComplete);
+
+  // Same sign-out logic as the header account menu's "Sign out" (see
+  // WalletConnectButton.tsx's handleLogout) — kept here rather than shared,
+  // since this is only reachable from the one optional tap target below and
+  // touches none of the actual session-refresh internals.
+  const { isConnected } = useAccount();
+  const { disconnect } = useDisconnect();
+  const authMethod = useVLiteStore((s) => s.authMethod);
+  const clearAuth = useVLiteStore((s) => s.clearAuth);
+  function handleSignOut() {
+    if (isConnected) disconnect();
+    if (authMethod === "circle-email") clearAuth();
+  }
+
+  function renderSwapError() {
+    if (!error) return null;
+    if (isSessionExpiredError(error)) {
+      return (
+        <button onClick={handleSignOut} className="text-sm text-danger underline text-left">
+          Session expired. Sign in again.
+        </button>
+      );
+    }
+    return <p className="text-sm text-danger">{error}</p>;
+  }
 
   const [fromToken, setFromToken] = useState<AppKitSwapToken>("USDC");
   const [toToken, setToToken] = useState<AppKitSwapToken>("EURC");
@@ -125,7 +163,7 @@ export function AppKitSwapPanel() {
         <Loader2 className="mx-auto animate-spin text-vlite-cyan" size={32} />
         <h2 className="font-display text-lg font-semibold">Confirming swap</h2>
         <p className="text-sm text-ink-muted">Approve the request in your wallet, then wait for it to confirm on-chain.</p>
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {renderSwapError()}
         {error && (
           <button onClick={() => reset()} className="btn-vlite-secondary mx-auto !py-2 text-sm">
             Start over
@@ -252,7 +290,7 @@ export function AppKitSwapPanel() {
         </div>
       )}
 
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {renderSwapError()}
 
       {!quote ? (
         <button onClick={handleGetQuote} disabled={!canQuote || quoting} className="btn-vlite-primary w-full">

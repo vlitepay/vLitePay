@@ -21,6 +21,24 @@ function GoogleIcon({ size = 17 }: { size?: number }) {
   );
 }
 
+/**
+ * wagmi's raw `useConnect()` error for WalletConnect/injected connectors is
+ * developer-facing (e.g. it can include a "Version: x.y.z" viem library
+ * signature buried in the message) — never shown to the user verbatim.
+ * Email and Google's own error states (emailError/googleError) are
+ * completely separate and untouched by this.
+ */
+function describeConnectError(err: Error): string {
+  const message = err.message.toLowerCase();
+  if (message.includes("rejected") || message.includes("denied")) {
+    return "Connection cancelled. Try again when you're ready.";
+  }
+  if (message.includes("connection request reset") || message.includes("reset")) {
+    return "Connection was reset. Tap WalletConnect and try again.";
+  }
+  return "Couldn't connect. Try again.";
+}
+
 export function ConnectScreen() {
   const { connectors, connect, connectAsync, isPending, error: connectError } = useConnect();
   const setAuth = useVLiteStore((s) => s.setAuth);
@@ -210,7 +228,7 @@ export function ConnectScreen() {
                   </button>
                 ))}
 
-                {connectError && <p className="text-xs text-danger mt-1">{connectError.message}</p>}
+                {connectError && <p className="text-xs text-danger mt-1">{describeConnectError(connectError)}</p>}
               </motion.div>
             ) : (
               <motion.div

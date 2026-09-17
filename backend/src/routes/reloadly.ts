@@ -1,6 +1,6 @@
 import { Router } from "express";
 import crypto from "crypto";
-import { reloadlyRequest } from "../services/reloadlyClient.js";
+import { reloadlyRequest, reloadlyUtilitiesRequest } from "../services/reloadlyClient.js";
 import { verifyTopupPayment, TopupVerificationError } from "../lib/chain.js";
 import { claimTxHash, redeemTxHash, releaseTxHash } from "../lib/topupGuard.js";
 
@@ -134,6 +134,213 @@ reloadlyRouter.get("/topup/:transactionId/status", async (req, res) => {
     res.json(result);
   } catch (err: any) {
     res.status(502).json({ error: "Failed to fetch topup status", detail: err?.response?.data ?? err.message });
+  }
+});
+
+/**
+ * --- TV bill payments (Reloadly Utility Payments API) ---
+ *
+ * A completely separate Reloadly API/audience from everything above (which
+ * is all the Topups API) — see reloadlyUtilitiesRequest in
+ * reloadlyClient.ts. Same client id/secret, different OAuth audience/host
+ * (RELOADLY_UTILITIES_AUDIENCE, sandbox: utilities-sandbox.reloadly.com).
+ * Reuses the SAME on-chain verification/replay-guard/poll pattern as the
+ * airtime routes above — no new contract, no new payment mechanism.
+ */
+
+/**
+ * GET /airtime/tv/billers?countryCode=NG — lists TV billers for a country.
+ * An empty array is an expected, valid response (not an error) for a
+ * country the sandbox has no TV billers for — the frontend uses that to
+ * hide the TV tab rather than showing an error state.
+ */
+reloadlyRouter.get("/tv/billers", async (req, res) => {
+  try {
+    const { countryCode } = req.query;
+    if (!countryCode) return res.status(400).json({ error: "countryCode is required" });
+
+    const billers = await reloadlyUtilitiesRequest("get", `/billers?type=TV_BILL_PAYMENT&countryISOCode=${countryCode}`);
+    // Same normalization as GET /operators above — Reloadly returns either
+    // a bare array or { content: [...] } depending on endpoint/version.
+    const list = Array.isArray(billers) ? billers : (billers as any)?.content ?? [];
+    res.json(list);
+  } catch (err: any) {
+    res.status(502).json({ error: "Failed to fetch TV billers", detail: err?.response?.data ?? err.message });
+  }
+});
+
+/**
+ * POST /airtime/tv/pay
+ * Body: { billerId, subscriberAccountNumber, amount, tokenSymbol,
+ *         tokenAmount, vlitePayTxHash }
+ *
+ * Exactly the same on-chain-payment-first pattern as POST /airtime/topup
+ * above: verify the direct ERC20 transfer to treasury on-chain, claim the
+ * tx hash for replay protection, THEN call Reloadly — never the reverse.
+ * Reloadly is paid out of its own separate prepaid balance, not from this
+ * transaction; the amount/fee stay in the treasury either way.
+ */
+reloadlyRouter.post("/tv/pay", async (req, res) => {
+  try {
+    const { billerId, subscriberAccountNumber, amount, tokenSymbol, tokenAmount, vlitePayTxHash } = req.body;
+
+    if (!billerId || !subscriberAccountNumber || !amount) {
+      return res.status(400).json({ error: "billerId, subscriberAccountNumber, amount are required" });
+    }
+    if (!tokenSymbol || !tokenAmount || !vlitePayTxHash) {
+      return res.status(400).json({ error: "tokenSymbol, tokenAmount, and vlitePayTxHash are required" });
+    }
+
+    try {
+      await verifyTopupPayment({ txHash: vlitePayTxHash, tokenSymbol, tokenAmount });
+    } catch (err: any) {
+      const message = err instanceof TopupVerificationError ? err.message : "Could not verify payment on-chain";
+      return res.status(402).json({ error: message });
+    }
+
+    if (!claimTxHash(vlitePayTxHash)) {
+      return res.status(409).json({ error: "This payment has already been used for a top-up" });
+    }
+
+    try {
+      const result = await reloadlyUtilitiesRequest("post", "/pay", {
+        subscriberAccountNumber,
+        amount,
+        billerId,
+        useLocalAmount: false,
+        referenceId: vlitePayTxHash,
+      });
+
+      redeemTxHash(vlitePayTxHash);
+      res.json(result);
+    } catch (err: any) {
+      // Reloadly failed after a verified payment — release the claim so the
+      // same (already-paid) transaction can be retried instead of being
+      // permanently stuck.
+      releaseTxHash(vlitePayTxHash);
+      throw err;
+    }
+  } catch (err: any) {
+    res.status(502).json({ error: "TV bill payment failed", detail: err?.response?.data ?? err.message });
+  }
+});
+
+/**
+ * GET /airtime/tv/:transactionId/status — polls Reloadly Utility Payments'
+ * own transaction endpoint, same idea as GET
+ * /airtime/topup/:transactionId/status above but on the utilities audience.
+ */
+reloadlyRouter.get("/tv/:transactionId/status", async (req, res) => {
+  try {
+    const { transactionId } = req.params;
+    if (!transactionId) return res.status(400).json({ error: "transactionId is required" });
+
+    const result = await reloadlyUtilitiesRequest("get", `/transactions/${transactionId}`);
+    res.json(result);
+  } catch (err: any) {
+    res.status(502).json({ error: "Failed to fetch TV payment status", detail: err?.response?.data ?? err.message });
+  }
+});
+
+/**
+ * --- Electricity bill payments (same Utility Payments API as TV above) ---
+ *
+ * Identical shape to the TV routes above — same audience, same on-chain
+ * verify/claim/pay/redeem pattern, same status-poll pattern — just
+ * type=ELECTRICITY_BILL_PAYMENT and its own path prefix so it can be hidden
+ * independently on the frontend (unlike TV, which is always shown; an
+ * empty Electricity billers list DOES hide that tab — see
+ * hooks/useReloadlyElectricityBillers.ts).
+ */
+
+/**
+ * GET /airtime/electricity/billers?countryCode=NG — lists electricity
+ * billers (discos) for a country. An empty array is a valid response, not
+ * an error — used by the frontend to hide the Electricity tab for a
+ * country with none configured in the sandbox.
+ */
+reloadlyRouter.get("/electricity/billers", async (req, res) => {
+  try {
+    const { countryCode } = req.query;
+    if (!countryCode) return res.status(400).json({ error: "countryCode is required" });
+
+    const billers = await reloadlyUtilitiesRequest("get", `/billers?type=ELECTRICITY_BILL_PAYMENT&countryISOCode=${countryCode}`);
+    // Same { content: [...] } page-object normalization as GET /tv/billers
+    // above — Reloadly returns either a bare array or a paged object
+    // depending on endpoint/version.
+    const list = Array.isArray(billers) ? billers : (billers as any)?.content ?? [];
+    res.json(list);
+  } catch (err: any) {
+    res.status(502).json({ error: "Failed to fetch electricity billers", detail: err?.response?.data ?? err.message });
+  }
+});
+
+/**
+ * POST /airtime/electricity/pay
+ * Body: { billerId, subscriberAccountNumber, amount, tokenSymbol,
+ *         tokenAmount, vlitePayTxHash }
+ *
+ * subscriberAccountNumber here is the meter/account number. Exactly the
+ * same on-chain-payment-first pattern as POST /airtime/tv/pay above.
+ */
+reloadlyRouter.post("/electricity/pay", async (req, res) => {
+  try {
+    const { billerId, subscriberAccountNumber, amount, tokenSymbol, tokenAmount, vlitePayTxHash } = req.body;
+
+    if (!billerId || !subscriberAccountNumber || !amount) {
+      return res.status(400).json({ error: "billerId, subscriberAccountNumber, amount are required" });
+    }
+    if (!tokenSymbol || !tokenAmount || !vlitePayTxHash) {
+      return res.status(400).json({ error: "tokenSymbol, tokenAmount, and vlitePayTxHash are required" });
+    }
+
+    try {
+      await verifyTopupPayment({ txHash: vlitePayTxHash, tokenSymbol, tokenAmount });
+    } catch (err: any) {
+      const message = err instanceof TopupVerificationError ? err.message : "Could not verify payment on-chain";
+      return res.status(402).json({ error: message });
+    }
+
+    if (!claimTxHash(vlitePayTxHash)) {
+      return res.status(409).json({ error: "This payment has already been used for a top-up" });
+    }
+
+    try {
+      const result = await reloadlyUtilitiesRequest("post", "/pay", {
+        subscriberAccountNumber,
+        amount,
+        billerId,
+        useLocalAmount: false,
+        referenceId: vlitePayTxHash,
+      });
+
+      redeemTxHash(vlitePayTxHash);
+      res.json(result);
+    } catch (err: any) {
+      // Reloadly failed after a verified payment — release the claim so the
+      // same (already-paid) transaction can be retried instead of being
+      // permanently stuck.
+      releaseTxHash(vlitePayTxHash);
+      throw err;
+    }
+  } catch (err: any) {
+    res.status(502).json({ error: "Electricity bill payment failed", detail: err?.response?.data ?? err.message });
+  }
+});
+
+/**
+ * GET /airtime/electricity/:transactionId/status — same idea as GET
+ * /airtime/tv/:transactionId/status above, same utilities audience.
+ */
+reloadlyRouter.get("/electricity/:transactionId/status", async (req, res) => {
+  try {
+    const { transactionId } = req.params;
+    if (!transactionId) return res.status(400).json({ error: "transactionId is required" });
+
+    const result = await reloadlyUtilitiesRequest("get", `/transactions/${transactionId}`);
+    res.json(result);
+  } catch (err: any) {
+    res.status(502).json({ error: "Failed to fetch electricity payment status", detail: err?.response?.data ?? err.message });
   }
 });
 

@@ -41,3 +41,55 @@ export async function reloadlyRequest<T = any>(method: "get" | "post", path: str
   });
   return data;
 }
+
+let cachedUtilitiesToken: { accessToken: string; expiresAt: number } | null = null;
+
+/**
+ * Same client-credentials OAuth flow as getAccessToken() above — same
+ * RELOADLY_CLIENT_ID/RELOADLY_CLIENT_SECRET — but scoped to the Utility
+ * Payments API audience (TV bill payments) instead of the Topups audience.
+ * Reloadly issues a distinct token per audience, so this is cached
+ * separately from cachedToken above.
+ */
+async function getUtilitiesAccessToken(): Promise<string> {
+  if (cachedUtilitiesToken && cachedUtilitiesToken.expiresAt > Date.now() + 30_000) {
+    return cachedUtilitiesToken.accessToken;
+  }
+
+  const { data } = await axios.post(process.env.RELOADLY_AUTH_URL!, {
+    client_id: process.env.RELOADLY_CLIENT_ID,
+    client_secret: process.env.RELOADLY_CLIENT_SECRET,
+    grant_type: "client_credentials",
+    audience: process.env.RELOADLY_UTILITIES_AUDIENCE,
+  });
+
+  cachedUtilitiesToken = {
+    accessToken: data.access_token,
+    expiresAt: Date.now() + data.expires_in * 1000,
+  };
+
+  return cachedUtilitiesToken.accessToken;
+}
+
+/**
+ * Same shape as reloadlyRequest() above, but against the Reloadly Utility
+ * Payments API (billers/pay/transactions — TV bill payments) instead of
+ * the Topups API. RELOADLY_UTILITIES_AUDIENCE doubles as both the OAuth
+ * audience and the API base URL, the same way RELOADLY_AUDIENCE and
+ * RELOADLY_BASE_URL are the same sandbox host for topups above. Utility
+ * Payments doesn't use the topups-v1 media type, so Accept is plain JSON.
+ */
+export async function reloadlyUtilitiesRequest<T = any>(method: "get" | "post", path: string, body?: any): Promise<T> {
+  const token = await getUtilitiesAccessToken();
+  const { data } = await axios.request<T>({
+    method,
+    url: `${process.env.RELOADLY_UTILITIES_AUDIENCE}${path}`,
+    data: body,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+  });
+  return data;
+}

@@ -237,6 +237,7 @@ export const AIRTIME_COUNTRIES = [
   { code: "KE", label: "Kenya", flag: "🇰🇪" },
   { code: "GH", label: "Ghana", flag: "🇬🇭" },
   { code: "US", label: "United States", flag: "🇺🇸" },
+  { code: "ML", label: "Mali", flag: "🇲🇱" },
 ] as const;
 
 /** How many offer ids to probe when browsing — testnet-scale multicall, replaced by a subgraph later. */

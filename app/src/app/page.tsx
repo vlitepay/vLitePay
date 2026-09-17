@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import { PortfolioChart } from "@/components/PortfolioChart";
+import { HomePromoCarousel } from "@/components/HomePromoCarousel";
 import { GetStartedCard } from "@/components/GetStartedCard";
 import { BalanceList } from "@/components/BalanceList";
 import { QuickActions } from "@/components/QuickActions";
@@ -107,6 +108,8 @@ export default function HomePage() {
           hidden={portfolioHidden}
           onToggleHidden={togglePortfolioHidden}
         />
+
+        <HomePromoCarousel />
 
         <GetStartedCard />
 

@@ -110,7 +110,7 @@ export function WalletConnectButton() {
                   className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-danger hover:bg-white/40 dark:hover:bg-white/5 transition"
                 >
                   <LogOut size={15} />
-                  Disconnect
+                  Sign out
                 </button>
               </div>
             </motion.div>

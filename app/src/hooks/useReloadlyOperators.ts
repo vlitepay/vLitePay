@@ -26,7 +26,7 @@ export function useReloadlyOperators(countryCode: string) {
         if (!cancelled) setOperators(list);
       } catch (err: any) {
         if (!cancelled) {
-          setError("Couldn't load network operators — is the backend running and RELOADLY_CLIENT_ID/SECRET set?");
+          setError("Top Up is temporary offline. Will be back soon.");
           setOperators([]);
         }
       } finally {

@@ -11,11 +11,17 @@ import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
 import { useAirtimeFee } from "@/hooks/useAirtimeFee";
 import { useAirtimePurchase, AirtimePurchaseResult } from "@/hooks/useAirtimePurchase";
+import { useTvBillPurchase, TvBillPurchaseResult } from "@/hooks/useTvBillPurchase";
+import { useElectricityBillPurchase, ElectricityBillPurchaseResult } from "@/hooks/useElectricityBillPurchase";
 import { useReloadlyStatusPoll } from "@/hooks/useReloadlyStatus";
 import { useReloadlyOperators } from "@/hooks/useReloadlyOperators";
-import { ReloadlyOperator } from "@/lib/types/reloadly";
-import { AirtimeDataToggle } from "@/components/airtime/AirtimeDataToggle";
+import { useReloadlyTvBillers } from "@/hooks/useReloadlyTvBillers";
+import { useReloadlyElectricityBillers } from "@/hooks/useReloadlyElectricityBillers";
+import { ReloadlyOperator, ReloadlyBiller } from "@/lib/types/reloadly";
+import { CategoryTabs, TopupCategory } from "@/components/airtime/CategoryTabs";
 import { OperatorSelector } from "@/components/airtime/OperatorSelector";
+import { TvBillerSelector } from "@/components/airtime/TvBillerSelector";
+import { ElectricityBillerSelector } from "@/components/airtime/ElectricityBillerSelector";
 import { PackageGrid } from "@/components/airtime/PackageGrid";
 import { TokenIcon } from "@/components/TokenIcon";
 import { ReceiptCard, ReceiptStatus } from "@/components/ReceiptCard";
@@ -25,6 +31,12 @@ import { notify } from "@/lib/notify";
 import { useVLiteStore } from "@/store/useVLiteStore";
 
 const PAYABLE_TOKENS: TokenSymbol[] = ["USDC", "EURC"];
+
+function maskAccountNumber(value: string) {
+  const digits = value.trim();
+  if (digits.length <= 4) return digits;
+  return `${"•".repeat(digits.length - 4)}${digits.slice(-4)}`;
+}
 
 export default function TopUpPage() {
   const { address } = useAccount();
@@ -44,6 +56,19 @@ export default function TopUpPage() {
   const [token, setToken] = useState<TokenSymbol>("USDC");
   const [purchaseResult, setPurchaseResult] = useState<AirtimePurchaseResult | null>(null);
   const [purchasedLabel, setPurchasedLabel] = useState<{ phone: string; operator: string; mode: "airtime" | "data"; amount: number } | null>(null);
+
+  // --- Category tabs (Airtime | Data | TV) ---
+  // `category` is the tab selection; `mode` above is untouched and still
+  // drives the entire airtime/data pay/poll/receipt path exactly as it did
+  // before — selecting the Airtime/Data tab just keeps `mode` in sync with
+  // it. TV is a fully separate branch below with its own state, purchase
+  // hook, and receipt.
+  const [category, setCategory] = useState<TopupCategory>("airtime");
+
+  function handleCategoryChange(next: TopupCategory) {
+    setCategory(next);
+    if (next === "airtime" || next === "data") setMode(next);
+  }
 
   const { operators, loading: operatorsLoading, error: operatorsError } = useReloadlyOperators(country);
 
@@ -146,6 +171,203 @@ export default function TopUpPage() {
     setAmount(null);
   }
 
+  // --- TV (Reloadly Utility Payments API — separate from everything above) ---
+  const { billers, loading: billersLoading, error: billersError } = useReloadlyTvBillers(country);
+  // TV tab is always shown now — an empty/failed billers list for this
+  // country is communicated inline (TvBillerSelector's own empty state),
+  // not by hiding the tab. See useReloadlyTvBillers.ts for the console log
+  // of the /tv/billers request URL + response status.
+
+  const [selectedBiller, setSelectedBiller] = useState<ReloadlyBiller | null>(null);
+  const [subscriberAccountNumber, setSubscriberAccountNumber] = useState("");
+  const [tvAmount, setTvAmount] = useState<number | null>(null);
+  const { purchase: purchaseTv, busy: tvBusy, error: tvError, step: tvStep } = useTvBillPurchase();
+  const [tvPurchaseResult, setTvPurchaseResult] = useState<TvBillPurchaseResult | null>(null);
+  const [tvPurchasedLabel, setTvPurchasedLabel] = useState<{ biller: string; account: string; amount: number } | null>(null);
+
+  useEffect(() => {
+    setSelectedBiller(null);
+    setSubscriberAccountNumber("");
+    setTvAmount(null);
+  }, [country]);
+
+  useEffect(() => {
+    if (tvError) {
+      notify({ category: "airtime", title: "TV bill payment failed", message: tvError, href: "/topup" });
+    }
+  }, [tvError]);
+
+  const tvNumericUsd = tvAmount ?? 0;
+  // No fee line for TV — the total charged is exactly the bill amount.
+  const tvTotalTokenAmount = tokenPrice > 0 ? tvNumericUsd / tokenPrice : 0;
+  const tvValid =
+    !!selectedBiller && tvNumericUsd > 0 && subscriberAccountNumber.trim().length >= 4 && tvTotalTokenAmount <= (balances[token] ?? 0);
+
+  async function handleTvSubmit() {
+    if (!selectedBiller) return;
+    const tokenUnits = parseUnits(tvTotalTokenAmount.toFixed(TOKENS[token].decimals), TOKENS[token].decimals);
+    const result = await purchaseTv({
+      tokenSymbol: token,
+      tokenAmount: tokenUnits,
+      billerId: selectedBiller.id,
+      amount: tvNumericUsd,
+      subscriberAccountNumber: subscriberAccountNumber.trim(),
+    });
+    if (result) {
+      setTvPurchaseResult(result);
+      setTvPurchasedLabel({ biller: selectedBiller.name, account: subscriberAccountNumber.trim(), amount: tvNumericUsd });
+      markFirstActionComplete();
+      notify({
+        category: "airtime",
+        title: "TV bill payment submitted",
+        message: `$${tvNumericUsd.toFixed(2)} to ${selectedBiller.name} is confirmed on-chain and sent to the provider.`,
+        href: "/topup",
+      });
+    }
+  }
+
+  const { status: tvReloadlyStatus } = useReloadlyStatusPoll(
+    tvPurchaseResult?.transactionId ?? null,
+    tvPurchaseResult?.status ?? null,
+    "tv"
+  );
+
+  const tvReceiptStatus: ReceiptStatus =
+    tvReloadlyStatus === "SUCCESSFUL" ? "success" : tvReloadlyStatus === "FAILED" || tvReloadlyStatus === "REFUNDED" ? "failed" : "pending";
+
+  useEffect(() => {
+    if (!tvPurchaseResult) return;
+    if (tvReceiptStatus === "success") {
+      notify({
+        category: "airtime",
+        title: "TV bill paid",
+        message: `${tvPurchasedLabel?.biller ?? "Your biller"} confirmed the payment.`,
+        href: "/topup",
+      });
+    } else if (tvReceiptStatus === "failed") {
+      notify({
+        category: "airtime",
+        title: "TV bill payment failed",
+        message: "The biller couldn't complete this payment after your payment was confirmed on-chain.",
+        href: "/topup",
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tvReceiptStatus]);
+
+  function resetTv() {
+    setTvPurchaseResult(null);
+    setTvPurchasedLabel(null);
+    setTvAmount(null);
+  }
+
+  // --- Electricity (same Utility Payments API as TV, different type=) ---
+  const { billers: electricityBillers, loading: electricityBillersLoading, error: electricityBillersError } = useReloadlyElectricityBillers(country);
+  // Unlike TV, an empty/unconfirmed Electricity billers list DOES hide the
+  // tab — only shown once confirmed non-empty for this country.
+  const showElectricity = !electricityBillersLoading && electricityBillers.length > 0;
+
+  // If the country changes out from under an active Electricity tab into
+  // one with no billers, fall back to Airtime rather than leaving
+  // Electricity selected with nothing to show and a hidden tab to get back
+  // with.
+  useEffect(() => {
+    if (category === "electricity" && !electricityBillersLoading && electricityBillers.length === 0) {
+      setCategory("airtime");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [country, electricityBillersLoading, electricityBillers.length]);
+
+  const [selectedElectricityBiller, setSelectedElectricityBiller] = useState<ReloadlyBiller | null>(null);
+  const [meterNumber, setMeterNumber] = useState("");
+  const [electricityAmount, setElectricityAmount] = useState<number | null>(null);
+  const { purchase: purchaseElectricity, busy: electricityBusy, error: electricityError, step: electricityStep } = useElectricityBillPurchase();
+  const [electricityPurchaseResult, setElectricityPurchaseResult] = useState<ElectricityBillPurchaseResult | null>(null);
+  const [electricityPurchasedLabel, setElectricityPurchasedLabel] = useState<{ biller: string; account: string; amount: number } | null>(null);
+
+  useEffect(() => {
+    setSelectedElectricityBiller(null);
+    setMeterNumber("");
+    setElectricityAmount(null);
+  }, [country]);
+
+  useEffect(() => {
+    if (electricityError) {
+      notify({ category: "airtime", title: "Electricity bill payment failed", message: electricityError, href: "/topup" });
+    }
+  }, [electricityError]);
+
+  const electricityNumericUsd = electricityAmount ?? 0;
+  // No fee line for electricity — the total charged is exactly the bill amount.
+  const electricityTotalTokenAmount = tokenPrice > 0 ? electricityNumericUsd / tokenPrice : 0;
+  const electricityValid =
+    !!selectedElectricityBiller &&
+    electricityNumericUsd > 0 &&
+    meterNumber.trim().length >= 4 &&
+    electricityTotalTokenAmount <= (balances[token] ?? 0);
+
+  async function handleElectricitySubmit() {
+    if (!selectedElectricityBiller) return;
+    const tokenUnits = parseUnits(electricityTotalTokenAmount.toFixed(TOKENS[token].decimals), TOKENS[token].decimals);
+    const result = await purchaseElectricity({
+      tokenSymbol: token,
+      tokenAmount: tokenUnits,
+      billerId: selectedElectricityBiller.id,
+      amount: electricityNumericUsd,
+      subscriberAccountNumber: meterNumber.trim(),
+    });
+    if (result) {
+      setElectricityPurchaseResult(result);
+      setElectricityPurchasedLabel({ biller: selectedElectricityBiller.name, account: meterNumber.trim(), amount: electricityNumericUsd });
+      markFirstActionComplete();
+      notify({
+        category: "airtime",
+        title: "Electricity bill payment submitted",
+        message: `$${electricityNumericUsd.toFixed(2)} to ${selectedElectricityBiller.name} is confirmed on-chain and sent to the provider.`,
+        href: "/topup",
+      });
+    }
+  }
+
+  const { status: electricityReloadlyStatus } = useReloadlyStatusPoll(
+    electricityPurchaseResult?.transactionId ?? null,
+    electricityPurchaseResult?.status ?? null,
+    "electricity"
+  );
+
+  const electricityReceiptStatus: ReceiptStatus =
+    electricityReloadlyStatus === "SUCCESSFUL"
+      ? "success"
+      : electricityReloadlyStatus === "FAILED" || electricityReloadlyStatus === "REFUNDED"
+        ? "failed"
+        : "pending";
+
+  useEffect(() => {
+    if (!electricityPurchaseResult) return;
+    if (electricityReceiptStatus === "success") {
+      notify({
+        category: "airtime",
+        title: "Electricity bill paid",
+        message: `${electricityPurchasedLabel?.biller ?? "Your biller"} confirmed the payment.`,
+        href: "/topup",
+      });
+    } else if (electricityReceiptStatus === "failed") {
+      notify({
+        category: "airtime",
+        title: "Electricity bill payment failed",
+        message: "The biller couldn't complete this payment after your payment was confirmed on-chain.",
+        href: "/topup",
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [electricityReceiptStatus]);
+
+  function resetElectricity() {
+    setElectricityPurchaseResult(null);
+    setElectricityPurchasedLabel(null);
+    setElectricityAmount(null);
+  }
+
   if (purchaseResult && purchasedLabel) {
     const modeLabel = purchasedLabel.mode === "data" ? "Data" : "Airtime";
     return (
@@ -189,10 +411,90 @@ export default function TopUpPage() {
     );
   }
 
+  if (tvPurchaseResult && tvPurchasedLabel) {
+    return (
+      <div className="mt-4">
+        <ReceiptCard
+          status={tvReceiptStatus}
+          title={
+            tvReceiptStatus === "pending"
+              ? "TV bill payment submitted"
+              : tvReceiptStatus === "success"
+                ? "TV bill paid"
+                : "TV bill payment failed"
+          }
+          subtitle={
+            tvReceiptStatus === "pending"
+              ? `Waiting for ${tvPurchasedLabel.biller} to confirm.`
+              : tvReceiptStatus === "success"
+                ? `${tvPurchasedLabel.biller} confirmed the payment.`
+                : undefined
+          }
+          rows={[
+            { label: "Biller", value: tvPurchasedLabel.biller },
+            { label: "Account", value: maskAccountNumber(tvPurchasedLabel.account), mono: true },
+            { label: "Amount", value: `$${tvPurchasedLabel.amount.toFixed(2)}` },
+            ...(tvPurchaseResult.transactionId
+              ? [{ label: "Reloadly transaction", value: tvPurchaseResult.transactionId, mono: true }]
+              : []),
+            { label: "Chain transaction", value: tvPurchaseResult.hash, mono: true },
+          ]}
+          footerNote={
+            tvReceiptStatus === "failed"
+              ? "Your on-chain crypto payment was already confirmed. Contact support with the transaction details above — a refund may be needed since the payment didn't go through."
+              : undefined
+          }
+          onDone={resetTv}
+          doneLabel="Pay another bill"
+        />
+      </div>
+    );
+  }
+
+  if (electricityPurchaseResult && electricityPurchasedLabel) {
+    return (
+      <div className="mt-4">
+        <ReceiptCard
+          status={electricityReceiptStatus}
+          title={
+            electricityReceiptStatus === "pending"
+              ? "Electricity bill payment submitted"
+              : electricityReceiptStatus === "success"
+                ? "Electricity bill paid"
+                : "Electricity bill payment failed"
+          }
+          subtitle={
+            electricityReceiptStatus === "pending"
+              ? `Waiting for ${electricityPurchasedLabel.biller} to confirm.`
+              : electricityReceiptStatus === "success"
+                ? `${electricityPurchasedLabel.biller} confirmed the payment.`
+                : undefined
+          }
+          rows={[
+            { label: "Biller", value: electricityPurchasedLabel.biller },
+            { label: "Meter / account", value: maskAccountNumber(electricityPurchasedLabel.account), mono: true },
+            { label: "Amount", value: `$${electricityPurchasedLabel.amount.toFixed(2)}` },
+            ...(electricityPurchaseResult.transactionId
+              ? [{ label: "Reloadly transaction", value: electricityPurchaseResult.transactionId, mono: true }]
+              : []),
+            { label: "Chain transaction", value: electricityPurchaseResult.hash, mono: true },
+          ]}
+          footerNote={
+            electricityReceiptStatus === "failed"
+              ? "Your on-chain crypto payment was already confirmed. Contact support with the transaction details above — a refund may be needed since the payment didn't go through."
+              : undefined
+          }
+          onDone={resetElectricity}
+          doneLabel="Pay another bill"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 animate-slide-up">
       <h1 className="font-display text-xl font-semibold flex items-center gap-2">
-        <Smartphone size={20} className="text-vlite-gold" />     
+        <Smartphone size={20} className="text-vlite-gold" /> Airtime &amp; Data
       </h1>
 
       <div className="glass-panel p-5 space-y-4">
@@ -211,87 +513,231 @@ export default function TopUpPage() {
           </select>
         </div>
 
-        <AirtimeDataToggle value={mode} onChange={setMode} />
+        <CategoryTabs value={category} onChange={handleCategoryChange} showTv showElectricity={showElectricity} />
 
-        <div>
-          <label className="text-xs text-ink-muted mb-1.5 block">Network operator</label>
-          <OperatorSelector
-            operators={filteredOperators}
-            loading={operatorsLoading}
-            error={operatorsError}
-            selectedId={selectedOperator?.id ?? null}
-            onSelect={setSelectedOperator}
-          />
-        </div>
+        {category === "tv" ? (
+          <>
+            <div>
+              <label className="text-xs text-ink-muted mb-1.5 block">TV biller</label>
+              <TvBillerSelector
+                billers={billers}
+                loading={billersLoading}
+                error={billersError}
+                selectedId={selectedBiller?.id ?? null}
+                onSelect={setSelectedBiller}
+              />
+            </div>
 
-        <div>
-          <label className="text-xs text-ink-muted">Phone number</label>
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+234 801 234 5678"
-            className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
-          />
-          <RecentSuggestions values={recentPhones} onSelect={setPhone} />
-        </div>
+            <div>
+              <label className="text-xs text-ink-muted">Smartcard / IUC number</label>
+              <input
+                value={subscriberAccountNumber}
+                onChange={(e) => setSubscriberAccountNumber(e.target.value)}
+                placeholder="1234567890"
+                className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+              />
+            </div>
 
-        <div>
-          <label className="text-xs text-ink-muted mb-1.5 block">{mode === "data" ? "Data package" : "Amount"}</label>
-          <PackageGrid
-            key={selectedOperator?.id ?? "none"}
-            operator={selectedOperator}
-            selectedAmount={amount}
-            onSelect={setAmount}
-            token={token}
-            tokenPrice={tokenPrice}
-            feeBps={feeBps}
-          />
-        </div>
+            <div>
+              <label className="text-xs text-ink-muted">Amount (USD)</label>
+              <input
+                type="number"
+                value={tvAmount ?? ""}
+                onChange={(e) => setTvAmount(e.target.value ? Number(e.target.value) : null)}
+                placeholder="10.00"
+                min={0}
+                className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+              />
+            </div>
 
-        <div>
-          <label className="text-xs text-ink-muted mb-1.5 block">Pay with</label>
-          <div className="grid grid-cols-2 gap-2">
-            {PAYABLE_TOKENS.map((t) => (
-              <button
-                key={t}
-                onClick={() => setToken(t)}
-                className={clsx(
-                  "rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
-                  token === t ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
-                )}
-              >
-                <TokenIcon symbol={t} size={16} />
-                {t}
-              </button>
-            ))}
-          </div>
-        </div>
+            <div>
+              <label className="text-xs text-ink-muted mb-1.5 block">Pay with</label>
+              <div className="grid grid-cols-2 gap-2">
+                {PAYABLE_TOKENS.map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => setToken(t)}
+                    className={clsx(
+                      "rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
+                      token === t ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
+                    )}
+                  >
+                    <TokenIcon symbol={t} size={16} />
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 space-y-1.5 text-sm">
-          <div className="flex justify-between">
-            <span className="text-ink-muted">{mode === "data" ? "Package amount" : "Top-up amount"}</span>
-            <span className="stat-mono">${numericUsd.toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
-            <span className="stat-mono">${fee.toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between font-semibold border-t border-white/15 dark:border-white/5 pt-1.5">
-            <span>Total charged</span>
-            <span className="stat-mono">{formatTokenAmount(totalTokenAmount, token)} {token}</span>
-          </div>
-          <p className="text-xs text-ink-muted">Your {token} balance: {formatTokenAmount(balances[token] ?? 0, token)}</p>
-        </div>
+            <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 space-y-1.5 text-sm">
+              <div className="flex justify-between font-semibold">
+                <span>Total charged</span>
+                <span className="stat-mono">{formatTokenAmount(tvTotalTokenAmount, token)} {token}</span>
+              </div>
+              <p className="text-xs text-ink-muted">Your {token} balance: {formatTokenAmount(balances[token] ?? 0, token)}</p>
+            </div>
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+            {tvError && <p className="text-sm text-danger">{tvError}</p>}
 
-        <button onClick={handleSubmit} disabled={!valid || busy} className="btn-vlite-primary w-full">
-          {busy ? (step === "paying" ? "Confirming payment…" : "Contacting provider…") : mode === "data" ? "Buy data" : "Buy airtime"}
-        </button>
+            <button onClick={handleTvSubmit} disabled={!tvValid || tvBusy} className="btn-vlite-primary w-full">
+              {tvBusy ? (tvStep === "paying" ? "Confirming payment…" : "Contacting provider…") : "Pay TV bill"}
+            </button>
+          </>
+        ) : category === "electricity" ? (
+          <>
+            <div>
+              <label className="text-xs text-ink-muted mb-1.5 block">Electricity biller</label>
+              <ElectricityBillerSelector
+                billers={electricityBillers}
+                loading={electricityBillersLoading}
+                error={electricityBillersError}
+                selectedId={selectedElectricityBiller?.id ?? null}
+                onSelect={setSelectedElectricityBiller}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-ink-muted">Meter / account number</label>
+              <input
+                value={meterNumber}
+                onChange={(e) => setMeterNumber(e.target.value)}
+                placeholder="1234567890"
+                className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-ink-muted">Amount (USD)</label>
+              <input
+                type="number"
+                value={electricityAmount ?? ""}
+                onChange={(e) => setElectricityAmount(e.target.value ? Number(e.target.value) : null)}
+                placeholder="10.00"
+                min={0}
+                className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-ink-muted mb-1.5 block">Pay with</label>
+              <div className="grid grid-cols-2 gap-2">
+                {PAYABLE_TOKENS.map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => setToken(t)}
+                    className={clsx(
+                      "rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
+                      token === t ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
+                    )}
+                  >
+                    <TokenIcon symbol={t} size={16} />
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 space-y-1.5 text-sm">
+              <div className="flex justify-between font-semibold">
+                <span>Total charged</span>
+                <span className="stat-mono">{formatTokenAmount(electricityTotalTokenAmount, token)} {token}</span>
+              </div>
+              <p className="text-xs text-ink-muted">Your {token} balance: {formatTokenAmount(balances[token] ?? 0, token)}</p>
+            </div>
+
+            {electricityError && <p className="text-sm text-danger">{electricityError}</p>}
+
+            <button onClick={handleElectricitySubmit} disabled={!electricityValid || electricityBusy} className="btn-vlite-primary w-full">
+              {electricityBusy
+                ? electricityStep === "paying"
+                  ? "Confirming payment…"
+                  : "Contacting provider…"
+                : "Pay electricity bill"}
+            </button>
+          </>
+        ) : (
+          <>
+            <div>
+              <label className="text-xs text-ink-muted mb-1.5 block">Network operator</label>
+              <OperatorSelector
+                operators={filteredOperators}
+                loading={operatorsLoading}
+                error={operatorsError}
+                selectedId={selectedOperator?.id ?? null}
+                onSelect={setSelectedOperator}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-ink-muted">Phone number</label>
+              <input
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+234 801 234 5678"
+                className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+              />
+              <RecentSuggestions values={recentPhones} onSelect={setPhone} />
+            </div>
+
+            <div>
+              <label className="text-xs text-ink-muted mb-1.5 block">{mode === "data" ? "Data package" : "Amount"}</label>
+              <PackageGrid
+                key={selectedOperator?.id ?? "none"}
+                operator={selectedOperator}
+                selectedAmount={amount}
+                onSelect={setAmount}
+                token={token}
+                tokenPrice={tokenPrice}
+                feeBps={feeBps}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-ink-muted mb-1.5 block">Pay with</label>
+              <div className="grid grid-cols-2 gap-2">
+                {PAYABLE_TOKENS.map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => setToken(t)}
+                    className={clsx(
+                      "rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
+                      token === t ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
+                    )}
+                  >
+                    <TokenIcon symbol={t} size={16} />
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 space-y-1.5 text-sm">
+              <div className="flex justify-between">
+                <span className="text-ink-muted">{mode === "data" ? "Package amount" : "Top-up amount"}</span>
+                <span className="stat-mono">${numericUsd.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
+                <span className="stat-mono">${fee.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-semibold border-t border-white/15 dark:border-white/5 pt-1.5">
+                <span>Total charged</span>
+                <span className="stat-mono">{formatTokenAmount(totalTokenAmount, token)} {token}</span>
+              </div>
+              <p className="text-xs text-ink-muted">Your {token} balance: {formatTokenAmount(balances[token] ?? 0, token)}</p>
+            </div>
+
+            {error && <p className="text-sm text-danger">{error}</p>}
+
+            <button onClick={handleSubmit} disabled={!valid || busy} className="btn-vlite-primary w-full">
+              {busy ? (step === "paying" ? "Confirming payment…" : "Contacting provider…") : mode === "data" ? "Buy data" : "Buy airtime"}
+            </button>
+          </>
+        )}
       </div>
 
       <p className="text-[11px] text-ink-muted text-center px-6">
-        Sandbox mode — no real airtime or data is delivered on Arc Testnet.
+        Sandbox mode — no real airtime, data, TV, or electricity bill payments are delivered on Arc Testnet.
       </p>
     </div>
   );
