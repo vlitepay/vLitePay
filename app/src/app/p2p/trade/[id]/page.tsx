@@ -32,7 +32,7 @@ export default function TradeDetailPage() {
 
   const { trade, timeRemainingSec, refetch } = useTrade(tradeId);
   const { hasRated, refetch: refetchRated } = useHasRated(trade ? BigInt(tradeId) : null);
-  const { markFiatSent, releaseFunds, cancelTrade, busy, confirming, error } = useEscrowActions();
+  const { markFiatSent, releaseFunds, cancelTrade, busy, busyAction, confirming, error } = useEscrowActions();
   const setActiveTradeId = useVLiteStore((s) => s.setActiveTradeId);
   const markFirstActionComplete = useVLiteStore((s) => s.markFirstActionComplete);
 
@@ -188,22 +188,43 @@ export default function TradeDetailPage() {
 
       {error && <p className="text-sm text-danger text-center">{error}</p>}
 
-      {/* --- Role-based actions --- */}
+      {/* --- Role-based actions ---
+          markFiatSent/releaseFunds/cancelTrade all share one
+          useEscrowActions() instance above, so busy/confirming alone would
+          light up every button whenever ANY of the three is running. Each
+          button below gates on busyAction === its own action name too, so
+          e.g. clicking "I have sent the fiat" never makes Cancel show
+          "Cancelling…" or go disabled, and vice versa. Raise a dispute
+          (DisputeModal) and the rating flow (RatingModal) each already call
+          their own separate useEscrowActions() instance, so they were
+          already isolated from this and needed no change. */}
       {trade.status === TradeStatus.Locked && myRole === "buyer" && (
-        <button onClick={() => handleAction("markFiatSent")} disabled={busy} className="btn-vlite-primary w-full">
-          {confirming ? "Confirming on-chain…" : busy ? "Submitting…" : "I have sent the fiat"}
+        <button
+          onClick={() => handleAction("markFiatSent")}
+          disabled={busy && busyAction === "markFiatSent"}
+          className="btn-vlite-primary w-full"
+        >
+          {busy && busyAction === "markFiatSent" ? (confirming ? "Confirming on-chain…" : "Submitting…") : "I have sent the fiat"}
         </button>
       )}
 
       {trade.status === TradeStatus.FiatMarked && myRole === "seller" && (
-        <button onClick={() => handleAction("release")} disabled={busy} className="btn-vlite-primary w-full">
-          {confirming ? "Confirming on-chain…" : busy ? "Releasing…" : "Release funds"}
+        <button
+          onClick={() => handleAction("release")}
+          disabled={busy && busyAction === "releaseFunds"}
+          className="btn-vlite-primary w-full"
+        >
+          {busy && busyAction === "releaseFunds" ? (confirming ? "Confirming on-chain…" : "Releasing…") : "Release funds"}
         </button>
       )}
 
       {trade.status === TradeStatus.Locked && myRole && (
-        <button onClick={() => handleAction("cancel")} disabled={busy} className="btn-vlite-secondary w-full">
-          {confirming ? "Confirming on-chain…" : busy ? "Cancelling…" : "Cancel trade"}
+        <button
+          onClick={() => handleAction("cancel")}
+          disabled={busy && busyAction === "cancelTrade"}
+          className="btn-vlite-secondary w-full"
+        >
+          {busy && busyAction === "cancelTrade" ? (confirming ? "Confirming on-chain…" : "Cancelling…") : "Cancel trade"}
         </button>
       )}
 

@@ -10,6 +10,16 @@
        component using font-sans/font-mono, need no changes. */
     --font-inter: "Inter", system-ui, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+    /* Light-mode secondary/muted text — darker than the dark-mode value
+       below for readability against the light background; see
+       tailwind.config.ts's ink.muted. */
+    --ink-muted: #5A5F72;
+  }
+
+  .dark {
+    /* Exact original shared value, unchanged, so dark mode's muted text
+       looks pixel-identical to before this change. */
+    --ink-muted: #8A8FA3;
   }
 
   body {
@@ -41,13 +51,17 @@
 }
 
 @layer components {
-  /* Glassmorphism surface used for all elevated cards / panels */
+  /* Glassmorphism surface used for all elevated cards / panels.
+     Light-mode border strengthened from white/40 to black/10 — a white
+     border has no contrast against an already-light background no matter
+     its opacity; a soft dark hairline actually separates the card edge
+     from the page. Dark mode's white/10 border is unchanged. */
   .glass-panel {
-    @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-lg border border-white/40 dark:border-white/10 shadow-card dark:shadow-card-dark rounded-3xl;
+    @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-lg border border-black/10 dark:border-white/10 shadow-card dark:shadow-card-dark rounded-3xl;
   }
 
   .glass-panel-flush {
-    @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-lg border border-white/40 dark:border-white/10;
+    @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-lg border border-black/10 dark:border-white/10;
   }
 
   /* Primary CTA — bold gradient with a soft glow, matches the logo's V gradient */

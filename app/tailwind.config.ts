@@ -22,12 +22,21 @@ const config: Config = {
           dark: "#0B0E1A",
           "dark-raised": "#131728",
           "dark-glass": "rgba(19, 23, 40, 0.55)",
-          "light-glass": "rgba(255, 255, 255, 0.55)",
+          // Light-mode glass fill only — bumped from 0.55 to 0.82 so cards
+          // read as distinct surfaces against the light mesh background
+          // instead of washing out to near-white-on-white. Dark-glass above
+          // is untouched.
+          "light-glass": "rgba(255, 255, 255, 0.82)",
         },
         ink: {
           light: "#0B0E1A",
           dark: "#F4F5FA",
-          muted: "#8A8FA3",
+          // Scheme-aware via CSS var (see globals.css): light mode gets a
+          // darker, more readable muted gray; dark mode keeps the exact
+          // original #8A8FA3 value unchanged. Every existing
+          // text-ink-muted usage across the app picks this up automatically
+          // — no component changes needed.
+          muted: "var(--ink-muted)",
         },
         success: "#22C55E",
         danger: "#F43F5E",

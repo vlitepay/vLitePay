@@ -26,13 +26,14 @@ import { AuthSync } from "@/components/auth/AuthSync";
 export const metadata: Metadata = {
   title: "vLitePay — Borderless P2P Finance",
   description: "Send stablecoins, trade P2P for local fiat, and top up your phone — powered by USDC.",
-  icons: { icon: "/brand/vlitepay-mark.png", apple: "/brand/vlitepay-mark.png" },
+  icons: { icon: "/logo.png", apple: "/logo.png" },
 };
 
 export const viewport: Viewport = {
   themeColor: "#0B0E1A",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

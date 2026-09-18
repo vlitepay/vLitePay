@@ -23,11 +23,24 @@ export function useEscrowActions() {
   const { writeContractAsync } = useWriteContract();
   const publicClient = usePublicClient();
   const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function run<T>(fn: () => Promise<T>): Promise<T | null> {
+  /**
+   * `actionName` is additive, purely for consumers that call more than one
+   * of this hook's actions from the SAME hook instance (see
+   * app/p2p/trade/[id]/page.tsx, which calls markFiatSent/releaseFunds/
+   * cancelTrade all from one useEscrowActions() call) and need each
+   * button's busy/confirming text isolated to its own action rather than
+   * all three lighting up together. Consumers that don't pass it (or that
+   * each call their own separate useEscrowActions() instance, like
+   * DisputeModal/RatingModal already do) are completely unaffected — busy/
+   * confirming/error behave exactly as before.
+   */
+  async function run<T>(fn: () => Promise<T>, actionName?: string): Promise<T | null> {
     setBusy(true);
+    setBusyAction(actionName ?? null);
     setError(null);
     try {
       return await fn();
@@ -42,6 +55,7 @@ export function useEscrowActions() {
       return null;
     } finally {
       setBusy(false);
+      setBusyAction(null);
       setConfirming(false);
     }
   }
@@ -114,7 +128,7 @@ export function useEscrowActions() {
       });
       await confirm(hash);
       return hash;
-    });
+    }, "markFiatSent");
   }
 
   async function releaseFunds(tradeId: bigint) {
@@ -127,7 +141,7 @@ export function useEscrowActions() {
       });
       await confirm(hash);
       return hash;
-    });
+    }, "releaseFunds");
   }
 
   async function cancelTrade(tradeId: bigint) {
@@ -140,7 +154,7 @@ export function useEscrowActions() {
       });
       await confirm(hash);
       return hash;
-    });
+    }, "cancelTrade");
   }
 
   async function raiseDispute(tradeId: bigint, evidenceURI: string) {
@@ -171,6 +185,7 @@ export function useEscrowActions() {
 
   return {
     busy,
+    busyAction,
     confirming,
     error,
     approveToken,
