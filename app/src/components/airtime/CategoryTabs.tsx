@@ -8,12 +8,13 @@ const LABELS: Record<TopupCategory, string> = { airtime: "Airtime", data: "Data"
 
 /**
  * Category tabs for the Top Up page — was previously just the 2-way
- * AirtimeDataToggle (airtime/data), then TV was added as an always-shown
- * third tab. Electricity is a fourth tab with a DIFFERENT visibility rule
- * than TV: hidden per-country when that country has no electricity billers
- * (see useReloadlyElectricityBillers.ts) rather than always shown — TV's
- * own empty state is communicated inline instead (see TvBillerSelector.tsx),
- * which stays unchanged here.
+ * AirtimeDataToggle (airtime/data), then TV and Electricity were added.
+ * Both are always shown regardless of whether the selected country has any
+ * billers — an empty/failed billers list is communicated inline instead
+ * (see TvBillerSelector.tsx / ElectricityBillerSelector.tsx), never by
+ * hiding the tab. showTv/showElectricity are kept as props (rather than
+ * hardcoded) so a real future reason to hide one doesn't require touching
+ * this component again — both call sites currently just pass `true`.
  */
 export function CategoryTabs({
   value,

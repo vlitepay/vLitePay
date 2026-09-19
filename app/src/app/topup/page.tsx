@@ -263,20 +263,9 @@ export default function TopUpPage() {
 
   // --- Electricity (same Utility Payments API as TV, different type=) ---
   const { billers: electricityBillers, loading: electricityBillersLoading, error: electricityBillersError } = useReloadlyElectricityBillers(country);
-  // Unlike TV, an empty/unconfirmed Electricity billers list DOES hide the
-  // tab — only shown once confirmed non-empty for this country.
-  const showElectricity = !electricityBillersLoading && electricityBillers.length > 0;
-
-  // If the country changes out from under an active Electricity tab into
-  // one with no billers, fall back to Airtime rather than leaving
-  // Electricity selected with nothing to show and a hidden tab to get back
-  // with.
-  useEffect(() => {
-    if (category === "electricity" && !electricityBillersLoading && electricityBillers.length === 0) {
-      setCategory("airtime");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [country, electricityBillersLoading, electricityBillers.length]);
+  // Always shown, same as TV — an empty/failed billers list for this
+  // country is communicated inline (ElectricityBillerSelector's own empty
+  // state), not by hiding the tab.
 
   const [selectedElectricityBiller, setSelectedElectricityBiller] = useState<ReloadlyBiller | null>(null);
   const [meterNumber, setMeterNumber] = useState("");
@@ -513,7 +502,7 @@ export default function TopUpPage() {
           </select>
         </div>
 
-        <CategoryTabs value={category} onChange={handleCategoryChange} showTv showElectricity={showElectricity} />
+        <CategoryTabs value={category} onChange={handleCategoryChange} showTv showElectricity />
 
         {category === "tv" ? (
           <>

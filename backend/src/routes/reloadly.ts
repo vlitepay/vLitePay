@@ -150,22 +150,30 @@ reloadlyRouter.get("/topup/:transactionId/status", async (req, res) => {
 
 /**
  * GET /airtime/tv/billers?countryCode=NG — lists TV billers for a country.
- * An empty array is an expected, valid response (not an error) for a
- * country the sandbox has no TV billers for — the frontend uses that to
- * hide the TV tab rather than showing an error state.
+ * An empty array is a valid Reloadly response for a country with none
+ * configured — the frontend always shows the TV tab either way and
+ * displays that inline, never hides it. A FAILED request (bad token, wrong
+ * audience, network error, etc.) is a different thing and is surfaced with
+ * Reloadly's real status/body below rather than folded into the same
+ * generic message as "just empty".
  */
 reloadlyRouter.get("/tv/billers", async (req, res) => {
-  try {
-    const { countryCode } = req.query;
-    if (!countryCode) return res.status(400).json({ error: "countryCode is required" });
+  const { countryCode } = req.query;
+  const url = `/billers?type=TV_BILL_PAYMENT&countryISOCode=${countryCode}`;
+  if (!countryCode) return res.status(400).json({ error: "countryCode is required" });
 
-    const billers = await reloadlyUtilitiesRequest("get", `/billers?type=TV_BILL_PAYMENT&countryISOCode=${countryCode}`);
-    // Same normalization as GET /operators above — Reloadly returns either
-    // a bare array or { content: [...] } depending on endpoint/version.
+  try {
+    const billers = await reloadlyUtilitiesRequest("get", url);
+    // Reloadly's GET /billers returns { content: Biller[] } (a paged
+    // object) — also accept a bare array in case that ever changes.
     const list = Array.isArray(billers) ? billers : (billers as any)?.content ?? [];
+    console.log(`[reloadly] GET ${url} -> 200, content.length=${list.length}`);
     res.json(list);
   } catch (err: any) {
-    res.status(502).json({ error: "Failed to fetch TV billers", detail: err?.response?.data ?? err.message });
+    const status = err?.response?.status ?? null;
+    const detail = err?.response?.data ?? err.message;
+    console.log(`[reloadly] GET ${url} -> ${status ?? "network error"}`, detail);
+    res.status(502).json({ error: "Failed to fetch TV billers", status, detail });
   }
 });
 
@@ -247,31 +255,32 @@ reloadlyRouter.get("/tv/:transactionId/status", async (req, res) => {
  *
  * Identical shape to the TV routes above — same audience, same on-chain
  * verify/claim/pay/redeem pattern, same status-poll pattern — just
- * type=ELECTRICITY_BILL_PAYMENT and its own path prefix so it can be hidden
- * independently on the frontend (unlike TV, which is always shown; an
- * empty Electricity billers list DOES hide that tab — see
- * hooks/useReloadlyElectricityBillers.ts).
+ * type=ELECTRICITY_BILL_PAYMENT and its own path prefix. Electricity is now
+ * always shown too, same as TV — see app/topup/page.tsx.
  */
 
 /**
  * GET /airtime/electricity/billers?countryCode=NG — lists electricity
  * billers (discos) for a country. An empty array is a valid response, not
- * an error — used by the frontend to hide the Electricity tab for a
- * country with none configured in the sandbox.
+ * an error.
  */
 reloadlyRouter.get("/electricity/billers", async (req, res) => {
-  try {
-    const { countryCode } = req.query;
-    if (!countryCode) return res.status(400).json({ error: "countryCode is required" });
+  const { countryCode } = req.query;
+  const url = `/billers?type=ELECTRICITY_BILL_PAYMENT&countryISOCode=${countryCode}`;
+  if (!countryCode) return res.status(400).json({ error: "countryCode is required" });
 
-    const billers = await reloadlyUtilitiesRequest("get", `/billers?type=ELECTRICITY_BILL_PAYMENT&countryISOCode=${countryCode}`);
-    // Same { content: [...] } page-object normalization as GET /tv/billers
-    // above — Reloadly returns either a bare array or a paged object
-    // depending on endpoint/version.
+  try {
+    const billers = await reloadlyUtilitiesRequest("get", url);
+    // Same { content: Biller[] } page-object normalization as GET
+    // /tv/billers above — also accept a bare array just in case.
     const list = Array.isArray(billers) ? billers : (billers as any)?.content ?? [];
+    console.log(`[reloadly] GET ${url} -> 200, content.length=${list.length}`);
     res.json(list);
   } catch (err: any) {
-    res.status(502).json({ error: "Failed to fetch electricity billers", detail: err?.response?.data ?? err.message });
+    const status = err?.response?.status ?? null;
+    const detail = err?.response?.data ?? err.message;
+    console.log(`[reloadly] GET ${url} -> ${status ?? "network error"}`, detail);
+    res.status(502).json({ error: "Failed to fetch electricity billers", status, detail });
   }
 });
 

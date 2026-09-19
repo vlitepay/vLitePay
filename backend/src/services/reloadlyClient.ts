@@ -77,7 +77,10 @@ async function getUtilitiesAccessToken(): Promise<string> {
  * the Topups API. RELOADLY_UTILITIES_AUDIENCE doubles as both the OAuth
  * audience and the API base URL, the same way RELOADLY_AUDIENCE and
  * RELOADLY_BASE_URL are the same sandbox host for topups above. Utility
- * Payments doesn't use the topups-v1 media type, so Accept is plain JSON.
+ * Payments has its own media type, same idea as topups-v1 above —
+ * previously this sent plain application/json, which is why billers came
+ * back empty/malformed even for countries the Reloadly dashboard actually
+ * lists billers for (Mali/Canal+/StarTimes, Nigeria/Ikeja/Eko).
  */
 export async function reloadlyUtilitiesRequest<T = any>(method: "get" | "post", path: string, body?: any): Promise<T> {
   const token = await getUtilitiesAccessToken();
@@ -88,7 +91,7 @@ export async function reloadlyUtilitiesRequest<T = any>(method: "get" | "post", 
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
-      Accept: "application/json",
+      Accept: "application/com.reloadly.utilities-v1+json",
     },
   });
   return data;

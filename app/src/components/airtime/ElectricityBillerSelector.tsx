@@ -31,13 +31,13 @@ export function ElectricityBillerSelector({
   if (error) {
     return (
       <div className="flex items-center gap-2 text-xs text-danger bg-danger/10 rounded-xl px-3 py-2">
-        <AlertTriangle size={14} className="shrink-0" /> No electricity billers for this country (or utilities API offline).
+        <AlertTriangle size={14} className="shrink-0" /> {error}
       </div>
     );
   }
 
   if (billers.length === 0) {
-    return <p className="text-xs text-ink-muted">No electricity billers for this country (or utilities API offline).</p>;
+    return <p className="text-xs text-ink-muted">No electricity billers for this country.</p>;
   }
 
   return (

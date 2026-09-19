@@ -51,17 +51,58 @@
 }
 
 @layer components {
-  /* Glassmorphism surface used for all elevated cards / panels.
-     Light-mode border strengthened from white/40 to black/10 — a white
-     border has no contrast against an already-light background no matter
-     its opacity; a soft dark hairline actually separates the card edge
-     from the page. Dark mode's white/10 border is unchanged. */
+  /* Glassmorphism surface used for card-level panels app-wide (Transfer/
+     Swap/Send, Top Up, P2P offer/rate, Profile, receipts, trade panels,
+     and everything else not called out below). Light mode: soft
+     black-tinted glass with dark (inherited) text. Dark mode: soft
+     white-tinted glass with light text — the exact same recipe as
+     .glass-dark below, so every card matches in dark theme.
+     Two elements are deliberately exempt and use .glass-panel-legacy
+     instead of this class: the bottom tab bar (BottomNav.tsx) and the
+     portfolio donut card (PortfolioChart.tsx) — left exactly as they were.
+     .glass-panel-flush (composed into btn-vlite-icon / btn-vlite-secondary,
+     plus inline tile/pill rows) is a SEPARATE class, untouched by this
+     change, so header icon buttons never pick this up. */
   .glass-panel {
-    @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-lg border border-black/10 dark:border-white/10 shadow-card dark:shadow-card-dark rounded-3xl;
+    @apply bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl border border-black/[0.06] dark:border-white/10 rounded-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.5)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)];
   }
 
   .glass-panel-flush {
     @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-lg border border-black/10 dark:border-white/10;
+  }
+
+  /* Preserves the exact previous .glass-panel look, for the two elements
+     explicitly kept as-is regardless of theme: the bottom tab bar and the
+     portfolio donut card. */
+  .glass-panel-legacy {
+    @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-lg border border-black/10 dark:border-white/10 shadow-card dark:shadow-card-dark rounded-3xl;
+  }
+
+  /* Fixed dark-glass surface for cards that must always read as dark glass
+     with light text, regardless of the site's own light/dark theme — the
+     promo carousel, "Your assets" (BalanceList.tsx), and the live-activity
+     card (ActivityFeed.tsx).
+
+     BUG FIX: this previously used bg-white/[0.04] — a 4% white HIGHLIGHT,
+     which only reads as "dark" when something already-dark sits behind it
+     (true in dark theme, where the page itself is navy). In light theme
+     the page behind it is light, so a 4% white tint on a light backdrop
+     just washes out to near-white — exactly the regression reported. Using
+     the app's own dark surface colors (surface.dark / surface.dark-raised)
+     at high opacity makes this card genuinely navy on its own, on ANY
+     page background, with backdrop-blur giving it the frosted quality and
+     the light mesh only bleeding through faintly (matching the "last navy
+     frosted glass" look this restores).
+
+     Also locally overrides --ink-muted back to the dark-mode value, so any
+     text-ink-muted secondary text inside one of these cards stays readable
+     even while the rest of the page is in light theme (the light-mode
+     --ink-muted value is tuned for dark text on a light card, which is the
+     opposite of what these cards are). */
+  .glass-dark {
+    @apply backdrop-blur-xl border border-white/10 rounded-2xl text-ink-dark shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)];
+    background: linear-gradient(135deg, rgba(19, 23, 40, 0.92), rgba(11, 14, 26, 0.88));
+    --ink-muted: #8A8FA3;
   }
 
   /* Primary CTA — bold gradient with a soft glow, matches the logo's V gradient */

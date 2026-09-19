@@ -5,6 +5,19 @@ import { ReloadlyBiller } from "@/lib/types/reloadly";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000";
 
+function describeBillersError(status: number | null, detail: unknown): string {
+  const detailMessage =
+    typeof detail === "string"
+      ? detail
+      : detail && typeof detail === "object" && typeof (detail as any).message === "string"
+        ? (detail as any).message
+        : detail
+          ? JSON.stringify(detail)
+          : null;
+  const statusPart = status != null ? `(${status}) ` : "";
+  return detailMessage ? `Utilities API error ${statusPart}${detailMessage}` : `Utilities API error ${statusPart}`.trim();
+}
+
 /**
  * Mirrors useReloadlyOperators.ts, but against GET /airtime/tv/billers
  * (Reloadly's Utility Payments API — a different audience/host than the
@@ -13,6 +26,12 @@ const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:400
  * surfaced as `error`) — the topup page always shows the TV tab regardless,
  * and TvBillerSelector shows one inline line for either an empty or a
  * failed result, rather than the tab disappearing.
+ *
+ * A genuine request failure (bad token/audience, network error, Reloadly
+ * itself erroring) is a DIFFERENT thing from "just empty" and is surfaced
+ * with the backend's actual upstream status + Reloadly/body message (see
+ * routes/reloadly.ts's { error, status, detail } shape) rather than a
+ * generic "temporarily offline" line that hides what actually broke.
  */
 export function useReloadlyTvBillers(countryCode: string) {
   const [billers, setBillers] = useState<ReloadlyBiller[]>([]);
@@ -28,17 +47,26 @@ export function useReloadlyTvBillers(countryCode: string) {
       const url = `${BACKEND_URL}/airtime/tv/billers?countryCode=${countryCode}`;
       try {
         const res = await fetch(url);
-        // eslint-disable-next-line no-console
-        console.log(`[useReloadlyTvBillers] GET ${url} -> ${res.status}`);
-        if (!res.ok) throw new Error(`Backend returned ${res.status}`);
+        if (!res.ok) {
+          const body = await res.json().catch(() => null);
+          // eslint-disable-next-line no-console
+          console.log(`[useReloadlyTvBillers] GET ${url} -> ${res.status}`, body);
+          if (!cancelled) {
+            setError(describeBillersError(body?.status ?? res.status, body?.detail ?? body?.error));
+            setBillers([]);
+          }
+          return;
+        }
         const data = await res.json();
         const list: ReloadlyBiller[] = Array.isArray(data) ? data : data.content ?? [];
+        // eslint-disable-next-line no-console
+        console.log(`[useReloadlyTvBillers] GET ${url} -> ${res.status}, content.length=${list.length}`);
         if (!cancelled) setBillers(list);
       } catch (err: any) {
         // eslint-disable-next-line no-console
-        console.log(`[useReloadlyTvBillers] GET ${url} -> failed:`, err?.message ?? err);
+        console.log(`[useReloadlyTvBillers] GET ${url} -> network error:`, err?.message ?? err);
         if (!cancelled) {
-          setError("Top Up is temporary offline. Will be back soon.");
+          setError(describeBillersError(null, err?.message ?? "Network error reaching the backend"));
           setBillers([]);
         }
       } finally {

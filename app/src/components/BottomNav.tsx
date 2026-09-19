@@ -13,7 +13,7 @@ export function BottomNav() {
 
   return (
     <nav className="fixed bottom-0 inset-x-0 z-40 md:hidden">
-      <div className="mx-3 mb-3 glass-panel px-2 py-2 flex items-center justify-between">
+      <div className="mx-3 mb-3 glass-panel-legacy px-2 py-2 flex items-center justify-between">
         {NAV_ITEMS.map((item) => {
           const Icon = ICONS[item.key];
           const active = pathname === item.href;

@@ -23,7 +23,7 @@ export function BalanceList({
   const symbols = Object.keys(TOKENS) as TokenSymbol[];
 
   return (
-    <div className="glass-panel overflow-hidden divide-y divide-white/20 dark:divide-white/5">
+    <div className="glass-dark overflow-hidden divide-y divide-white/20 dark:divide-white/5">
       {symbols.map((symbol, i) => {
         const token = TOKENS[symbol];
         const amount = balances[symbol];
