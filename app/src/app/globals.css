@@ -105,6 +105,21 @@
     --ink-muted: #8A8FA3;
   }
 
+  /* Opaque overlay/menu sheet — header popovers (avatar menu, search/
+     lookup popover, notifications popover, the Global Reference Rate
+     card's currency-selector dropdown) that float OVER dense page content
+     and need to fully paint over it, unlike .glass-panel's subtle
+     translucent tint (fine for a card sitting in normal page flow, but
+     reads as illegible bleed-through once stacked as a floating menu over
+     text-heavy content behind it). Same radius/padding/elevation
+     conventions as .glass-panel and the P2P pair-picker's dropdown
+     (components/p2p/CurrencyPairSelector.tsx) — just an opaque fill
+     instead. Not a new global card system: only these specific overlays
+     use it, nothing else. */
+  .glass-menu {
+    @apply bg-surface-light-raised dark:bg-surface-dark-raised backdrop-blur-xl border border-black/[0.06] dark:border-white/10 rounded-2xl shadow-card dark:shadow-card-dark;
+  }
+
   /* Primary CTA — bold gradient with a soft glow, matches the logo's V gradient */
   .btn-vlite-primary {
     @apply relative inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 font-semibold text-white

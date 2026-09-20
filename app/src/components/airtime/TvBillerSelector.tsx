@@ -1,10 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import clsx from "clsx";
-import { AlertTriangle, Tv } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { ReloadlyBiller } from "@/lib/types/reloadly";
 
-/** Same loading/error/empty/grid states as OperatorSelector.tsx, for TV billers instead of network operators (no logoUrls on this Reloadly response, so each tile gets a plain Tv icon instead). */
+/** Same loading/error/empty/grid states as OperatorSelector.tsx, for TV billers instead of network operators. Logo pattern also matches operators: biller.logoUrl if Reloadly provides one, else an initial-letter fallback instead of a blank icon. */
 export function TvBillerSelector({
   billers,
   loading,
@@ -51,9 +52,20 @@ export function TvBillerSelector({
             selectedId === biller.id ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
           )}
         >
-          <div className={clsx("h-6 w-6 rounded-full flex items-center justify-center shrink-0", selectedId === biller.id ? "bg-white/20" : "bg-vlite-gradient text-white")}>
-            <Tv size={13} />
-          </div>
+          {biller.logoUrl ? (
+            <div className="h-6 w-6 rounded-full overflow-hidden bg-white/80 relative shrink-0">
+              <Image src={biller.logoUrl} alt={biller.name} fill className="object-contain" unoptimized />
+            </div>
+          ) : (
+            <div
+              className={clsx(
+                "h-6 w-6 rounded-full flex items-center justify-center shrink-0 text-[11px] font-bold",
+                selectedId === biller.id ? "bg-white/20 text-white" : "bg-vlite-gradient text-white"
+              )}
+            >
+              {biller.name.charAt(0).toUpperCase()}
+            </div>
+          )}
           <span className="text-[11px] font-medium text-center leading-tight line-clamp-2">{biller.name}</span>
         </button>
       ))}

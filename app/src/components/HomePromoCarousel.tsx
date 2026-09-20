@@ -93,7 +93,7 @@ export function HomePromoCarousel() {
 
   return (
     <div
-      className="relative overflow-hidden px-5 py-4 glass-dark"
+      className="relative overflow-hidden px-5 py-4 rounded-2xl border border-black/[0.06] dark:border-white/10 backdrop-blur-xl bg-black/40 dark:bg-white/[0.04] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.5)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onMouseEnter={() => setPaused(true)}

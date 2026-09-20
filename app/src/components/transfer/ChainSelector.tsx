@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
 import { Zap, ChevronDown, Check } from "lucide-react";
@@ -8,8 +9,10 @@ import { CCTP_CHAINS } from "@/lib/constants";
 
 /**
  * Small colored-badge "logos" per chain — text/symbol glyphs rather than
- * image assets, so this has no external asset dependency and stays
- * consistent with how TOKENS render their icons elsewhere in the app.
+ * image assets. Used as the fallback below for any chain that doesn't have
+ * a real logo file in CHAIN_LOGO_SRC (currently none — all five CCTP_CHAINS
+ * have one — but this keeps a graceful per-row fallback if a chain is ever
+ * added here without a matching asset).
  */
 const CHAIN_BADGE: Record<string, { glyph: string; color: string }> = {
   arc: { glyph: "A", color: "#6366F1" },
@@ -19,7 +22,36 @@ const CHAIN_BADGE: Record<string, { glyph: string; color: string }> = {
   avalanche_fuji: { glyph: "▲", color: "#E84142" },
 };
 
+/**
+ * Real chain logos, provided as-is in /public/chains/ — base.png is a PNG,
+ * the rest are SVGs; neither is converted. Used in place of CHAIN_BADGE's
+ * letter glyph for any chainKey listed here.
+ */
+const CHAIN_LOGO_SRC: Record<string, string> = {
+  arc: "/chains/arc.svg",
+  base_sepolia: "/chains/base.png",
+  arbitrum_sepolia: "/chains/arbitrum.svg",
+  ethereum_sepolia: "/chains/ethereum.svg",
+  avalanche_fuji: "/chains/avalanche.svg",
+};
+
 function ChainBadge({ chainKey, size = 20 }: { chainKey: string; size?: number }) {
+  const logoSrc = CHAIN_LOGO_SRC[chainKey];
+  if (logoSrc) {
+    return (
+      <span className="shrink-0 inline-flex items-center justify-center" style={{ width: size, height: size }}>
+        <Image
+          src={logoSrc}
+          alt={chainKey}
+          width={size}
+          height={size}
+          className="object-contain"
+          style={{ width: size, height: size }}
+        />
+      </span>
+    );
+  }
+
   const badge = CHAIN_BADGE[chainKey] ?? { glyph: "?", color: "#94A3B8" };
   return (
     <span
@@ -62,7 +94,7 @@ export function ChainSelector({ value, onChange }: { value: string; onChange: (k
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -6, scale: 0.98 }}
                 transition={{ duration: 0.15 }}
-                className="glass-panel absolute left-0 right-0 mt-2 z-50 overflow-hidden py-1"
+                className="glass-menu absolute left-0 right-0 mt-2 z-50 overflow-hidden py-1"
               >
                 {CCTP_CHAINS.map((chain) => (
                   <button

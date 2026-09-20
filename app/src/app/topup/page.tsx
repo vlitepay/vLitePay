@@ -7,6 +7,7 @@ import { Smartphone } from "lucide-react";
 import clsx from "clsx";
 import { AIRTIME_COUNTRIES, TOKENS, TokenSymbol } from "@/lib/constants";
 import { formatTokenAmount } from "@/lib/utils";
+import { formatLocalAmount } from "@/lib/reloadlyFormat";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
 import { useAirtimeFee } from "@/hooks/useAirtimeFee";
@@ -23,6 +24,7 @@ import { OperatorSelector } from "@/components/airtime/OperatorSelector";
 import { TvBillerSelector } from "@/components/airtime/TvBillerSelector";
 import { ElectricityBillerSelector } from "@/components/airtime/ElectricityBillerSelector";
 import { PackageGrid } from "@/components/airtime/PackageGrid";
+import { BillAmountInput } from "@/components/airtime/BillAmountInput";
 import { TokenIcon } from "@/components/TokenIcon";
 import { ReceiptCard, ReceiptStatus } from "@/components/ReceiptCard";
 import { RecentSuggestions } from "@/components/shared/RecentSuggestions";
@@ -191,6 +193,12 @@ export default function TopUpPage() {
     setTvAmount(null);
   }, [country]);
 
+  // Same reset-on-selection-change as Airtime/Data's
+  // useEffect(() => setAmount(null), [selectedOperator?.id]) above.
+  useEffect(() => {
+    setTvAmount(null);
+  }, [selectedBiller?.id]);
+
   useEffect(() => {
     if (tvError) {
       notify({ category: "airtime", title: "TV bill payment failed", message: tvError, href: "/topup" });
@@ -198,8 +206,14 @@ export default function TopUpPage() {
   }, [tvError]);
 
   const tvNumericUsd = tvAmount ?? 0;
-  // No fee line for TV — the total charged is exactly the bill amount.
-  const tvTotalTokenAmount = tokenPrice > 0 ? tvNumericUsd / tokenPrice : 0;
+  // Platform fee now applies to TV, same rate/label as Airtime/Data
+  // (existing airtimeFeeBps — no separate tvFeeBps). The fee only affects
+  // the on-chain total charged; the amount actually sent to Reloadly
+  // (handleTvSubmit below) stays exactly the entered bill amount, same as
+  // Airtime/Data's own pay call.
+  const tvFee = tvNumericUsd * (feeBps / 10_000);
+  const tvTotalUsd = tvNumericUsd + tvFee;
+  const tvTotalTokenAmount = tokenPrice > 0 ? tvTotalUsd / tokenPrice : 0;
   const tvValid =
     !!selectedBiller && tvNumericUsd > 0 && subscriberAccountNumber.trim().length >= 4 && tvTotalTokenAmount <= (balances[token] ?? 0);
 
@@ -280,6 +294,11 @@ export default function TopUpPage() {
     setElectricityAmount(null);
   }, [country]);
 
+  // Same reset-on-selection-change as Airtime/Data.
+  useEffect(() => {
+    setElectricityAmount(null);
+  }, [selectedElectricityBiller?.id]);
+
   useEffect(() => {
     if (electricityError) {
       notify({ category: "airtime", title: "Electricity bill payment failed", message: electricityError, href: "/topup" });
@@ -287,8 +306,12 @@ export default function TopUpPage() {
   }, [electricityError]);
 
   const electricityNumericUsd = electricityAmount ?? 0;
-  // No fee line for electricity — the total charged is exactly the bill amount.
-  const electricityTotalTokenAmount = tokenPrice > 0 ? electricityNumericUsd / tokenPrice : 0;
+  // Same platform fee/label as Airtime/Data and TV — no separate
+  // electricityFeeBps. Amount sent to Reloadly (handleElectricitySubmit
+  // below) stays exactly the entered bill amount.
+  const electricityFee = electricityNumericUsd * (feeBps / 10_000);
+  const electricityTotalUsd = electricityNumericUsd + electricityFee;
+  const electricityTotalTokenAmount = tokenPrice > 0 ? electricityTotalUsd / tokenPrice : 0;
   const electricityValid =
     !!selectedElectricityBiller &&
     electricityNumericUsd > 0 &&
@@ -528,14 +551,15 @@ export default function TopUpPage() {
             </div>
 
             <div>
-              <label className="text-xs text-ink-muted">Amount (USD)</label>
-              <input
-                type="number"
-                value={tvAmount ?? ""}
-                onChange={(e) => setTvAmount(e.target.value ? Number(e.target.value) : null)}
-                placeholder="10.00"
-                min={0}
-                className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+              <label className="text-xs text-ink-muted mb-1.5 block">Amount</label>
+              <BillAmountInput
+                key={selectedBiller?.id ?? "none"}
+                biller={selectedBiller}
+                selectedAmount={tvAmount}
+                onSelect={setTvAmount}
+                token={token}
+                tokenPrice={tokenPrice}
+                feeBps={feeBps}
               />
             </div>
 
@@ -559,7 +583,23 @@ export default function TopUpPage() {
             </div>
 
             <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 space-y-1.5 text-sm">
-              <div className="flex justify-between font-semibold">
+              <div className="flex justify-between">
+                <span className="text-ink-muted">Amount</span>
+                <span className="stat-mono">${tvNumericUsd.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
+                <span className="stat-mono">${tvFee.toFixed(2)}</span>
+              </div>
+              {!!selectedBiller?.localTransactionFee && selectedBiller.localTransactionFee > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-ink-muted">Provider fee</span>
+                  <span className="stat-mono">
+                    {formatLocalAmount(selectedBiller.localTransactionFee, selectedBiller.localTransactionCurrencyCode)}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between font-semibold border-t border-white/15 dark:border-white/5 pt-1.5">
                 <span>Total charged</span>
                 <span className="stat-mono">{formatTokenAmount(tvTotalTokenAmount, token)} {token}</span>
               </div>
@@ -596,14 +636,15 @@ export default function TopUpPage() {
             </div>
 
             <div>
-              <label className="text-xs text-ink-muted">Amount (USD)</label>
-              <input
-                type="number"
-                value={electricityAmount ?? ""}
-                onChange={(e) => setElectricityAmount(e.target.value ? Number(e.target.value) : null)}
-                placeholder="10.00"
-                min={0}
-                className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+              <label className="text-xs text-ink-muted mb-1.5 block">Amount</label>
+              <BillAmountInput
+                key={selectedElectricityBiller?.id ?? "none"}
+                biller={selectedElectricityBiller}
+                selectedAmount={electricityAmount}
+                onSelect={setElectricityAmount}
+                token={token}
+                tokenPrice={tokenPrice}
+                feeBps={feeBps}
               />
             </div>
 
@@ -627,7 +668,23 @@ export default function TopUpPage() {
             </div>
 
             <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 space-y-1.5 text-sm">
-              <div className="flex justify-between font-semibold">
+              <div className="flex justify-between">
+                <span className="text-ink-muted">Amount</span>
+                <span className="stat-mono">${electricityNumericUsd.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
+                <span className="stat-mono">${electricityFee.toFixed(2)}</span>
+              </div>
+              {!!selectedElectricityBiller?.localTransactionFee && selectedElectricityBiller.localTransactionFee > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-ink-muted">Provider fee</span>
+                  <span className="stat-mono">
+                    {formatLocalAmount(selectedElectricityBiller.localTransactionFee, selectedElectricityBiller.localTransactionCurrencyCode)}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between font-semibold border-t border-white/15 dark:border-white/5 pt-1.5">
                 <span>Total charged</span>
                 <span className="stat-mono">{formatTokenAmount(electricityTotalTokenAmount, token)} {token}</span>
               </div>

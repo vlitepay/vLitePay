@@ -33,7 +33,7 @@ function CustomTooltip({ active, payload }: any) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
-    <div className="glass-panel-legacy px-3 py-2 text-xs">
+    <div className="glass-panel px-3 py-2 text-xs">
       <div className="text-ink-muted">{new Date(point.timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</div>
       <div className="stat-mono font-semibold">{formatUsd(point.valueUsd)}</div>
     </div>
@@ -70,7 +70,7 @@ export function PortfolioChart({ totalUsd, balances, prices, history, hidden, on
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
       whileHover={{ y: -2, transition: { duration: 0.15, ease: "easeOut" } }}
       whileTap={{ scale: 0.995, transition: { duration: 0.1 } }}
-      className="glass-panel-legacy relative overflow-hidden p-5 md:p-6 transition-shadow duration-200 hover:shadow-card dark:hover:shadow-card-dark"
+      className="glass-panel relative overflow-hidden p-5 md:p-6 transition-shadow duration-200 hover:shadow-card dark:hover:shadow-card-dark"
     >
       <div className="vlite-halo -top-24 -right-24 h-56 w-56 rounded-full" aria-hidden />
 

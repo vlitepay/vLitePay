@@ -158,7 +158,7 @@ export function SearchOverlay() {
               exit={{ opacity: 0, y: -20, scale: 0.97 }}
               transition={{ duration: 0.15 }}
               onClick={(e) => e.stopPropagation()}
-              className="glass-panel w-full max-w-sm mt-16 md:mt-0 p-5 space-y-4"
+              className="glass-menu w-full max-w-sm mt-16 md:mt-0 p-5 space-y-4"
             >
               <div className="flex items-center gap-2">
                 <div className="flex-1 flex items-center gap-2 rounded-xl px-3 py-2 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10">

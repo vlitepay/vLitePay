@@ -61,4 +61,25 @@ export interface ReloadlyBiller {
   minTransactionAmount?: number | null;
   maxTransactionAmount?: number | null;
   localTransactionCurrencyCode?: string | null;
+  /** Biller/company logo, when Reloadly provides one — same idea as ReloadlyOperator.logoUrls above, but Utility Payments only ever gives a single image, not an array. */
+  logoUrl?: string | null;
+  /**
+   * Local-currency fixed package tiers (e.g. TV subscription bundles),
+   * when this biller sells fixed-price packages rather than an arbitrary
+   * top-up amount — same idea as ReloadlyOperator.localFixedAmounts above.
+   * Billers don't carry a separate FIXED/RANGE type field the way
+   * operators do, so this is treated as the signal instead: present and
+   * non-empty means fixed packages, absent/empty means a free amount
+   * within minTransactionAmount/maxTransactionAmount.
+   */
+  localAmounts?: number[];
+  /** amount (as string, in local currency) -> human package description, same shape as ReloadlyOperator.localFixedAmountsDescriptions. */
+  localAmountsDescriptions?: Record<string, string>;
+  /**
+   * Reloadly's own provider-side fee for paying this biller, in
+   * localTransactionCurrencyCode — separate from and in addition to this
+   * app's platform fee (airtimeFeeBps). 0 or absent for the vast majority
+   * of billers.
+   */
+  localTransactionFee?: number | null;
 }
