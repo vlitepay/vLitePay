@@ -94,7 +94,7 @@ export function ChainSelector({ value, onChange }: { value: string; onChange: (k
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -6, scale: 0.98 }}
                 transition={{ duration: 0.15 }}
-                className="glass-menu absolute left-0 right-0 mt-2 z-50 overflow-hidden py-1"
+                className="glass-panel absolute left-0 right-0 mt-2 z-50 overflow-hidden py-1"
               >
                 {CCTP_CHAINS.map((chain) => (
                   <button

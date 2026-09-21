@@ -110,7 +110,7 @@ export default function ProfilePage() {
             <BioEditor />
           </motion.div>
 
-          <div className="glass-panel p-5">
+          <div className="glass-dark p-5">
             <SocialLinksEditor />
           </div>
 
@@ -118,7 +118,7 @@ export default function ProfilePage() {
             <BankDetailsEditor />
           </div>
 
-          <div className="glass-panel p-4 space-y-2">
+          <div className="glass-dark p-4 space-y-2">
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2.5 text-sm font-medium">
                 <Save size={16} className="text-vlite-cyan" /> Save profile

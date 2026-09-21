@@ -78,7 +78,7 @@ export function WalletConnectButton() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.97 }}
               transition={{ duration: 0.15 }}
-              className="glass-menu absolute right-0 mt-2 w-64 z-50 overflow-hidden"
+              className="glass-panel absolute right-0 mt-2 w-64 z-50 overflow-hidden"
             >
               <div className="px-4 py-3 border-b border-white/15 dark:border-white/5">
                 {username && <p className="text-sm font-semibold truncate">{username}</p>}

@@ -102,7 +102,7 @@ export function GlobalReferenceRateCard() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.97 }}
               transition={{ duration: 0.12 }}
-              className="glass-menu absolute left-0 right-0 sm:right-auto sm:w-72 mt-2 p-3 z-30 max-h-72 overflow-y-auto"
+              className="glass-panel absolute left-0 right-0 sm:right-auto sm:w-72 mt-2 p-3 z-30 max-h-72 overflow-y-auto"
             >
               {Object.entries(REFERENCE_CURRENCY_REGIONS).map(([region, codes]) => (
                 <div key={region} className="mb-2 last:mb-0">

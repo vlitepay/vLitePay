@@ -51,7 +51,7 @@ const config: Config = {
         "vlite-gradient": "linear-gradient(135deg, #22D3EE 0%, #6366F1 55%, #7C3AED 100%)",
         "vlite-gradient-vertical": "linear-gradient(180deg, #22D3EE 0%, #4C1D95 100%)",
         "vlite-radial-glow": "radial-gradient(circle, rgba(251,191,36,0.35) 0%, rgba(124,58,237,0) 70%)",
-        "vlite-mesh": "radial-gradient(at 20% 0%, rgba(34,211,238,0.18) 0px, transparent 50%), radial-gradient(at 80% 100%, rgba(124,58,237,0.20) 0px, transparent 50%)",
+        "vlite-mesh": "radial-gradient(at 20% 0%, rgba(34,211,238,0.28) 0px, transparent 50%), radial-gradient(at 80% 100%, rgba(124,58,237,0.32) 0px, transparent 50%)",
       },
       boxShadow: {
         glow: "0 0 40px rgba(99, 102, 241, 0.35)",

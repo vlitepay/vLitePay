@@ -28,6 +28,16 @@
     background-attachment: fixed;
   }
 
+  /* vlite-mesh's two stops were strengthened (~0.18/0.20 -> ~0.28/0.32, see
+     tailwind.config.ts) so the light-theme wash reads clearly under
+     .glass-panel/.glass-dark instead of nearly disappearing. That's a
+     light-theme-only fix — dark theme already looks right, so this
+     restores the exact original, unstrengthened gradient there. */
+  .dark body {
+    background-image: radial-gradient(at 20% 0%, rgba(34, 211, 238, 0.18) 0px, transparent 50%),
+      radial-gradient(at 80% 100%, rgba(124, 58, 237, 0.2) 0px, transparent 50%);
+  }
+
   ::selection {
     @apply bg-vlite-purple/30;
   }
@@ -105,20 +115,13 @@
     --ink-muted: #8A8FA3;
   }
 
-  /* Opaque overlay/menu sheet — header popovers (avatar menu, search/
-     lookup popover, notifications popover, the Global Reference Rate
-     card's currency-selector dropdown) that float OVER dense page content
-     and need to fully paint over it, unlike .glass-panel's subtle
-     translucent tint (fine for a card sitting in normal page flow, but
-     reads as illegible bleed-through once stacked as a floating menu over
-     text-heavy content behind it). Same radius/padding/elevation
-     conventions as .glass-panel and the P2P pair-picker's dropdown
-     (components/p2p/CurrencyPairSelector.tsx) — just an opaque fill
-     instead. Not a new global card system: only these specific overlays
-     use it, nothing else. */
-  .glass-menu {
-    @apply bg-surface-light-raised dark:bg-surface-dark-raised backdrop-blur-xl border border-black/[0.06] dark:border-white/10 rounded-2xl shadow-card dark:shadow-card-dark;
-  }
+  /* Opaque overlay/menu sheet class removed — was a "third glass" system
+     (bg-surface-light-raised/dark-raised, opaque) separate from
+     .glass-panel. Header popovers, the CCTP chain selector, and the Global
+     Reference Rate currency picker now all reuse .glass-panel directly —
+     the same tokens as the P2P fiat currency dropdown
+     (components/p2p/CurrencyPairSelector.tsx) and ActiveTradeBanner's
+     "View all" card — rather than a separate class. */
 
   /* Primary CTA — bold gradient with a soft glow, matches the logo's V gradient */
   .btn-vlite-primary {
