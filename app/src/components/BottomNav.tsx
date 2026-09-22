@@ -12,7 +12,7 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 md:hidden">
+    <nav className="fixed bottom-0 inset-x-0 z-40 md:hidden pb-[env(safe-area-inset-bottom)]">
       <div className="mx-3 mb-3 glass-panel-legacy px-2 py-2 flex items-center justify-between">
         {NAV_ITEMS.map((item) => {
           const Icon = ICONS[item.key];

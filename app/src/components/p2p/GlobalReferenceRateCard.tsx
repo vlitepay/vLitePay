@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatDistanceToNow } from "date-fns";
 import { Info, ChevronDown, Radio } from "lucide-react";
@@ -28,6 +29,37 @@ export function GlobalReferenceRateCard() {
 
   const [currency, setCurrency] = useState<ReferenceCurrencyCode>(initialCurrency);
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  // The card's own outer wrapper below needs overflow-hidden to clip the
+  // decorative vlite-halo glow to its rounded corners — which also clips
+  // this dropdown once it grows past the card's bottom edge, visually
+  // trapping it "inside" the rate rows below instead of floating over
+  // them. Portaling to document.body (position: fixed, computed from the
+  // trigger's own rect) sidesteps that ancestor clipping entirely — the
+  // same fix a position:absolute alone can't provide here, since absolute
+  // is still clipped by the nearest overflow-hidden ancestor.
+  const triggerWrapRef = useRef<HTMLDivElement>(null);
+  const [menuRect, setMenuRect] = useState<{ top: number; left: number; width: number } | null>(null);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    function updateRect() {
+      const rect = triggerWrapRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      // Mirrors the original CSS exactly: trigger/dropdown are w-full on
+      // mobile (left-0 right-0, i.e. the trigger's own width) and a fixed
+      // 18rem (w-72) from the sm breakpoint up.
+      const isSmUp = window.matchMedia("(min-width: 640px)").matches;
+      setMenuRect({ top: rect.bottom + 8, left: rect.left, width: isSmUp ? 288 : rect.width });
+    }
+    updateRect();
+    window.addEventListener("resize", updateRect);
+    window.addEventListener("scroll", updateRect, true);
+    return () => {
+      window.removeEventListener("resize", updateRect);
+      window.removeEventListener("scroll", updateRect, true);
+    };
+  }, [pickerOpen]);
 
   const selectedMeta = REFERENCE_CURRENCIES.find((c) => c.code === currency) ?? REFERENCE_CURRENCIES[0];
   const fiatPerUsd = rates.fiat[currency] ?? 1;
@@ -84,7 +116,7 @@ export function GlobalReferenceRateCard() {
       </div>
 
       {/* Currency picker */}
-      <div className="relative mb-3">
+      <div ref={triggerWrapRef} className="relative mb-3">
         <button
           onClick={() => setPickerOpen((v) => !v)}
           className="glass-panel-flush rounded-xl px-3 py-2 flex items-center gap-2 text-sm font-medium w-full sm:w-auto"
@@ -95,44 +127,48 @@ export function GlobalReferenceRateCard() {
           <ChevronDown size={13} className={clsx("ml-auto sm:ml-1 text-ink-muted transition-transform", pickerOpen && "rotate-180")} />
         </button>
 
-        <AnimatePresence>
-          {pickerOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -6, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.97 }}
-              transition={{ duration: 0.12 }}
-              className="glass-panel absolute left-0 right-0 sm:right-auto sm:w-72 mt-2 p-3 z-30 max-h-72 overflow-y-auto"
-            >
-              {Object.entries(REFERENCE_CURRENCY_REGIONS).map(([region, codes]) => (
-                <div key={region} className="mb-2 last:mb-0">
-                  <p className="text-[10px] uppercase tracking-wide text-ink-muted px-2 mb-1">{region}</p>
-                  <div className="grid grid-cols-2 gap-1">
-                    {codes.map((code) => {
-                      const meta = REFERENCE_CURRENCIES.find((c) => c.code === code)!;
-                      return (
-                        <button
-                          key={code}
-                          onClick={() => {
-                            setCurrency(code);
-                            setPickerOpen(false);
-                          }}
-                          className={clsx(
-                            "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-left transition",
-                            code === currency ? "bg-vlite-gradient text-white" : "hover:bg-white/60 dark:hover:bg-white/10"
-                          )}
-                        >
-                          <span>{meta.flag}</span>
-                          <span className="font-medium">{meta.code}</span>
-                        </button>
-                      );
-                    })}
+        {pickerOpen &&
+          menuRect &&
+          createPortal(
+            <AnimatePresence>
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                transition={{ duration: 0.12 }}
+                style={{ position: "fixed", top: menuRect.top, left: menuRect.left, width: menuRect.width }}
+                className="glass-panel p-3 z-30 max-h-72 overflow-y-auto"
+              >
+                {Object.entries(REFERENCE_CURRENCY_REGIONS).map(([region, codes]) => (
+                  <div key={region} className="mb-2 last:mb-0">
+                    <p className="text-[10px] uppercase tracking-wide text-ink-muted px-2 mb-1">{region}</p>
+                    <div className="grid grid-cols-2 gap-1">
+                      {codes.map((code) => {
+                        const meta = REFERENCE_CURRENCIES.find((c) => c.code === code)!;
+                        return (
+                          <button
+                            key={code}
+                            onClick={() => {
+                              setCurrency(code);
+                              setPickerOpen(false);
+                            }}
+                            className={clsx(
+                              "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-left transition",
+                              code === currency ? "bg-vlite-gradient text-white" : "hover:bg-white/60 dark:hover:bg-white/10"
+                            )}
+                          >
+                            <span>{meta.flag}</span>
+                            <span className="font-medium">{meta.code}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </motion.div>
+                ))}
+              </motion.div>
+            </AnimatePresence>,
+            document.body
           )}
-        </AnimatePresence>
       </div>
 
       {/* Rate rows */}

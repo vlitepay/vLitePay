@@ -86,7 +86,7 @@ export function NotificationBell() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.97 }}
               transition={{ duration: 0.15 }}
-              className="glass-panel absolute right-0 mt-2 w-80 max-w-[90vw] z-50 overflow-hidden"
+              className="menu-panel absolute right-0 mt-2 w-80 max-w-[90vw] z-50 overflow-hidden"
             >
               <div className="flex items-center justify-between px-4 py-3 border-b border-white/15 dark:border-white/5">
                 <span className="text-sm font-semibold">Notifications</span>

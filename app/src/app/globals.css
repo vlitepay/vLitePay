@@ -88,6 +88,23 @@
     @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-lg border border-black/10 dark:border-white/10 shadow-card dark:shadow-card-dark rounded-3xl;
   }
 
+  /* Stronger-fill overlay/menu sheet, for floating menus over text-heavy
+     backdrops — the wallet menu, notification popover, and search panel.
+     NOTE: CurrencyPairSelector.tsx's own open-list className is exactly
+     .glass-panel — genuinely identical to what these three already used,
+     not a different recipe to copy. Plain .glass-panel's 4% tint reads
+     fine there because it sits beside the selected-currency row's solid
+     gradient tile; over dense text (e.g. the Global Reference Rate
+     numbers) the same 4% tint isn't enough to obscure it. This reuses
+     surface-light-glass/surface-dark-glass — the exact tokens
+     .glass-panel-legacy above already reuses, not new colors — at
+     .glass-panel's own rounded-2xl shape (not legacy's rounded-3xl), so it
+     stays visually consistent with the rest of the current menu system
+     rather than reintroducing .glass-menu's fully opaque raised surface. */
+  .menu-panel {
+    @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-xl border border-black/[0.06] dark:border-white/10 rounded-2xl shadow-card dark:shadow-card-dark;
+  }
+
   /* Fixed dark-glass surface for cards that must always read as dark glass
      with light text, regardless of the site's own light/dark theme — the
      promo carousel, "Your assets" (BalanceList.tsx), and the live-activity
@@ -113,6 +130,23 @@
     @apply backdrop-blur-xl border border-white/10 rounded-2xl text-ink-dark shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)];
     background: linear-gradient(135deg, rgba(19, 23, 40, 0.92), rgba(11, 14, 26, 0.88));
     --ink-muted: #8A8FA3;
+  }
+
+  /* Same exact tokens as HomePromoCarousel's own inline classes
+     (components/HomePromoCarousel.tsx) — reused here, not reinvented, for
+     the few other cards that should match its "grey frost" look rather
+     than .glass-panel's subtle tint or .glass-dark's near-opaque navy
+     (too black for these). HomePromoCarousel itself is untouched and
+     keeps its own inline classes — this exists so the handful of other
+     cards using the same look don't have to repeat that whole utility
+     string. Forces light text (+ a locally-scoped --ink-muted override,
+     same idea .glass-dark uses) since bg-black/40 in light theme is dark
+     enough that inherited dark text would be unreadable —
+     HomePromoCarousel hardcodes text-white/text-white/60 for the same
+     reason rather than relying on inheritance. */
+  .card-frost {
+    @apply rounded-2xl border border-black/[0.06] dark:border-white/10 backdrop-blur-xl bg-black/40 dark:bg-white/[0.04] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.5)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] text-ink-dark;
+    --ink-muted: #B8BAC7;
   }
 
   /* Opaque overlay/menu sheet class removed — was a "third glass" system

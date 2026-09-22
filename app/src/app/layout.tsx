@@ -42,8 +42,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
-      <body className="font-sans">
+    <html lang="en" className="dark min-h-dvh" suppressHydrationWarning>
+      <body className="font-sans min-h-dvh">
         <Providers>
           <AuthSync />
           <AuthGate>
