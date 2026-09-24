@@ -194,7 +194,7 @@ export function ConnectScreen() {
               <BrandWordmark size="text-3xl" />
             </h1>
             <p className="text-sm text-ink-muted mt-1.5 max-w-[240px] mx-auto">
-              Borderless P2P Finance — Built for Speed and Trust.
+              Buy & sell stablecoins for local cash.
             </p>
           </div>
 
@@ -289,7 +289,7 @@ export function ConnectScreen() {
           </AnimatePresence>
 
           <p className="text-[11px] text-ink-muted mt-2 max-w-[260px] mx-auto">
-            vLitePay is a technology platform only. Users and merchants handle their own KYC/AML.
+            vLitePay is a technology platform only, not a bank.
           </p>
         </div>
 
