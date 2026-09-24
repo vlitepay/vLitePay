@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
@@ -67,13 +68,36 @@ export function ChainSelector({ value, onChange }: { value: string; onChange: (k
   const [open, setOpen] = useState(false);
   const selected = CCTP_CHAINS.find((c) => c.key === value) ?? CCTP_CHAINS[0];
 
+  // Portaled to document.body (position: fixed, computed from the trigger's
+  // own rect) — same rect-tracking pattern as GlobalReferenceRateCard's
+  // currency picker — so the list floats over Amount/fee below it instead
+  // of being clipped by, or visually blended into, an ancestor card.
+  const triggerWrapRef = useRef<HTMLDivElement>(null);
+  const [menuRect, setMenuRect] = useState<{ top: number; left: number; width: number } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function updateRect() {
+      const rect = triggerWrapRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setMenuRect({ top: rect.bottom + 8, left: rect.left, width: rect.width });
+    }
+    updateRect();
+    window.addEventListener("resize", updateRect);
+    window.addEventListener("scroll", updateRect, true);
+    return () => {
+      window.removeEventListener("resize", updateRect);
+      window.removeEventListener("scroll", updateRect, true);
+    };
+  }, [open]);
+
   return (
     <div>
       <label className="text-xs text-ink-muted mb-1.5 flex items-center gap-1.5">
         <Zap size={12} className="text-vlite-gold" /> Destination chain
       </label>
 
-      <div className="relative">
+      <div ref={triggerWrapRef} className="relative">
         <button
           onClick={() => setOpen((v) => !v)}
           className="w-full glass-panel-flush rounded-xl px-3 py-2.5 flex items-center justify-between hover:bg-white/60 dark:hover:bg-white/10 transition"
@@ -85,16 +109,18 @@ export function ChainSelector({ value, onChange }: { value: string; onChange: (k
           <ChevronDown size={15} className={clsx("text-ink-muted transition-transform", open && "rotate-180")} />
         </button>
 
-        <AnimatePresence>
-          {open && (
-            <>
+        {open &&
+          menuRect &&
+          createPortal(
+            <AnimatePresence>
               <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
               <motion.div
                 initial={{ opacity: 0, y: -6, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -6, scale: 0.98 }}
                 transition={{ duration: 0.15 }}
-                className="glass-panel absolute left-0 right-0 mt-2 z-50 overflow-hidden py-1"
+                style={{ position: "fixed", top: menuRect.top, left: menuRect.left, width: menuRect.width }}
+                className="menu-panel z-50 overflow-hidden py-1"
               >
                 {CCTP_CHAINS.map((chain) => (
                   <button
@@ -113,9 +139,9 @@ export function ChainSelector({ value, onChange }: { value: string; onChange: (k
                   </button>
                 ))}
               </motion.div>
-            </>
+            </AnimatePresence>,
+            document.body
           )}
-        </AnimatePresence>
       </div>
 
       {value !== "arc" && (

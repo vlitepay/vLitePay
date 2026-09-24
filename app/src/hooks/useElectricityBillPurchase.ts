@@ -14,7 +14,8 @@ export interface ElectricityBillPurchaseInput {
   tokenSymbol: TokenSymbol;
   tokenAmount: bigint; // total charged — no fee line for electricity
   billerId: number;
-  amount: number; // USD amount Reloadly pays the biller (useLocalAmount=false)
+  /** Local-currency amount (biller.localTransactionCurrencyCode) Reloadly pays the biller — NOT USD. See backend/src/routes/reloadly.ts's POST /electricity/pay: Reloadly's Utility Payments API requires useLocalAmount:true. */
+  localAmount: number;
   subscriberAccountNumber: string; // meter/account number
 }
 
@@ -22,6 +23,21 @@ export interface ElectricityBillPurchaseResult {
   hash: `0x${string}`;
   transactionId: string | null;
   status: string | null;
+}
+
+/** Same as useTvBillPurchase.ts's describePayFailure — pulls Reloadly's own error out of the backend's { error, status, detail } shape rather than showing only the generic top-level string. */
+function describePayFailure(body: any, hash: string): string {
+  const detail = body?.detail;
+  const providerMessage =
+    typeof detail === "string"
+      ? detail
+      : detail && typeof detail === "object" && typeof detail.message === "string"
+        ? detail.message
+        : detail
+          ? JSON.stringify(detail)
+          : null;
+  const base = providerMessage || body?.error || "The electricity bill payment request failed.";
+  return `${base} Payment confirmed on-chain — contact support with tx ${hash} if this persists.`;
 }
 
 /**
@@ -66,7 +82,7 @@ export function useElectricityBillPurchase() {
         body: JSON.stringify({
           billerId: input.billerId,
           subscriberAccountNumber: input.subscriberAccountNumber,
-          amount: input.amount,
+          localAmount: input.localAmount,
           tokenSymbol: input.tokenSymbol,
           tokenAmount: input.tokenAmount.toString(),
           vlitePayTxHash: hash,
@@ -75,11 +91,7 @@ export function useElectricityBillPurchase() {
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(
-          body?.error
-            ? `${body.error} (payment confirmed on-chain — contact support with tx ${hash} if this persists)`
-            : "Payment confirmed on-chain, but the electricity bill payment request failed. Contact support with tx " + hash
-        );
+        throw new Error(describePayFailure(body, hash));
       }
 
       const payment = await res.json().catch(() => ({}));

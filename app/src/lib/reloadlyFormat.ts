@@ -39,3 +39,30 @@ export function formatLocalAmount(amount: number, code?: string | null): string 
   // ("KES ") already carry a trailing space from currencySymbol().
   return `${symbol}${formatted}`;
 }
+
+/**
+ * Reloadly's Utility Payments API (TV/Electricity billers) doesn't hand
+ * back a per-biller fx.rate the way the Topups API does for operators
+ * (ReloadlyOperator.fx.rate) — this derives an equivalent local-currency-
+ * per-USD rate purely from the biller's own min/max local-vs-USD limit
+ * pairs, data Reloadly already returned for this exact biller. No new FX
+ * source. Shared by components/airtime/BillAmountInput.tsx (display) and
+ * app/topup/page.tsx (the on-chain token-amount estimate), so both agree
+ * on the same number. Returns null when the biller doesn't carry enough
+ * min/max data to derive one — callers must treat that as "can't safely
+ * charge this biller yet" rather than guessing a rate.
+ */
+export function deriveBillerLocalRate(biller: {
+  maxTransactionAmount?: number | null;
+  maxLocalTransactionAmount?: number | null;
+  minTransactionAmount?: number | null;
+  minLocalTransactionAmount?: number | null;
+}): number | null {
+  if (biller.maxTransactionAmount && biller.maxLocalTransactionAmount) {
+    return biller.maxLocalTransactionAmount / biller.maxTransactionAmount;
+  }
+  if (biller.minTransactionAmount && biller.minLocalTransactionAmount) {
+    return biller.minLocalTransactionAmount / biller.minTransactionAmount;
+  }
+  return null;
+}

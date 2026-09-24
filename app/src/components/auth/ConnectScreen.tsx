@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useConnect } from "wagmi";
 import { motion, AnimatePresence } from "framer-motion";
-import { Wallet, Mail, ArrowRight, ArrowLeft } from "lucide-react";
+import clsx from "clsx";
+import { Wallet, Mail, ArrowRight, ArrowLeft, Loader2 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { BrandWordmark } from "@/components/BrandWordmark";
 import { loginWithEmail, startGoogleLogin, completePendingGoogleLogin } from "@/lib/circle";
@@ -52,6 +53,12 @@ export function ConnectScreen() {
   // Google, while completePendingGoogleLogin() is resolving — false and
   // near-instant on every other page load, since there's nothing pending.
   const [completingGoogle, setCompletingGoogle] = useState(false);
+  // True from the moment email OTP or Google sign-in succeeds until Home
+  // opens — dims the card and shows a brief "Loading…" + security note
+  // instead of jumping straight to Home. Only ever set from
+  // finishCircleLogin, so WalletConnect/injected connectors (which call
+  // `connect({ connector })` directly, never finishCircleLogin) never see it.
+  const [postLoginOverlay, setPostLoginOverlay] = useState(false);
 
   // The Circle connector is driven programmatically after a successful
   // email login (below) — it isn't a "pick your wallet" option, so it's
@@ -68,27 +75,38 @@ export function ConnectScreen() {
    * session-based circle-email wagmi connector and flips the app's auth
    * state, identically regardless of which method produced the session. */
   async function finishCircleLogin(walletAddress: `0x${string}`, email?: string) {
-    const circleWagmiConnector = connectors.find((c) => c.id === "circle-email");
-    if (circleWagmiConnector) {
-      await connectAsync({ connector: circleWagmiConnector });
-    }
-    setAuth("circle-email", walletAddress);
+    setPostLoginOverlay(true);
+    try {
+      const circleWagmiConnector = connectors.find((c) => c.id === "circle-email");
+      if (circleWagmiConnector) {
+        await connectAsync({ connector: circleWagmiConnector });
+      }
 
-    // Best-effort, fire-and-forget: persist the email Circle just gave us
-    // onto the profile (only if one isn't already stored — see
-    // lib/supabase-profile-email.ts). Never awaited by the caller and never
-    // surfaced as a login error — losing this write just means the profile
-    // stays without an email, exactly like before this feature existed.
-    // Absent entirely for Google logins where Google didn't return one,
-    // which is expected and handled gracefully (fetch simply isn't called).
-    if (email) {
-      fetch("/api/profile/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ wallet: walletAddress, email }),
-      }).catch(() => {
-        // Deliberately silent — see comment above.
-      });
+      // Give the user a moment to see the "keep your account secure" note
+      // before the app switches into Home.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      setAuth("circle-email", walletAddress);
+
+      // Best-effort, fire-and-forget: persist the email Circle just gave us
+      // onto the profile (only if one isn't already stored — see
+      // lib/supabase-profile-email.ts). Never awaited by the caller and never
+      // surfaced as a login error — losing this write just means the profile
+      // stays without an email, exactly like before this feature existed.
+      // Absent entirely for Google logins where Google didn't return one,
+      // which is expected and handled gracefully (fetch simply isn't called).
+      if (email) {
+        fetch("/api/profile/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ wallet: walletAddress, email }),
+        }).catch(() => {
+          // Deliberately silent — see comment above.
+        });
+      }
+    } catch (err) {
+      setPostLoginOverlay(false);
+      throw err;
     }
   }
 
@@ -163,7 +181,12 @@ export function ConnectScreen() {
       >
         <div className="vlite-halo -top-20 left-1/2 -translate-x-1/2 h-52 w-52 rounded-full" aria-hidden />
 
-        <div className="relative flex flex-col items-center gap-4">
+        <div
+          className={clsx(
+            "relative flex flex-col items-center gap-4 transition-opacity",
+            postLoginOverlay && "opacity-30 pointer-events-none"
+          )}
+        >
           <BrandMark size={80} withHalo />
 
           <div>
@@ -171,7 +194,7 @@ export function ConnectScreen() {
               <BrandWordmark size="text-3xl" />
             </h1>
             <p className="text-sm text-ink-muted mt-1.5 max-w-[240px] mx-auto">
-              Buy & sell stablecoins for local cash.
+              Borderless P2P Finance — Built for Speed and Trust.
             </p>
           </div>
 
@@ -266,9 +289,19 @@ export function ConnectScreen() {
           </AnimatePresence>
 
           <p className="text-[11px] text-ink-muted mt-2 max-w-[260px] mx-auto">
-            vLitePay is a technology platform only, not a bank.
+            vLitePay is a technology platform only. Users and merchants handle their own KYC/AML.
           </p>
         </div>
+
+        {postLoginOverlay && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 px-8 text-center">
+            <Loader2 size={28} className="animate-spin text-vlite-purple dark:text-vlite-cyan" />
+            <p className="text-sm font-semibold text-vlite-purple dark:text-vlite-cyan">Loading…</p>
+            <p className="text-xs text-vlite-purple dark:text-vlite-cyan max-w-[240px]">
+              We recommend turning on 2FA for your email to keep your account secure.
+            </p>
+          </div>
+        )}
       </motion.div>
     </div>
   );

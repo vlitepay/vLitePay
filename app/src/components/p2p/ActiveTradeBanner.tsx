@@ -170,7 +170,7 @@ export function ActiveTradeBanner() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 20 }}
-          className="fixed bottom-24 md:bottom-6 inset-x-0 z-30 px-3"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-6 inset-x-0 z-30 px-3"
         >
           <div className="mx-auto max-w-md md:max-w-sm space-y-1.5">
             {showViewAllControl && (

@@ -179,21 +179,31 @@ reloadlyRouter.get("/tv/billers", async (req, res) => {
 
 /**
  * POST /airtime/tv/pay
- * Body: { billerId, subscriberAccountNumber, amount, tokenSymbol,
+ * Body: { billerId, subscriberAccountNumber, localAmount, tokenSymbol,
  *         tokenAmount, vlitePayTxHash }
  *
+ * BUG FIX: this used to send { amount: <USD>, useLocalAmount: false } —
+ * Reloadly's Utility Payments API requires the bill to be paid in the
+ * biller's own local currency (useLocalAmount: true, amount in
+ * biller.localTransactionCurrencyCode, e.g. NGN/XOF), unlike the Topups
+ * API which is happy with a USD amount. Sending USD with
+ * useLocalAmount:false was being rejected by Reloadly AFTER the on-chain
+ * USDC charge already succeeded — exactly the "payment confirmed on-chain"
+ * failures reported. `localAmount` (computed client-side from the biller's
+ * own local pricing — see app/topup/page.tsx) is now what's actually sent.
+ *
  * Exactly the same on-chain-payment-first pattern as POST /airtime/topup
- * above: verify the direct ERC20 transfer to treasury on-chain, claim the
- * tx hash for replay protection, THEN call Reloadly — never the reverse.
- * Reloadly is paid out of its own separate prepaid balance, not from this
- * transaction; the amount/fee stay in the treasury either way.
+ * above otherwise: verify the direct ERC20 transfer to treasury on-chain,
+ * claim the tx hash for replay protection, THEN call Reloadly — never the
+ * reverse. Reloadly is paid out of its own separate prepaid balance, not
+ * from this transaction; the amount/fee stay in the treasury either way.
  */
 reloadlyRouter.post("/tv/pay", async (req, res) => {
   try {
-    const { billerId, subscriberAccountNumber, amount, tokenSymbol, tokenAmount, vlitePayTxHash } = req.body;
+    const { billerId, subscriberAccountNumber, localAmount, tokenSymbol, tokenAmount, vlitePayTxHash } = req.body;
 
-    if (!billerId || !subscriberAccountNumber || !amount) {
-      return res.status(400).json({ error: "billerId, subscriberAccountNumber, amount are required" });
+    if (!billerId || !subscriberAccountNumber || !localAmount) {
+      return res.status(400).json({ error: "billerId, subscriberAccountNumber, localAmount are required" });
     }
     if (!tokenSymbol || !tokenAmount || !vlitePayTxHash) {
       return res.status(400).json({ error: "tokenSymbol, tokenAmount, and vlitePayTxHash are required" });
@@ -211,13 +221,15 @@ reloadlyRouter.post("/tv/pay", async (req, res) => {
     }
 
     try {
+      console.log(`[reloadly] POST /pay (tv) -> biller=${billerId} amount=${localAmount} useLocalAmount=true`);
       const result = await reloadlyUtilitiesRequest("post", "/pay", {
         subscriberAccountNumber,
-        amount,
+        amount: localAmount,
         billerId,
-        useLocalAmount: false,
+        useLocalAmount: true,
         referenceId: vlitePayTxHash,
       });
+      console.log(`[reloadly] POST /pay (tv) -> 200`, JSON.stringify(result));
 
       redeemTxHash(vlitePayTxHash);
       res.json(result);
@@ -225,11 +237,18 @@ reloadlyRouter.post("/tv/pay", async (req, res) => {
       // Reloadly failed after a verified payment — release the claim so the
       // same (already-paid) transaction can be retried instead of being
       // permanently stuck.
+      const status = err?.response?.status ?? null;
+      const detail = err?.response?.data ?? err.message;
+      console.log(`[reloadly] POST /pay (tv) -> ${status ?? "network error"}`, detail);
       releaseTxHash(vlitePayTxHash);
       throw err;
     }
   } catch (err: any) {
-    res.status(502).json({ error: "TV bill payment failed", detail: err?.response?.data ?? err.message });
+    res.status(502).json({
+      error: "TV bill payment failed",
+      status: err?.response?.status ?? null,
+      detail: err?.response?.data ?? err.message,
+    });
   }
 });
 
@@ -286,18 +305,20 @@ reloadlyRouter.get("/electricity/billers", async (req, res) => {
 
 /**
  * POST /airtime/electricity/pay
- * Body: { billerId, subscriberAccountNumber, amount, tokenSymbol,
+ * Body: { billerId, subscriberAccountNumber, localAmount, tokenSymbol,
  *         tokenAmount, vlitePayTxHash }
  *
- * subscriberAccountNumber here is the meter/account number. Exactly the
- * same on-chain-payment-first pattern as POST /airtime/tv/pay above.
+ * subscriberAccountNumber here is the meter/account number. Same
+ * useLocalAmount:true fix as POST /airtime/tv/pay above — Reloadly's
+ * Utility Payments API requires the local-currency amount
+ * (localTransactionCurrencyCode), not USD.
  */
 reloadlyRouter.post("/electricity/pay", async (req, res) => {
   try {
-    const { billerId, subscriberAccountNumber, amount, tokenSymbol, tokenAmount, vlitePayTxHash } = req.body;
+    const { billerId, subscriberAccountNumber, localAmount, tokenSymbol, tokenAmount, vlitePayTxHash } = req.body;
 
-    if (!billerId || !subscriberAccountNumber || !amount) {
-      return res.status(400).json({ error: "billerId, subscriberAccountNumber, amount are required" });
+    if (!billerId || !subscriberAccountNumber || !localAmount) {
+      return res.status(400).json({ error: "billerId, subscriberAccountNumber, localAmount are required" });
     }
     if (!tokenSymbol || !tokenAmount || !vlitePayTxHash) {
       return res.status(400).json({ error: "tokenSymbol, tokenAmount, and vlitePayTxHash are required" });
@@ -315,13 +336,15 @@ reloadlyRouter.post("/electricity/pay", async (req, res) => {
     }
 
     try {
+      console.log(`[reloadly] POST /pay (electricity) -> biller=${billerId} amount=${localAmount} useLocalAmount=true`);
       const result = await reloadlyUtilitiesRequest("post", "/pay", {
         subscriberAccountNumber,
-        amount,
+        amount: localAmount,
         billerId,
-        useLocalAmount: false,
+        useLocalAmount: true,
         referenceId: vlitePayTxHash,
       });
+      console.log(`[reloadly] POST /pay (electricity) -> 200`, JSON.stringify(result));
 
       redeemTxHash(vlitePayTxHash);
       res.json(result);
@@ -329,11 +352,18 @@ reloadlyRouter.post("/electricity/pay", async (req, res) => {
       // Reloadly failed after a verified payment — release the claim so the
       // same (already-paid) transaction can be retried instead of being
       // permanently stuck.
+      const status = err?.response?.status ?? null;
+      const detail = err?.response?.data ?? err.message;
+      console.log(`[reloadly] POST /pay (electricity) -> ${status ?? "network error"}`, detail);
       releaseTxHash(vlitePayTxHash);
       throw err;
     }
   } catch (err: any) {
-    res.status(502).json({ error: "Electricity bill payment failed", detail: err?.response?.data ?? err.message });
+    res.status(502).json({
+      error: "Electricity bill payment failed",
+      status: err?.response?.status ?? null,
+      detail: err?.response?.data ?? err.message,
+    });
   }
 });
 
