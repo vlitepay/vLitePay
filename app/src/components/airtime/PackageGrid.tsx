@@ -98,7 +98,7 @@ export function PackageGrid({
                 onClick={() => onSelect(usdAmount)}
                 className={clsx(
                   "rounded-2xl p-3 flex flex-col items-start gap-1 text-left transition-colors",
-                  active ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush"
+                  active ? "bg-vlite-navy-light text-white" : "glass-panel-flush"
                 )}
               >
                 <span className="stat-mono text-base font-bold">{primaryPrice}</span>

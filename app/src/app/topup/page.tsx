@@ -7,7 +7,7 @@ import { Smartphone } from "lucide-react";
 import clsx from "clsx";
 import { AIRTIME_COUNTRIES, TOKENS, TokenSymbol } from "@/lib/constants";
 import { formatTokenAmount } from "@/lib/utils";
-import { formatLocalAmount } from "@/lib/reloadlyFormat";
+import { formatLocalAmount, deriveBillerLocalRate } from "@/lib/reloadlyFormat";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
 import { useAirtimeFee } from "@/hooks/useAirtimeFee";
@@ -182,10 +182,15 @@ export default function TopUpPage() {
 
   const [selectedBiller, setSelectedBiller] = useState<ReloadlyBiller | null>(null);
   const [subscriberAccountNumber, setSubscriberAccountNumber] = useState("");
-  const [tvAmount, setTvAmount] = useState<number | null>(null);
+  const [tvAmount, setTvAmount] = useState<number | null>(null); // local currency (biller.localTransactionCurrencyCode), not USD
   const { purchase: purchaseTv, busy: tvBusy, error: tvError, step: tvStep } = useTvBillPurchase();
   const [tvPurchaseResult, setTvPurchaseResult] = useState<TvBillPurchaseResult | null>(null);
-  const [tvPurchasedLabel, setTvPurchasedLabel] = useState<{ biller: string; account: string; amount: number } | null>(null);
+  const [tvPurchasedLabel, setTvPurchasedLabel] = useState<{
+    biller: string;
+    account: string;
+    localAmount: number;
+    localCode: string | null | undefined;
+  } | null>(null);
 
   useEffect(() => {
     setSelectedBiller(null);
@@ -205,17 +210,27 @@ export default function TopUpPage() {
     }
   }, [tvError]);
 
-  const tvNumericUsd = tvAmount ?? 0;
-  // Platform fee now applies to TV, same rate/label as Airtime/Data
-  // (existing airtimeFeeBps — no separate tvFeeBps). The fee only affects
-  // the on-chain total charged; the amount actually sent to Reloadly
-  // (handleTvSubmit below) stays exactly the entered bill amount, same as
-  // Airtime/Data's own pay call.
+  // BUG FIX: Reloadly's Utility Payments API rejects a USD amount with
+  // useLocalAmount:false — it requires the bill to be paid in the
+  // biller's own local currency (useLocalAmount:true). tvAmount is now
+  // that local-currency figure directly (see BillAmountInput.tsx); the
+  // USD-equivalent below exists ONLY to size the on-chain USDC/EURC
+  // charge (fee + treasury transfer), and is never sent to Reloadly —
+  // handleTvSubmit below sends tvNumericLocal, not this.
+  const tvNumericLocal = tvAmount ?? 0;
+  const tvRate = selectedBiller ? deriveBillerLocalRate(selectedBiller) : null;
+  const tvNumericUsd = tvRate ? tvNumericLocal / tvRate : 0;
+  // Platform fee stays exactly as Airtime/Data (existing airtimeFeeBps —
+  // no separate tvFeeBps), computed on that USD-equivalent estimate.
   const tvFee = tvNumericUsd * (feeBps / 10_000);
   const tvTotalUsd = tvNumericUsd + tvFee;
   const tvTotalTokenAmount = tokenPrice > 0 ? tvTotalUsd / tokenPrice : 0;
   const tvValid =
-    !!selectedBiller && tvNumericUsd > 0 && subscriberAccountNumber.trim().length >= 4 && tvTotalTokenAmount <= (balances[token] ?? 0);
+    !!selectedBiller &&
+    !!tvRate &&
+    tvNumericLocal > 0 &&
+    subscriberAccountNumber.trim().length >= 4 &&
+    tvTotalTokenAmount <= (balances[token] ?? 0);
 
   async function handleTvSubmit() {
     if (!selectedBiller) return;
@@ -224,17 +239,22 @@ export default function TopUpPage() {
       tokenSymbol: token,
       tokenAmount: tokenUnits,
       billerId: selectedBiller.id,
-      amount: tvNumericUsd,
+      localAmount: tvNumericLocal,
       subscriberAccountNumber: subscriberAccountNumber.trim(),
     });
     if (result) {
       setTvPurchaseResult(result);
-      setTvPurchasedLabel({ biller: selectedBiller.name, account: subscriberAccountNumber.trim(), amount: tvNumericUsd });
+      setTvPurchasedLabel({
+        biller: selectedBiller.name,
+        account: subscriberAccountNumber.trim(),
+        localAmount: tvNumericLocal,
+        localCode: selectedBiller.localTransactionCurrencyCode,
+      });
       markFirstActionComplete();
       notify({
         category: "airtime",
         title: "TV bill payment submitted",
-        message: `$${tvNumericUsd.toFixed(2)} to ${selectedBiller.name} is confirmed on-chain and sent to the provider.`,
+        message: `${formatLocalAmount(tvNumericLocal, selectedBiller.localTransactionCurrencyCode)} to ${selectedBiller.name} is confirmed on-chain and sent to the provider.`,
         href: "/topup",
       });
     }
@@ -283,10 +303,15 @@ export default function TopUpPage() {
 
   const [selectedElectricityBiller, setSelectedElectricityBiller] = useState<ReloadlyBiller | null>(null);
   const [meterNumber, setMeterNumber] = useState("");
-  const [electricityAmount, setElectricityAmount] = useState<number | null>(null);
+  const [electricityAmount, setElectricityAmount] = useState<number | null>(null); // local currency, not USD
   const { purchase: purchaseElectricity, busy: electricityBusy, error: electricityError, step: electricityStep } = useElectricityBillPurchase();
   const [electricityPurchaseResult, setElectricityPurchaseResult] = useState<ElectricityBillPurchaseResult | null>(null);
-  const [electricityPurchasedLabel, setElectricityPurchasedLabel] = useState<{ biller: string; account: string; amount: number } | null>(null);
+  const [electricityPurchasedLabel, setElectricityPurchasedLabel] = useState<{
+    biller: string;
+    account: string;
+    localAmount: number;
+    localCode: string | null | undefined;
+  } | null>(null);
 
   useEffect(() => {
     setSelectedElectricityBiller(null);
@@ -305,16 +330,21 @@ export default function TopUpPage() {
     }
   }, [electricityError]);
 
-  const electricityNumericUsd = electricityAmount ?? 0;
+  // Same useLocalAmount:true fix as TV above — electricityAmount is the
+  // local-currency figure sent to Reloadly; the USD-equivalent below is
+  // only for sizing the on-chain token charge.
+  const electricityNumericLocal = electricityAmount ?? 0;
+  const electricityRate = selectedElectricityBiller ? deriveBillerLocalRate(selectedElectricityBiller) : null;
+  const electricityNumericUsd = electricityRate ? electricityNumericLocal / electricityRate : 0;
   // Same platform fee/label as Airtime/Data and TV — no separate
-  // electricityFeeBps. Amount sent to Reloadly (handleElectricitySubmit
-  // below) stays exactly the entered bill amount.
+  // electricityFeeBps.
   const electricityFee = electricityNumericUsd * (feeBps / 10_000);
   const electricityTotalUsd = electricityNumericUsd + electricityFee;
   const electricityTotalTokenAmount = tokenPrice > 0 ? electricityTotalUsd / tokenPrice : 0;
   const electricityValid =
     !!selectedElectricityBiller &&
-    electricityNumericUsd > 0 &&
+    !!electricityRate &&
+    electricityNumericLocal > 0 &&
     meterNumber.trim().length >= 4 &&
     electricityTotalTokenAmount <= (balances[token] ?? 0);
 
@@ -325,17 +355,22 @@ export default function TopUpPage() {
       tokenSymbol: token,
       tokenAmount: tokenUnits,
       billerId: selectedElectricityBiller.id,
-      amount: electricityNumericUsd,
+      localAmount: electricityNumericLocal,
       subscriberAccountNumber: meterNumber.trim(),
     });
     if (result) {
       setElectricityPurchaseResult(result);
-      setElectricityPurchasedLabel({ biller: selectedElectricityBiller.name, account: meterNumber.trim(), amount: electricityNumericUsd });
+      setElectricityPurchasedLabel({
+        biller: selectedElectricityBiller.name,
+        account: meterNumber.trim(),
+        localAmount: electricityNumericLocal,
+        localCode: selectedElectricityBiller.localTransactionCurrencyCode,
+      });
       markFirstActionComplete();
       notify({
         category: "airtime",
         title: "Electricity bill payment submitted",
-        message: `$${electricityNumericUsd.toFixed(2)} to ${selectedElectricityBiller.name} is confirmed on-chain and sent to the provider.`,
+        message: `${formatLocalAmount(electricityNumericLocal, selectedElectricityBiller.localTransactionCurrencyCode)} to ${selectedElectricityBiller.name} is confirmed on-chain and sent to the provider.`,
         href: "/topup",
       });
     }
@@ -445,7 +480,7 @@ export default function TopUpPage() {
           rows={[
             { label: "Biller", value: tvPurchasedLabel.biller },
             { label: "Account", value: maskAccountNumber(tvPurchasedLabel.account), mono: true },
-            { label: "Amount", value: `$${tvPurchasedLabel.amount.toFixed(2)}` },
+            { label: "Amount", value: formatLocalAmount(tvPurchasedLabel.localAmount, tvPurchasedLabel.localCode) },
             ...(tvPurchaseResult.transactionId
               ? [{ label: "Reloadly transaction", value: tvPurchaseResult.transactionId, mono: true }]
               : []),
@@ -485,7 +520,7 @@ export default function TopUpPage() {
           rows={[
             { label: "Biller", value: electricityPurchasedLabel.biller },
             { label: "Meter / account", value: maskAccountNumber(electricityPurchasedLabel.account), mono: true },
-            { label: "Amount", value: `$${electricityPurchasedLabel.amount.toFixed(2)}` },
+            { label: "Amount", value: formatLocalAmount(electricityPurchasedLabel.localAmount, electricityPurchasedLabel.localCode) },
             ...(electricityPurchaseResult.transactionId
               ? [{ label: "Reloadly transaction", value: electricityPurchaseResult.transactionId, mono: true }]
               : []),
@@ -572,7 +607,7 @@ export default function TopUpPage() {
                     onClick={() => setToken(t)}
                     className={clsx(
                       "rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
-                      token === t ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
+                      token === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
                     )}
                   >
                     <TokenIcon symbol={t} size={16} />
@@ -585,7 +620,7 @@ export default function TopUpPage() {
             <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <span className="text-ink-muted">Amount</span>
-                <span className="stat-mono">${tvNumericUsd.toFixed(2)}</span>
+                <span className="stat-mono">{formatLocalAmount(tvNumericLocal, selectedBiller?.localTransactionCurrencyCode)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
@@ -657,7 +692,7 @@ export default function TopUpPage() {
                     onClick={() => setToken(t)}
                     className={clsx(
                       "rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
-                      token === t ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
+                      token === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
                     )}
                   >
                     <TokenIcon symbol={t} size={16} />
@@ -670,7 +705,7 @@ export default function TopUpPage() {
             <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <span className="text-ink-muted">Amount</span>
-                <span className="stat-mono">${electricityNumericUsd.toFixed(2)}</span>
+                <span className="stat-mono">{formatLocalAmount(electricityNumericLocal, selectedElectricityBiller?.localTransactionCurrencyCode)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
@@ -747,7 +782,7 @@ export default function TopUpPage() {
                     onClick={() => setToken(t)}
                     className={clsx(
                       "rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
-                      token === t ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
+                      token === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
                     )}
                   >
                     <TokenIcon symbol={t} size={16} />

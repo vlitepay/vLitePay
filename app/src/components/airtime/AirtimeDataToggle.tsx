@@ -11,7 +11,7 @@ export function AirtimeDataToggle({ value, onChange }: { value: "airtime" | "dat
           onClick={() => onChange(t)}
           className={clsx(
             "flex-1 rounded-xl py-2.5 text-sm font-semibold capitalize transition-colors",
-            value === t ? "bg-vlite-gradient text-white shadow-glow" : "text-ink-muted"
+            value === t ? "bg-vlite-navy-light text-white" : "text-ink-muted"
           )}
         >
           {t === "airtime" ? "Airtime" : "Data"}

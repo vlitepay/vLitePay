@@ -15,7 +15,7 @@ export function BuySellTabs() {
           onClick={() => setTab(t)}
           className={clsx(
             "flex-1 rounded-xl py-2.5 text-sm font-semibold capitalize transition-colors",
-            tab === t ? "bg-vlite-gradient text-white shadow-glow" : "text-ink-muted hover:text-ink-light dark:hover:text-ink-dark"
+            tab === t ? "bg-vlite-navy-light text-white" : "text-ink-muted hover:text-ink-light dark:hover:text-ink-dark"
           )}
         >
           {t}

@@ -49,7 +49,7 @@ export function TvBillerSelector({
           onClick={() => onSelect(biller)}
           className={clsx(
             "rounded-xl py-2.5 px-2 flex flex-col items-center gap-1.5 transition-colors",
-            selectedId === biller.id ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
+            selectedId === biller.id ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
           )}
         >
           {biller.logoUrl ? (

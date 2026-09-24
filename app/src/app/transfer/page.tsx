@@ -17,7 +17,7 @@ function TransferTabs() {
 
   return (
     <div className="space-y-4 animate-slide-up pb-6">
-      <h1 className="font-display text-xl font-semibold">     </h1>
+      <h1 className="font-display text-xl font-semibold">Transfer &amp; Deposit</h1>
 
       <div className="glass-panel-flush rounded-2xl p-1 flex">
         {(["send", "swap", "deposit"] as const).map((t) => (
@@ -26,7 +26,7 @@ function TransferTabs() {
             onClick={() => setTab(t)}
             className={clsx(
               "flex-1 rounded-xl py-2.5 text-sm font-semibold capitalize transition-colors",
-              tab === t ? "bg-vlite-gradient text-white shadow-glow" : "text-ink-muted"
+              tab === t ? "bg-vlite-navy-light text-white" : "text-ink-muted"
             )}
           >
             {t}

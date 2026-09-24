@@ -14,6 +14,12 @@ const config: Config = {
           purple: "#7C3AED",
           deep: "#4C1D95",
           gold: "#FBBF24", // star-halo accent — used sparingly (ratings, premium badges)
+          // Dark navy wordmark — light theme only (BrandWordmark's solid "vLitePay").
+          navy: "#0B1F3A",
+          // Light navy — selected token chips / secondary filled controls, both themes.
+          "navy-light": "#2A4A73",
+          // Off-white wordmark — dark theme only (BrandWordmark).
+          offwhite: "#F4F6FB",
         },
         // Surfaces
         surface: {

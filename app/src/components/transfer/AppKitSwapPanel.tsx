@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import { useAccount, useDisconnect } from "wagmi";
 import { ArrowDownUp, Info, Loader2 } from "lucide-react";
 import { APPKIT_SWAP_TOKENS, AppKitSwapToken, TOKENS } from "@/lib/constants";
@@ -156,23 +155,6 @@ export function AppKitSwapPanel() {
     );
   }
 
-  // --- In-flight: quoting or swapping ---
-  if (swapping) {
-    return (
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-panel p-8 text-center space-y-3">
-        <Loader2 className="mx-auto animate-spin text-vlite-cyan" size={32} />
-        <h2 className="font-display text-lg font-semibold">Confirming swap</h2>
-        <p className="text-sm text-ink-muted">Approve the request in your wallet, then wait for it to confirm on-chain.</p>
-        {renderSwapError()}
-        {error && (
-          <button onClick={() => reset()} className="btn-vlite-secondary mx-auto !py-2 text-sm">
-            Start over
-          </button>
-        )}
-      </motion.div>
-    );
-  }
-
   return (
     <div className="glass-panel p-5 space-y-4">
       <p className="text-xs text-ink-muted -mt-1">Powered by Circle App Kit</p>
@@ -193,7 +175,7 @@ export function AppKitSwapPanel() {
               onClick={() => selectFromToken(t)}
               className={
                 "rounded-xl py-2 text-xs font-semibold transition-colors flex flex-col items-center gap-1 " +
-                (fromToken === t ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted")
+                (fromToken === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted")
               }
             >
               <TokenIcon symbol={t} size={18} />
@@ -252,7 +234,7 @@ export function AppKitSwapPanel() {
               disabled={t === fromToken}
               className={
                 "rounded-xl py-2 text-xs font-semibold transition-colors flex flex-col items-center gap-1 disabled:opacity-30 disabled:cursor-not-allowed " +
-                (toToken === t ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted")
+                (toToken === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted")
               }
             >
               <TokenIcon symbol={t} size={18} />
@@ -298,7 +280,14 @@ export function AppKitSwapPanel() {
         </button>
       ) : (
         <button onClick={handleConfirm} disabled={swapping} className="btn-vlite-primary w-full">
-          Confirm swap
+          {swapping ? (
+            <>
+              <Loader2 size={16} className="animate-spin" />
+              Confirming swap…
+            </>
+          ) : (
+            "Confirm swap"
+          )}
         </button>
       )}
     </div>

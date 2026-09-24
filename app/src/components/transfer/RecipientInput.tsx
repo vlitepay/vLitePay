@@ -51,13 +51,13 @@ export function RecipientInput({
         <div className="flex gap-1 text-xs">
           <button
             onClick={() => setMode("username")}
-            className={clsx("px-2 py-0.5 rounded-full", mode === "username" ? "bg-vlite-gradient text-white" : "text-ink-muted")}
+            className={clsx("px-2 py-0.5 rounded-full", mode === "username" ? "bg-vlite-navy-light text-white" : "text-ink-muted")}
           >
             Username
           </button>
           <button
             onClick={() => setMode("address")}
-            className={clsx("px-2 py-0.5 rounded-full", mode === "address" ? "bg-vlite-gradient text-white" : "text-ink-muted")}
+            className={clsx("px-2 py-0.5 rounded-full", mode === "address" ? "bg-vlite-navy-light text-white" : "text-ink-muted")}
           >
             Address
           </button>

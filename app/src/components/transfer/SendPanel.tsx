@@ -258,7 +258,7 @@ export function SendPanel() {
               }}
               className={clsx(
                 "rounded-xl py-2 text-xs font-semibold transition-colors flex flex-col items-center gap-1",
-                token === t ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
+                token === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
               )}
             >
               <TokenIcon symbol={t} size={18} />

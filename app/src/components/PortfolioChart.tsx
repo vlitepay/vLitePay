@@ -106,7 +106,7 @@ export function PortfolioChart({ totalUsd, balances, prices, history, hidden, on
               onClick={() => setRange(r)}
               className={clsx(
                 "px-3 py-1.5 rounded-full text-xs font-semibold transition-colors",
-                range === r ? "bg-vlite-gradient text-white shadow-glow" : "text-ink-muted hover:text-ink-light dark:hover:text-ink-dark"
+                range === r ? "bg-vlite-navy-light text-white" : "text-ink-muted hover:text-ink-light dark:hover:text-ink-dark"
               )}
             >
               {r}

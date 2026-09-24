@@ -42,7 +42,7 @@ export function CategoryTabs({
           onClick={() => onChange(t)}
           className={clsx(
             "flex-1 rounded-xl py-2.5 text-sm font-semibold transition-colors",
-            value === t ? "bg-vlite-gradient text-white shadow-glow" : "text-ink-muted"
+            value === t ? "bg-vlite-navy-light text-white" : "text-ink-muted"
           )}
         >
           {LABELS[t]}

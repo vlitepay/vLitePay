@@ -3,7 +3,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { ReloadlyBiller } from "@/lib/types/reloadly";
-import { cleanPackageDescription, formatLocalAmount } from "@/lib/reloadlyFormat";
+import { cleanPackageDescription, formatLocalAmount, deriveBillerLocalRate } from "@/lib/reloadlyFormat";
 import { formatTokenAmount } from "@/lib/utils";
 import { TokenSymbol } from "@/lib/constants";
 
@@ -17,13 +17,15 @@ function tokenTotalFor(usdAmount: number, tokenPrice: number, feeBps: number): n
 /**
  * Same fixed-grid / free-input pattern as PackageGrid.tsx, adapted for a
  * ReloadlyBiller (TV/Electricity) instead of a ReloadlyOperator
- * (Airtime/Data). One real difference: Reloadly's Utility Payments API
- * doesn't hand back a per-biller fx.rate the way the Topups API does for
- * operators, so there's no ready-made USD<->local conversion. Rather than
- * add a new FX source, this derives an equivalent rate purely from the
- * biller's own min/max local-vs-USD limit pairs — data Reloadly already
- * returned for this exact biller — the same way PackageGrid falls back to
- * operator.fx.rate when Reloadly hasn't pre-computed local pricing.
+ * (Airtime/Data) — with one important difference from the previous
+ * version of this component: `selectedAmount`/`onSelect` are now in the
+ * biller's own LOCAL currency (localTransactionCurrencyCode), not USD.
+ * Reloadly's /pay endpoint for Utility Payments requires
+ * useLocalAmount:true with a local-currency amount — sending USD (the old
+ * behavior) was being rejected AFTER the on-chain charge already
+ * succeeded. USDC/EURC is now only ever shown here as a derived "≈"
+ * helper (via deriveBillerLocalRate — see lib/reloadlyFormat.ts), never
+ * sent anywhere.
  */
 export function BillAmountInput({
   biller,
@@ -34,9 +36,10 @@ export function BillAmountInput({
   feeBps,
 }: {
   biller: ReloadlyBiller | null;
+  /** Local-currency amount (biller.localTransactionCurrencyCode), not USD. */
   selectedAmount: number | null;
-  onSelect: (amount: number | null) => void;
-  /** Stablecoin the user is paying with, and its live USD price + the platform fee — used to show what each amount actually costs in that token. */
+  onSelect: (localAmount: number | null) => void;
+  /** Stablecoin the user is paying with, and its live USD price + the platform fee — used only for the "≈" token-equivalent preview here. */
   token: TokenSymbol;
   tokenPrice: number;
   feeBps: number;
@@ -52,27 +55,14 @@ export function BillAmountInput({
   }
 
   const localCode = biller.localTransactionCurrencyCode ?? null;
-  const hasLocalPricing = !!localCode;
+  const rate = deriveBillerLocalRate(biller);
 
-  const impliedRate =
-    biller.maxTransactionAmount && biller.maxLocalTransactionAmount
-      ? biller.maxLocalTransactionAmount / biller.maxTransactionAmount
-      : biller.minTransactionAmount && biller.minLocalTransactionAmount
-        ? biller.minLocalTransactionAmount / biller.minTransactionAmount
-        : null;
-
-  function localPriceFor(usdAmount: number): string {
-    if (!hasLocalPricing) return `$${usdAmount}`;
-    const localAmount = impliedRate ? usdAmount * impliedRate : null;
-    return localAmount != null ? formatLocalAmount(localAmount, localCode as string) : `$${usdAmount}`;
+  function tokenEquivalentFor(localAmount: number): number {
+    if (!rate) return 0;
+    return tokenTotalFor(localAmount / rate, tokenPrice, feeBps);
   }
 
-  // Fixed local-currency package tiers (e.g. TV subscription bundles) —
-  // same idea as PackageGrid's fixedAmounts/localFixedAmounts grid. Only
-  // ever shown when there's an impliedRate to safely derive the USD amount
-  // actually charged to Reloadly back from each local figure — never
-  // guesses one.
-  const fixedLocalAmounts = impliedRate ? (biller.localAmounts ?? []) : [];
+  const fixedLocalAmounts = biller.localAmounts ?? [];
   const hasFixedPackages = fixedLocalAmounts.length > 0;
 
   function handleCustomChange(v: string) {
@@ -83,26 +73,30 @@ export function BillAmountInput({
 
   return (
     <div className="space-y-2.5">
+      {!rate && (
+        <p className="text-xs text-danger">Pricing isn't available for this biller yet — try another biller.</p>
+      )}
+
       {hasFixedPackages ? (
         <div className="grid grid-cols-2 gap-2">
           {fixedLocalAmounts.map((localAmount) => {
-            const usdAmount = Math.round((localAmount / (impliedRate as number)) * 100) / 100;
             const description = biller.localAmountsDescriptions?.[String(localAmount)];
             const cleanedDescription = description ? cleanPackageDescription(description) : null;
-            const secondaryTokenAmount = tokenTotalFor(usdAmount, tokenPrice, feeBps);
-            const active = selectedAmount === usdAmount;
+            const secondaryTokenAmount = tokenEquivalentFor(localAmount);
+            const active = selectedAmount === localAmount;
             return (
               <button
                 key={localAmount}
-                onClick={() => onSelect(usdAmount)}
+                onClick={() => onSelect(localAmount)}
+                disabled={!rate}
                 className={clsx(
-                  "rounded-2xl p-3 flex flex-col items-start gap-1 text-left transition-colors",
-                  active ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush"
+                  "rounded-2xl p-3 flex flex-col items-start gap-1 text-left transition-colors disabled:opacity-50",
+                  active ? "bg-vlite-navy-light text-white" : "glass-panel-flush"
                 )}
               >
-                <span className="stat-mono text-base font-bold">{formatLocalAmount(localAmount, localCode as string)}</span>
+                <span className="stat-mono text-base font-bold">{formatLocalAmount(localAmount, localCode)}</span>
                 <span className={clsx("stat-mono text-[11px]", active ? "text-white/80" : "text-ink-muted")}>
-                  {formatTokenAmount(secondaryTokenAmount, token)} {token}
+                  ≈ {formatTokenAmount(secondaryTokenAmount, token)} {token}
                 </span>
                 {cleanedDescription && (
                   <span className={clsx("text-[11px] leading-snug", active ? "text-white/90" : "text-ink-muted")}>
@@ -115,25 +109,31 @@ export function BillAmountInput({
         </div>
       ) : (
         <div>
+          <label className="text-xs text-ink-muted mb-1 block">Amount{localCode ? ` (${localCode})` : ""}</label>
           <input
             type="number"
             value={customValue}
             onChange={(e) => handleCustomChange(e.target.value)}
+            disabled={!rate}
             placeholder={
-              biller.minTransactionAmount != null && biller.maxTransactionAmount != null
-                ? `${biller.minTransactionAmount} – ${biller.maxTransactionAmount}`
-                : "Enter amount (USD)"
+              biller.minLocalTransactionAmount != null && biller.maxLocalTransactionAmount != null
+                ? `${biller.minLocalTransactionAmount} – ${biller.maxLocalTransactionAmount}`
+                : localCode
+                  ? `Enter amount (${localCode})`
+                  : "Enter amount"
             }
-            className="w-full stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+            className="w-full stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan disabled:opacity-50"
           />
-          {hasLocalPricing && selectedAmount != null && selectedAmount > 0 && (
-            <p className="text-[11px] text-ink-muted mt-1">≈ {localPriceFor(selectedAmount)}</p>
-          )}
-          {(biller.minTransactionAmount != null || biller.maxTransactionAmount != null) && (
+          {rate && selectedAmount != null && selectedAmount > 0 && (
             <p className="text-[11px] text-ink-muted mt-1">
-              Limits: {biller.minTransactionAmount != null ? localPriceFor(biller.minTransactionAmount) : "—"}
+              ≈ {formatTokenAmount(tokenEquivalentFor(selectedAmount), token)} {token}
+            </p>
+          )}
+          {(biller.minLocalTransactionAmount != null || biller.maxLocalTransactionAmount != null) && (
+            <p className="text-[11px] text-ink-muted mt-1">
+              Limits: {biller.minLocalTransactionAmount != null ? formatLocalAmount(biller.minLocalTransactionAmount, localCode) : "—"}
               {" – "}
-              {biller.maxTransactionAmount != null ? localPriceFor(biller.maxTransactionAmount) : "—"}
+              {biller.maxLocalTransactionAmount != null ? formatLocalAmount(biller.maxLocalTransactionAmount, localCode) : "—"}
             </p>
           )}
         </div>

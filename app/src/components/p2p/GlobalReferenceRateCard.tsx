@@ -154,7 +154,7 @@ export function GlobalReferenceRateCard() {
                             }}
                             className={clsx(
                               "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-left transition",
-                              code === currency ? "bg-vlite-gradient text-white" : "hover:bg-white/60 dark:hover:bg-white/10"
+                              code === currency ? "bg-vlite-navy-light text-white" : "hover:bg-white/60 dark:hover:bg-white/10"
                             )}
                           >
                             <span>{meta.flag}</span>
