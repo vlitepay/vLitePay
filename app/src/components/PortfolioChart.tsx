@@ -1,16 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  AreaChart,
-  Area,
-  ResponsiveContainer,
-  XAxis,
-  Tooltip,
-  PieChart,
-  Pie,
-  Cell,
-} from "recharts";
+import { AreaChart, Area, ResponsiveContainer, XAxis, Tooltip } from "recharts";
 import { motion } from "framer-motion";
 import clsx from "clsx";
 import { Eye, EyeOff } from "lucide-react";
@@ -42,7 +33,6 @@ function CustomTooltip({ active, payload }: any) {
 
 export function PortfolioChart({ totalUsd, balances, prices, history, hidden, onToggleHidden }: PortfolioChartProps) {
   const [range, setRange] = useState<"7d" | "30d">("7d");
-  const [hoverToken, setHoverToken] = useState<TokenSymbol | null>(null);
 
   const allocation = useMemo(() => {
     return (Object.keys(TOKENS) as TokenSymbol[])
@@ -72,7 +62,7 @@ export function PortfolioChart({ totalUsd, balances, prices, history, hidden, on
       whileTap={{ scale: 0.995, transition: { duration: 0.1 } }}
       className="glass-panel relative overflow-hidden p-5 md:p-6 transition-shadow duration-200 hover:shadow-card dark:hover:shadow-card-dark"
     >
-      <div className="vlite-halo -top-24 -right-24 h-56 w-56 rounded-full" aria-hidden />
+      <div className="portfolio-wash absolute inset-0" aria-hidden />
 
       <div className="relative flex items-start justify-between">
         <div>
@@ -138,54 +128,19 @@ export function PortfolioChart({ totalUsd, balances, prices, history, hidden, on
         </ResponsiveContainer>
       </div>
 
-      <div className="relative flex items-center gap-6 mt-2">
-        <div className={clsx("h-28 w-28 shrink-0 transition-[filter] duration-200", hidden && "blur-md select-none")}>
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={allocation}
-                dataKey="usdValue"
-                nameKey="symbol"
-                innerRadius={32}
-                outerRadius={52}
-                paddingAngle={3}
-                animationDuration={700}
-                onMouseEnter={(_, i) => setHoverToken(allocation[i]?.symbol ?? null)}
-                onMouseLeave={() => setHoverToken(null)}
-              >
-                {allocation.map((entry) => (
-                  <Cell
-                    key={entry.symbol}
-                    fill={entry.color}
-                    opacity={hoverToken && hoverToken !== entry.symbol ? 0.35 : 1}
-                    stroke="none"
-                  />
-                ))}
-              </Pie>
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="flex-1 space-y-1.5">
-          {allocation.map((a) => {
-            const pct = totalUsd > 0 ? (a.usdValue / totalUsd) * 100 : 0;
-            return (
-              <div
-                key={a.symbol}
-                className="flex items-center justify-between text-sm"
-                onMouseEnter={() => setHoverToken(a.symbol)}
-                onMouseLeave={() => setHoverToken(null)}
-              >
-                <span className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: a.color }} />
-                  {a.symbol}
-                </span>
-                <span className="stat-mono text-ink-muted">{pct.toFixed(1)}%</span>
-              </div>
-            );
-          })}
-          {allocation.length === 0 && <p className="text-sm text-ink-muted">No balances yet — deposit to get started.</p>}
-        </div>
+      <div className={clsx("relative flex flex-wrap items-center gap-x-2 gap-y-1 mt-3", hidden && "blur-md select-none")}>
+        {allocation.map((a, i) => {
+          const pct = totalUsd > 0 ? (a.usdValue / totalUsd) * 100 : 0;
+          return (
+            <span key={a.symbol} className="flex items-center gap-1.5 text-xs">
+              {i > 0 && <span className="text-ink-muted/50">·</span>}
+              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: a.color }} />
+              <span className="text-ink-muted">{a.symbol}</span>
+              <span className="stat-mono font-semibold">{pct.toFixed(1)}%</span>
+            </span>
+          );
+        })}
+        {allocation.length === 0 && <p className="text-xs text-ink-muted">No balances yet — deposit to get started.</p>}
       </div>
     </motion.div>
   );

@@ -63,16 +63,15 @@
 @layer components {
   /* Glassmorphism surface used for card-level panels app-wide (Transfer/
      Swap/Send, Top Up, P2P offer/rate, Profile, receipts, trade panels,
-     and everything else not called out below). Light mode: soft
-     black-tinted glass with dark (inherited) text. Dark mode: soft
-     white-tinted glass with light text — the exact same recipe as
-     .glass-dark below, so every card matches in dark theme.
-     Two elements are deliberately exempt and use .glass-panel-legacy
-     instead of this class: the bottom tab bar (BottomNav.tsx) and the
-     portfolio donut card (PortfolioChart.tsx) — left exactly as they were.
-     .glass-panel-flush (composed into btn-vlite-icon / btn-vlite-secondary,
-     plus inline tile/pill rows) is a SEPARATE class, untouched by this
-     change, so header icon buttons never pick this up. */
+     the Home portfolio card, and everything else not called out below).
+     Light mode: soft black-tinted glass with dark (inherited) text. Dark
+     mode: soft white-tinted glass with light text — the exact same
+     recipe as .glass-dark below, so every card matches in dark theme.
+     One element is deliberately exempt and uses .glass-panel-legacy
+     instead of this class: the bottom tab bar (BottomNav.tsx) — left
+     exactly as it was. .glass-panel-flush (composed into btn-vlite-icon /
+     btn-vlite-secondary, plus inline tile/pill rows) is a SEPARATE class,
+     untouched by this change, so header icon buttons never pick this up. */
   .glass-panel {
     @apply bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl border border-black/[0.06] dark:border-white/10 rounded-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.5)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)];
   }
@@ -81,9 +80,8 @@
     @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-lg border border-black/10 dark:border-white/10;
   }
 
-  /* Preserves the exact previous .glass-panel look, for the two elements
-     explicitly kept as-is regardless of theme: the bottom tab bar and the
-     portfolio donut card. */
+  /* Preserves the exact previous .glass-panel look, for the bottom tab
+     bar, the one element explicitly kept as-is regardless of theme. */
   .glass-panel-legacy {
     @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-lg border border-black/10 dark:border-white/10 shadow-card dark:shadow-card-dark rounded-3xl;
   }
@@ -178,6 +176,35 @@
   /* The signature "halo" glow behind the logo / primary balance — echoes the star halo in the mark */
   .vlite-halo {
     @apply pointer-events-none absolute inset-0 bg-vlite-radial-glow blur-2xl animate-pulse-glow;
+  }
+
+  /* Home portfolio card's own frost + brand wash (PortfolioChart.tsx) —
+     the same two-stop cyan (top-left) → violet (bottom-right) radial-
+     gradient family as body's vlite-mesh/.dark body above, just visibly
+     stronger since it's read against the card's own frosted glass rather
+     than the full page behind it. Confined to the card by the card's own
+     rounded-2xl + overflow-hidden (from .glass-panel) — this class only
+     needs position:absolute + inset-0, no radius/clipping of its own.
+     The ::before is a thin, static (no animation) shine along the top
+     edge only, on top of the wash. No new colors: same vlite.cyan
+     (#22D3EE) / vlite.purple (#7C3AED) tokens as everywhere else. */
+  .portfolio-wash {
+    background-image: radial-gradient(at 15% 0%, rgba(34, 211, 238, 0.35) 0px, transparent 55%),
+      radial-gradient(at 100% 100%, rgba(124, 58, 237, 0.3) 0px, transparent 60%);
+  }
+  .dark .portfolio-wash {
+    background-image: radial-gradient(at 15% 0%, rgba(34, 211, 238, 0.16) 0px, transparent 55%),
+      radial-gradient(at 100% 100%, rgba(124, 58, 237, 0.18) 0px, transparent 60%);
+  }
+  .portfolio-wash::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  }
+  .dark .portfolio-wash::before {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
   }
 
   .stat-mono {

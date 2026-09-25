@@ -1,0 +1,96 @@
+import { NextRequest } from "next/server";
+import {
+  buildCircleUserWalletAdapter,
+  withdrawFromEarnVaultForCircleWallet,
+  isAppKitCircleAdapterConfigured,
+} from "@/lib/appKitEarnServer";
+
+/**
+ * POST /api/earn/withdraw — Circle Digital Wallets only. WalletConnect/
+ * injected wallets withdraw entirely client-side (lib/appKitEarn.ts).
+ * Same streamed-NDJSON shape as /api/earn/deposit — see that route's own
+ * comment for the event sequence.
+ */
+export const maxDuration = 120;
+
+function jsonError(message: string, status: number) {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export async function POST(req: NextRequest) {
+  if (!isAppKitCircleAdapterConfigured()) {
+    return jsonError("Circle API key not configured on this environment yet.", 501);
+  }
+
+  const body = await req.json().catch(() => null);
+  const { vaultAddress, amount, userToken } = body ?? {};
+
+  if (!vaultAddress || typeof vaultAddress !== "string") {
+    return jsonError("vaultAddress is required.", 400);
+  }
+  if (!amount || typeof amount !== "string" || Number(amount) <= 0) {
+    return jsonError("amount must be a positive amount string.", 400);
+  }
+  if (!userToken || typeof userToken !== "string") {
+    return jsonError("No live Circle session — this route is for Circle Digital Wallets only.", 401);
+  }
+
+  const encoder = new TextEncoder();
+  let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      streamController = controller;
+    },
+  });
+
+  function send(event: Record<string, unknown>) {
+    streamController?.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+  }
+
+  (async () => {
+    try {
+      const adapter = await buildCircleUserWalletAdapter({
+        userToken,
+        onChallenge: ({ challengeId }) => {
+          send({ type: "challenge", challengeId });
+        },
+      });
+
+      const result = await withdrawFromEarnVaultForCircleWallet({ adapter, vaultAddress, amount });
+
+      const txHash = (result as any)?.txHash;
+      if (!txHash) {
+        send({ type: "error", error: "Withdrawal did not return a transaction hash — treating this as failed." });
+      } else {
+        send({
+          type: "result",
+          ok: true,
+          txHash,
+          explorerUrl: (result as any)?.explorerUrl ?? `https://testnet.arcscan.app/tx/${txHash}`,
+          vaultAddress,
+          amount,
+        });
+      }
+    } catch (err) {
+      console.error("[earn/withdraw] failed:", err);
+      send({ type: "error", error: err instanceof Error ? err.message : "Withdrawal couldn't be completed." });
+    } finally {
+      try {
+        streamController?.close();
+      } catch {
+        // already closed
+      }
+    }
+  })();
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+    },
+  });
+}

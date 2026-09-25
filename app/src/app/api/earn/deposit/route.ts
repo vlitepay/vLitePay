@@ -1,0 +1,103 @@
+import { NextRequest } from "next/server";
+import {
+  buildCircleUserWalletAdapter,
+  depositToEarnVaultForCircleWallet,
+  isAppKitCircleAdapterConfigured,
+} from "@/lib/appKitEarnServer";
+
+/**
+ * POST /api/earn/deposit — Circle Digital Wallets only. WalletConnect/
+ * injected wallets deposit entirely client-side (lib/appKitEarn.ts).
+ *
+ * Same long-running, streamed-NDJSON shape as /api/swap/execute: App
+ * Kit's server-side adapter can raise a Circle signing challenge mid-
+ * deposit, which the client solves via the existing SDK PIN/biometric
+ * flow (Send/P2P/Swap all use it) while this connection stays open.
+ *   {"type":"challenge","challengeId":"..."}  — as soon as App Kit creates it
+ *   {"type":"result", ok:true, txHash, ...}   — only once a real txHash exists
+ *   {"type":"error","error":"..."}            — any failure, at any point
+ */
+export const maxDuration = 120;
+
+function jsonError(message: string, status: number) {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export async function POST(req: NextRequest) {
+  if (!isAppKitCircleAdapterConfigured()) {
+    return jsonError("Circle API key not configured on this environment yet.", 501);
+  }
+
+  const body = await req.json().catch(() => null);
+  const { vaultAddress, amount, userToken } = body ?? {};
+
+  if (!vaultAddress || typeof vaultAddress !== "string") {
+    return jsonError("vaultAddress is required.", 400);
+  }
+  if (!amount || typeof amount !== "string" || Number(amount) <= 0) {
+    return jsonError("amount must be a positive amount string.", 400);
+  }
+  if (!userToken || typeof userToken !== "string") {
+    return jsonError("No live Circle session — this route is for Circle Digital Wallets only.", 401);
+  }
+
+  const encoder = new TextEncoder();
+  let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      streamController = controller;
+    },
+  });
+
+  function send(event: Record<string, unknown>) {
+    streamController?.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+  }
+
+  (async () => {
+    try {
+      const adapter = await buildCircleUserWalletAdapter({
+        userToken,
+        onChallenge: ({ challengeId }) => {
+          send({ type: "challenge", challengeId });
+        },
+      });
+
+      const result = await depositToEarnVaultForCircleWallet({ adapter, vaultAddress, amount });
+
+      const txHash = (result as any)?.txHash;
+      if (!txHash) {
+        // Never report success without a real hash.
+        send({ type: "error", error: "Deposit did not return a transaction hash — treating this as failed." });
+      } else {
+        send({
+          type: "result",
+          ok: true,
+          txHash,
+          explorerUrl: (result as any)?.explorerUrl ?? `https://testnet.arcscan.app/tx/${txHash}`,
+          vaultAddress,
+          amount,
+        });
+      }
+    } catch (err) {
+      console.error("[earn/deposit] failed:", err);
+      send({ type: "error", error: err instanceof Error ? err.message : "Deposit couldn't be completed." });
+    } finally {
+      try {
+        streamController?.close();
+      } catch {
+        // already closed
+      }
+    }
+  })();
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+    },
+  });
+}

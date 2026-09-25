@@ -53,10 +53,12 @@ export function ConnectScreen() {
   // Google, while completePendingGoogleLogin() is resolving — false and
   // near-instant on every other page load, since there's nothing pending.
   const [completingGoogle, setCompletingGoogle] = useState(false);
-  // True from the moment email OTP or Google sign-in succeeds until Home
-  // opens — dims the card and shows a brief "Loading…" + security note
-  // instead of jumping straight to Home. Only ever set from
-  // finishCircleLogin, so WalletConnect/injected connectors (which call
+  // True from the moment email OTP or Google sign-in succeeds until
+  // AuthGate's own isConnected check flips and swaps this screen for Home —
+  // dims the card and shows "Loading…" + a security note instead of a bare
+  // gap while the circle-email wagmi connector finishes connecting. Only
+  // ever set from finishCircleLogin (shared by both the email and Google
+  // success paths below), so WalletConnect/injected connectors (which call
   // `connect({ connector })` directly, never finishCircleLogin) never see it.
   const [postLoginOverlay, setPostLoginOverlay] = useState(false);
 
@@ -79,12 +81,12 @@ export function ConnectScreen() {
     try {
       const circleWagmiConnector = connectors.find((c) => c.id === "circle-email");
       if (circleWagmiConnector) {
+        // The real handoff: AuthGate (untouched) is watching wagmi's own
+        // isConnected and swaps ConnectScreen for Home the instant this
+        // resolves — so postLoginOverlay is visible for exactly as long as
+        // this genuinely takes, no artificial delay layered on top of it.
         await connectAsync({ connector: circleWagmiConnector });
       }
-
-      // Give the user a moment to see the "keep your account secure" note
-      // before the app switches into Home.
-      await new Promise((resolve) => setTimeout(resolve, 1500));
 
       setAuth("circle-email", walletAddress);
 
@@ -296,8 +298,8 @@ export function ConnectScreen() {
         {postLoginOverlay && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 px-8 text-center">
             <Loader2 size={28} className="animate-spin text-vlite-purple dark:text-vlite-cyan" />
-            <p className="text-sm font-semibold text-vlite-purple dark:text-vlite-cyan">Loading…</p>
-            <p className="text-xs text-vlite-purple dark:text-vlite-cyan max-w-[240px]">
+            <p className="select-text text-sm font-semibold text-vlite-purple dark:text-vlite-cyan">Loading…</p>
+            <p className="select-text text-xs text-vlite-purple dark:text-vlite-cyan max-w-[240px]">
               We recommend turning on 2FA for your email to keep your account secure.
             </p>
           </div>

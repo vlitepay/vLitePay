@@ -1,240 +1,224 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useAccount } from "wagmi";
-import { formatUnits } from "viem";
+import { useReadContract, useAccount } from "wagmi";
+import { parseUnits } from "viem";
 import { motion } from "framer-motion";
-import { ArrowLeft, Copy, ExternalLink } from "lucide-react";
-import { useTrade } from "@/hooks/useTrade";
-import { useHasRated } from "@/hooks/useHasRated";
+import { ShieldCheck, Clock, ArrowLeft } from "lucide-react";
+import clsx from "clsx";
+import { CONTRACTS, TOKENS } from "@/lib/constants";
+import { formatTokenAmount } from "@/lib/utils";
+import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
+import { Offer, OfferSide } from "@/lib/types/p2p";
+import { AmountEntryPanel } from "@/components/p2p/AmountEntryPanel";
+import { useTokenBalances } from "@/hooks/useTokenBalances";
+import { useExchangeRates } from "@/hooks/useExchangeRates";
+import { useAllowance } from "@/hooks/useAllowance";
 import { useEscrowActions } from "@/hooks/useEscrowActions";
+import { useProtocolFee } from "@/hooks/useProtocolFee";
+import { useMerchantAvatars } from "@/hooks/useMerchantAvatars";
+import { useUsernameOf } from "@/hooks/useUsernameRegistry";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { notify } from "@/lib/notify";
-import { TradeStatus } from "@/lib/types/p2p";
-import { TOKENS } from "@/lib/constants";
-import { formatTokenAmount } from "@/lib/utils";
-import { TradeStatusStepper } from "@/components/p2p/TradeStatusStepper";
-import { TradeTimer } from "@/components/p2p/TradeTimer";
-import { TradeChat } from "@/components/p2p/TradeChat";
-import { DisputeModal } from "@/components/p2p/DisputeModal";
-import { RatingModal } from "@/components/p2p/RatingModal";
 
-function shortAddr(addr: string) {
-  return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
-}
-
-export default function TradeDetailPage() {
+export default function OfferDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const tradeId = Number(params.id);
+  const offerId = BigInt(params.id);
   const { address } = useAccount();
 
-  const { trade, timeRemainingSec, refetch } = useTrade(tradeId);
-  const { hasRated, refetch: refetchRated } = useHasRated(trade ? BigInt(tradeId) : null);
-  const { markFiatSent, releaseFunds, cancelTrade, busy, busyAction, confirming, error } = useEscrowActions();
+  const { data: rawOffer, isLoading } = useReadContract({
+    address: CONTRACTS.p2pEscrow,
+    abi: p2pEscrowAbi,
+    functionName: "getOffer",
+    args: [offerId],
+    query: { enabled: !!CONTRACTS.p2pEscrow },
+  });
+
+  const offer: Offer | null = useMemo(() => {
+    if (!rawOffer) return null;
+    const o = rawOffer as any;
+    const symbol = (Object.keys(TOKENS) as (keyof typeof TOKENS)[]).find(
+      (s) => TOKENS[s].address.toLowerCase() === o.token.toLowerCase()
+    );
+    return { ...o, tokenSymbol: symbol ?? "USDC" };
+  }, [rawOffer]);
+
+  const { balances } = useTokenBalances();
+  const { rates } = useExchangeRates();
+  const { makerFeeBps, takerFeeBps } = useProtocolFee();
+  const { allowance, refetch: refetchAllowance } = useAllowance(offer?.tokenSymbol ?? "USDC");
+  const { approveToken, acceptOffer, busy, confirming, error } = useEscrowActions();
+  // Resolved from Supabase by merchant address — works for any viewer, not
+  // just the merchant viewing their own offer (see hooks/useMerchantAvatars.ts).
+  const merchantAvatars = useMerchantAvatars([offer?.merchant]);
+  // Same on-chain reverseResolve lookup OfferCard already uses — falls back
+  // to the truncated address below when the merchant has no username.
+  const { data: merchantUsername } = useUsernameOf(offer?.merchant);
   const setActiveTradeId = useVLiteStore((s) => s.setActiveTradeId);
-  const markFirstActionComplete = useVLiteStore((s) => s.markFirstActionComplete);
 
-  // Track this as the user's active trade for the persistent banner elsewhere in the app.
-  useEffect(() => {
-    if (trade && trade.status !== TradeStatus.Released && trade.status !== TradeStatus.Cancelled && trade.status !== TradeStatus.Resolved) {
-      setActiveTradeId(tradeId);
+  const [amount, setAmount] = useState("");
+  const [useAlternateTimer, setUseAlternateTimer] = useState(false);
+
+  // "isDepositor" means the current user is the one locking crypto into escrow when
+  // accepting this offer — i.e. the maker/seller side of the fee model, who pays the
+  // maker fee on top of the trade amount. The buyer (taker) never pays anything extra.
+  const isDepositor = offer?.side === OfferSide.MerchantBuys;
+  const isOwnOffer = !!offer && !!address && offer.merchant.toLowerCase() === address.toLowerCase();
+  const decimals = offer ? TOKENS[offer.tokenSymbol].decimals : 6;
+  const numericAmount = Number(amount) || 0;
+  const amountUnits = offer && amount ? (() => {
+    try {
+      return parseUnits(amount, decimals);
+    } catch {
+      return 0n;
     }
-  }, [trade, tradeId, setActiveTradeId]);
+  })() : 0n;
 
-  const myRole: "buyer" | "seller" | null = useMemo(() => {
-    if (!trade || !address) return null;
-    if (address.toLowerCase() === trade.cryptoBuyer.toLowerCase()) return "buyer";
-    if (address.toLowerCase() === trade.cryptoSeller.toLowerCase()) return "seller";
-    return null;
-  }, [trade, address]);
+  // Mirrors the contract's exact integer math — (amount * feeBps) / 10_000 — so the
+  // approval/deposit total always matches what P2PEscrow will actually pull.
+  const makerFeeUnits = (amountUnits * BigInt(makerFeeBps)) / 10_000n;
+  const depositTotalUnits = amountUnits + makerFeeUnits;
+  const needsApproval = isDepositor && allowance < depositTotalUnits;
 
-  // Notify the counterparty of status changes they didn't personally trigger
-  // (the actor themselves is notified directly from handleAction below).
-  const prevStatusRef = useRef<TradeStatus | null>(null);
-  useEffect(() => {
-    if (!trade || !myRole) return;
-    const prev = prevStatusRef.current;
-    prevStatusRef.current = trade.status;
-    if (prev === null || prev === trade.status) return;
+  const rate = offer ? Number(offer.rate) / 1e18 : 0;
+  const fiatValue = numericAmount * rate;
+  const fiatAmountScaled = BigInt(Math.round(fiatValue * 100)); // 2dp-scaled, matches contract's informational fiatAmount
 
-    if (trade.status === TradeStatus.FiatMarked && myRole === "seller") {
-      notify({
-        category: "escrow",
-        title: `Buyer marked fiat sent — trade #${tradeId}`,
-        message: "Verify you've received the fiat payment, then release the escrowed funds.",
-        href: `/p2p/trade/${tradeId}`,
-      });
-    } else if (trade.status === TradeStatus.Released && myRole === "buyer") {
-      markFirstActionComplete();
-      notify({
-        category: "escrow",
-        title: `Funds released — trade #${tradeId}`,
-        message: "The seller released your escrowed funds. Trade complete!",
-        href: `/p2p/trade/${tradeId}`,
-      });
-    } else if (trade.status === TradeStatus.Disputed) {
-      notify({
-        category: "escrow",
-        title: `Trade disputed — trade #${tradeId}`,
-        message: "The counterparty raised a dispute. An arbiter will review this trade.",
-        href: `/p2p/trade/${tradeId}`,
-      });
-    } else if (trade.status === TradeStatus.Resolved) {
-      notify({
-        category: "escrow",
-        title: `Dispute resolved — trade #${tradeId}`,
-        message: "An arbiter has resolved this trade's dispute.",
-        href: `/p2p/trade/${tradeId}`,
-      });
+  const min = offer ? Number(offer.minAmount) / 10 ** decimals : 0;
+  const max = offer ? Number(offer.maxAmount) / 10 ** decimals : 0;
+  const makerFeeAmount = numericAmount * (makerFeeBps / 10_000);
+  const totalDebitIfDepositor = numericAmount + makerFeeAmount;
+  const valid =
+    offer &&
+    numericAmount >= min &&
+    numericAmount <= max &&
+    (!isDepositor || totalDebitIfDepositor <= (balances[offer.tokenSymbol] ?? 0));
+
+  async function handleAccept() {
+    if (!offer || !valid || isOwnOffer) return;
+
+    if (needsApproval) {
+      const approved = await approveToken(offer.tokenSymbol, depositTotalUnits);
+      if (!approved) return;
+      await refetchAllowance();
     }
-  }, [trade?.status, myRole, tradeId, markFirstActionComplete]);
 
-  if (!trade) {
-    return <div className="glass-panel h-64 animate-pulse bg-white/40 dark:bg-white/5 mt-4" />;
+    const result = await acceptOffer(offerId, amountUnits, fiatAmountScaled, useAlternateTimer);
+    if (result?.tradeId != null) {
+      setActiveTradeId(Number(result.tradeId));
+      notify({
+        category: "p2p_trade",
+        title: "Offer accepted — funds locked",
+        message: isDepositor
+          ? `${amount} ${offer.tokenSymbol} (plus a ${(makerFeeBps / 100).toFixed(2)}% maker fee) is now held in escrow for trade #${result.tradeId}.`
+          : `${amount} ${offer.tokenSymbol} is now held in escrow for trade #${result.tradeId}.`,
+        href: `/p2p/trade/${result.tradeId}`,
+      });
+      router.push(`/p2p/trade/${result.tradeId}`);
+    }
   }
 
-  const token = TOKENS[trade.tokenSymbol];
-  const amount = formatTokenAmount(Number(formatUnits(trade.amount, token.decimals)), trade.tokenSymbol);
-  const fiatAmount = Number(trade.fiatAmount) / 100;
-  const settled = trade.status === TradeStatus.Released || trade.status === TradeStatus.Resolved;
-  const counterparty = myRole === "buyer" ? trade.cryptoSeller : trade.cryptoBuyer;
-
-  async function handleAction(action: "markFiatSent" | "release" | "cancel") {
-    let hash;
-    if (action === "markFiatSent") hash = await markFiatSent(BigInt(tradeId));
-    if (action === "release") hash = await releaseFunds(BigInt(tradeId));
-    if (action === "cancel") hash = await cancelTrade(BigInt(tradeId));
-    if (hash) {
-      refetch();
-      if (action === "markFiatSent") {
-        notify({
-          category: "p2p_trade",
-          title: `Fiat marked as sent — trade #${tradeId}`,
-          message: "Waiting for the seller to verify and release the escrowed funds.",
-          href: `/p2p/trade/${tradeId}`,
-        });
-      } else if (action === "release") {
-        markFirstActionComplete();
-        notify({
-          category: "p2p_trade",
-          title: `Funds released — trade #${tradeId}`,
-          message: "You've released the escrowed funds to the buyer.",
-          href: `/p2p/trade/${tradeId}`,
-        });
-      } else if (action === "cancel") {
-        notify({
-          category: "escrow",
-          title: `Trade cancelled — trade #${tradeId}`,
-          message: "The escrowed funds have been returned.",
-          href: `/p2p/trade/${tradeId}`,
-        });
-      }
-    }
+  if (isLoading || !offer) {
+    return <div key={params.id} className="glass-panel h-64 animate-pulse bg-white/40 dark:bg-white/5 mt-4" />;
   }
 
   return (
-    <div className="space-y-4 animate-slide-up pb-6">
-      <button onClick={() => router.push("/p2p")} className="flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink-light dark:hover:text-ink-dark">
-        <ArrowLeft size={15} /> Back to P2P
+    <div key={params.id} className="space-y-4 animate-slide-up pb-6">
+      <button onClick={() => router.back()} className="flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink-light dark:hover:text-ink-dark">
+        <ArrowLeft size={15} /> Back to offers
       </button>
 
-      <TradeStatusStepper status={trade.status} />
-
-      {(trade.status === TradeStatus.Locked || trade.status === TradeStatus.FiatMarked) && (
-        <TradeTimer secondsLeft={timeRemainingSec} totalSeconds={Number(trade.timerDuration)} />
-      )}
-
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="glass-panel p-5 space-y-3">
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-panel p-5">
         <div className="flex items-center justify-between">
-          <span className="text-sm text-ink-muted">Amount</span>
-          <span className="stat-mono font-semibold">
-            {amount} {trade.tokenSymbol}
-          </span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-ink-muted">Fiat value</span>
-          <span className="stat-mono font-semibold">
-            {fiatAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })} {trade.fiatCurrency}
-          </span>
-        </div>
-        {(trade.makerFeeAmount > 0n || trade.takerFeeAmount > 0n) && (
-          <div className="flex items-center justify-between text-xs text-ink-muted">
-            <span>Fee (paid by seller{trade.takerFeeAmount > 0n ? " + buyer" : ""})</span>
-            <span className="stat-mono">
-              {formatTokenAmount(Number(formatUnits(trade.makerFeeAmount + trade.takerFeeAmount, token.decimals)), trade.tokenSymbol)} {trade.tokenSymbol}
-            </span>
+          <div className="flex items-center gap-3">
+            <div className="h-12 w-12 rounded-full overflow-hidden shrink-0 bg-vlite-gradient flex items-center justify-center text-white font-semibold">
+              {merchantAvatars[offer.merchant.toLowerCase()] ? (
+                <img
+                  src={merchantAvatars[offer.merchant.toLowerCase()]}
+                  alt={offer.merchant}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                offer.merchant.slice(2, 4).toUpperCase()
+              )}
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5 font-medium">
+                {merchantUsername || `${offer.merchant.slice(0, 6)}…${offer.merchant.slice(-4)}`}
+                <ShieldCheck size={14} className="text-success" />
+              </div>
+              <p className="text-xs text-ink-muted">
+                {offer.tradesCount.toString()} trades · {formatTokenAmount(Number(offer.volume) / 10 ** decimals, offer.tokenSymbol)} {offer.tokenSymbol} volume
+              </p>
+            </div>
           </div>
-        )}
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-ink-muted">{myRole === "buyer" ? "Seller" : "Buyer"}</span>
-          <span className="stat-mono text-sm flex items-center gap-1.5">
-            {shortAddr(counterparty)}
-            <button onClick={() => navigator.clipboard.writeText(counterparty)} aria-label="Copy address">
-              <Copy size={12} className="text-ink-muted hover:text-ink-light dark:hover:text-ink-dark" />
-            </button>
+          <span className={clsx("pill", isDepositor ? "bg-vlite-purple/15 text-vlite-purple" : "bg-vlite-cyan/15 text-vlite-cyan")}>
+            {isDepositor ? "You sell" : "You buy"}
           </span>
         </div>
-        <a
-          href={`https://testnet.arcscan.app/address/${counterparty}`}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center gap-1 text-xs text-vlite-purple dark:text-vlite-cyan hover:underline"
-        >
-          View on ArcScan <ExternalLink size={11} />
-        </a>
+
+        {offer.terms && (
+          <p className="text-sm text-ink-muted mt-4 rounded-2xl bg-white/40 dark:bg-white/5 p-3">{offer.terms}</p>
+        )}
       </motion.div>
+
+      <AmountEntryPanel
+        offer={offer}
+        amount={amount}
+        onAmountChange={setAmount}
+        balance={balances[offer.tokenSymbol] ?? 0}
+        usdPrice={rates.crypto[offer.tokenSymbol]}
+        isDepositor={isDepositor}
+        makerFeeBps={makerFeeBps}
+        takerFeeBps={takerFeeBps}
+      />
+
+      <div className="glass-panel p-4">
+        <p className="text-sm font-medium mb-2 flex items-center gap-1.5">
+          <Clock size={14} className="text-vlite-gold" /> Release window
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { label: "24 hours", alt: false },
+            { label: "48 hours", alt: true },
+          ].map((opt) => (
+            <button
+              key={opt.label}
+              onClick={() => setUseAlternateTimer(opt.alt)}
+              className={clsx(
+                "rounded-xl py-2.5 text-sm font-medium transition-colors",
+                useAlternateTimer === opt.alt ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {error && <p className="text-sm text-danger text-center">{error}</p>}
 
-      {/* --- Role-based actions ---
-          markFiatSent/releaseFunds/cancelTrade all share one
-          useEscrowActions() instance above, so busy/confirming alone would
-          light up every button whenever ANY of the three is running. Each
-          button below gates on busyAction === its own action name too, so
-          e.g. clicking "I have sent the fiat" never makes Cancel show
-          "Cancelling…" or go disabled, and vice versa. Raise a dispute
-          (DisputeModal) and the rating flow (RatingModal) each already call
-          their own separate useEscrowActions() instance, so they were
-          already isolated from this and needed no change. */}
-      {trade.status === TradeStatus.Locked && myRole === "buyer" && (
-        <button
-          onClick={() => handleAction("markFiatSent")}
-          disabled={busy && busyAction === "markFiatSent"}
-          className="btn-vlite-primary w-full"
-        >
-          {busy && busyAction === "markFiatSent" ? (confirming ? "Confirming on-chain…" : "Submitting…") : "I have sent the fiat"}
-        </button>
-      )}
+      <button onClick={handleAccept} disabled={isOwnOffer || !valid || busy || !address} className="btn-vlite-primary w-full">
+        {isOwnOffer
+          ? "This is your offer"
+          : !address
+          ? "Connect wallet to trade"
+          : confirming
+          ? "Confirming on-chain…"
+          : busy
+          ? needsApproval
+            ? "Approving…"
+            : "Locking escrow…"
+          : needsApproval
+          ? `Approve & Accept Offer`
+          : `Accept Offer`}
+      </button>
 
-      {trade.status === TradeStatus.FiatMarked && myRole === "seller" && (
-        <button
-          onClick={() => handleAction("release")}
-          disabled={busy && busyAction === "releaseFunds"}
-          className="btn-vlite-primary w-full"
-        >
-          {busy && busyAction === "releaseFunds" ? (confirming ? "Confirming on-chain…" : "Releasing…") : "Release funds"}
-        </button>
-      )}
-
-      {trade.status === TradeStatus.Locked && myRole && (
-        <button
-          onClick={() => handleAction("cancel")}
-          disabled={busy && busyAction === "cancelTrade"}
-          className="btn-vlite-secondary w-full"
-        >
-          {busy && busyAction === "cancelTrade" ? (confirming ? "Confirming on-chain…" : "Cancelling…") : "Cancel trade"}
-        </button>
-      )}
-
-      {(trade.status === TradeStatus.Locked || trade.status === TradeStatus.FiatMarked) && (
-        <DisputeModal tradeId={BigInt(tradeId)} onResolved={refetch} />
-      )}
-
-      {myRole && <TradeChat tradeId={tradeId} myRole={myRole} />}
-
-      {settled && myRole && <RatingModal tradeId={BigInt(tradeId)} alreadyRated={hasRated} onSubmitted={refetchRated} />}
+      <p className="text-[11px] text-ink-muted text-center px-4">
+        All amounts above are shown before you confirm — nothing is locked in escrow until you accept.
+      </p>
     </div>
   );
 }

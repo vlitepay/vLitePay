@@ -137,7 +137,7 @@ export function TradeHistoryList() {
             onClick={() => setFilter(f.key)}
             className={clsx(
               "flex-1 rounded-xl py-2 text-xs font-semibold transition-colors",
-              filter === f.key ? "bg-vlite-gradient text-white shadow-glow" : "text-ink-muted"
+              filter === f.key ? "bg-vlite-navy-light text-white" : "text-ink-muted"
             )}
           >
             {f.label}

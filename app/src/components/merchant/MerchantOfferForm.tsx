@@ -77,7 +77,7 @@ export function MerchantOfferForm({ onCreated }: { onCreated?: () => void }) {
             onClick={() => setSide(opt.value)}
             className={clsx(
               "flex-1 rounded-xl py-2 text-xs font-semibold transition-colors",
-              side === opt.value ? "bg-vlite-gradient text-white shadow-glow" : "text-ink-muted"
+              side === opt.value ? "bg-vlite-navy-light text-white" : "text-ink-muted"
             )}
           >
             {opt.label}

@@ -99,7 +99,7 @@ export function DisputeCard({ trade, onResolved }: { trade: Trade; onResolved?: 
               onClick={() => setMode("buyer")}
               className={clsx(
                 "rounded-xl py-2 px-1.5 flex flex-col items-center gap-1 text-[11px] font-medium transition-colors",
-                mode === "buyer" ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
+                mode === "buyer" ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
               )}
             >
               <User size={14} />
@@ -109,7 +109,7 @@ export function DisputeCard({ trade, onResolved }: { trade: Trade; onResolved?: 
               onClick={() => setMode("seller")}
               className={clsx(
                 "rounded-xl py-2 px-1.5 flex flex-col items-center gap-1 text-[11px] font-medium transition-colors",
-                mode === "seller" ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
+                mode === "seller" ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
               )}
             >
               <Users size={14} />
@@ -119,7 +119,7 @@ export function DisputeCard({ trade, onResolved }: { trade: Trade; onResolved?: 
               onClick={() => setMode("custom")}
               className={clsx(
                 "rounded-xl py-2 px-1.5 flex flex-col items-center gap-1 text-[11px] font-medium transition-colors",
-                mode === "custom" ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush text-ink-muted"
+                mode === "custom" ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
               )}
             >
               <SplitSquareHorizontal size={14} />
@@ -139,7 +139,7 @@ export function DisputeCard({ trade, onResolved }: { trade: Trade; onResolved?: 
                     onClick={() => setSplitUnit(u)}
                     className={clsx(
                       "px-3 py-1 rounded-full text-[11px] font-semibold transition-colors",
-                      splitUnit === u ? "bg-vlite-gradient text-white" : "text-ink-muted"
+                      splitUnit === u ? "bg-vlite-navy-light text-white" : "text-ink-muted"
                     )}
                   >
                     {u === "percent" ? "%" : token.symbol}

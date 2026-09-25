@@ -163,6 +163,10 @@ export type SwappableToken = (typeof SWAPPABLE_TOKENS)[number];
 export const APPKIT_SWAP_TOKENS = ["USDC", "EURC", "cirBTC"] as const;
 export type AppKitSwapToken = (typeof APPKIT_SWAP_TOKENS)[number];
 
+/** Arc Testnet's idle-yield set for Circle App Kit Earn (kit.earn.*) — USDC/EURC only, no cirBTC, no cross-chain this pass. */
+export const APPKIT_EARN_ASSETS = ["USDC", "EURC"] as const;
+export type AppKitEarnAsset = (typeof APPKIT_EARN_ASSETS)[number];
+
 export const CCTP_CHAINS = [
   { key: "arc", label: "Arc Testnet (local)", domain: null },
   { key: "base_sepolia", label: "Base Sepolia", domain: 6 },

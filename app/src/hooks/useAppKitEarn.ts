@@ -1,0 +1,231 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useAccount } from "wagmi";
+import type { EIP1193Provider } from "viem";
+import {
+  exploreEarnVaults,
+  depositToEarnVault,
+  withdrawFromEarnVault,
+  getEarnPosition,
+  EarnVault,
+  EarnPosition,
+} from "@/lib/appKitEarn";
+import { buildAppKitViemAdapter as buildViemAdapter } from "@/lib/appKitSwap";
+import { getCircleSession } from "@/lib/circleSession";
+import { runCircleSdkChallenge } from "@/lib/circleConnector";
+import { describeCircleWriteError } from "@/lib/circleErrors";
+
+export interface EarnActionResult {
+  txHash: string;
+  explorerUrl: string;
+  vaultAddress: string;
+  amount: string;
+}
+
+function describeAppKitEarnError(err: unknown): string {
+  return describeCircleWriteError(err, "This didn't go through.");
+}
+
+/**
+ * Loads exploreVaults() once on mount — USDC/EURC only, per project
+ * scope (cirBTC, if the kit ever returned one, is filtered out here, not
+ * upstream in lib/appKitEarn.ts, so that file stays a faithful mirror of
+ * the SDK). An empty result is a real, valid state (no live vaults on
+ * testnet yet) — never backfilled with mock rows.
+ */
+export function useEarnVaults() {
+  const [vaults, setVaults] = useState<EarnVault[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const all = await exploreEarnVaults();
+      setVaults(all.filter((v) => v.asset === "USDC" || v.asset === "EURC"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't load Earn vaults right now.");
+      setVaults(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return { vaults, loading, error, reload: load };
+}
+
+/** Consumes /api/earn/{deposit,withdraw}'s streamed NDJSON events, solving each Circle signing challenge via the existing SDK flow — same shape as useAppKitSwap.ts's runCircleDigitalWalletExecute. */
+async function runCircleDigitalWalletEarnRequest(url: string, body: Record<string, unknown>): Promise<EarnActionResult> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || "Request couldn't be started.");
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalResult: (EarnActionResult & { ok?: boolean }) | null = null;
+  let streamError: string | null = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let newlineIndex: number;
+    while ((newlineIndex = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, newlineIndex).trim();
+      buffer = buffer.slice(newlineIndex + 1);
+      if (!line) continue;
+
+      const event = JSON.parse(line);
+      if (event.type === "challenge" && event.challengeId) {
+        await runCircleSdkChallenge(event.challengeId);
+      } else if (event.type === "result") {
+        finalResult = event;
+      } else if (event.type === "error") {
+        streamError = event.error || "Request couldn't be completed.";
+      }
+    }
+  }
+
+  if (streamError) throw new Error(streamError);
+  if (!finalResult?.txHash) {
+    throw new Error("Request did not return a transaction hash — treating this as failed, not successful.");
+  }
+  return finalResult;
+}
+
+export function useAppKitEarn() {
+  const { connector } = useAccount();
+  const isCircleDigitalWallet = connector?.id === "circle-email";
+
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<EarnActionResult | null>(null);
+  const [position, setPosition] = useState<EarnPosition | null>(null);
+
+  const loadPosition = useCallback(
+    async (vaultAddress: string) => {
+      setPosition(null);
+      try {
+        if (isCircleDigitalWallet) {
+          const session = getCircleSession();
+          if (!session) return;
+          const res = await fetch("/api/earn/position", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ vaultAddress, userToken: session.userToken }),
+          });
+          const data = await res.json().catch(() => ({}));
+          setPosition(data?.position ?? null);
+        } else {
+          if (!connector) return;
+          const provider = (await connector.getProvider()) as EIP1193Provider;
+          const adapter = await buildViemAdapter(provider);
+          const pos = await getEarnPosition({ adapter, vaultAddress });
+          setPosition(pos);
+        }
+      } catch {
+        // Best-effort — see lib/appKitEarn.ts's getEarnPosition comment.
+        setPosition(null);
+      }
+    },
+    [connector, isCircleDigitalWallet]
+  );
+
+  const deposit = useCallback(
+    async (vaultAddress: string, amount: string) => {
+      setError(null);
+      setBusy(true);
+      try {
+        let actionResult: EarnActionResult;
+        if (isCircleDigitalWallet) {
+          const session = getCircleSession();
+          if (!session) throw new Error("No active Circle session — please sign in again.");
+          actionResult = await runCircleDigitalWalletEarnRequest("/api/earn/deposit", {
+            vaultAddress,
+            amount,
+            userToken: session.userToken,
+          });
+        } else {
+          if (!connector) throw new Error("Connect a wallet first.");
+          const provider = (await connector.getProvider()) as EIP1193Provider;
+          const adapter = await buildViemAdapter(provider);
+          const raw = (await depositToEarnVault({ adapter, vaultAddress, amount })) as any;
+          const txHash = raw?.txHash;
+          if (!txHash) {
+            setError("Deposit did not return a transaction hash — treating this as failed, not successful.");
+            return null;
+          }
+          actionResult = { txHash, explorerUrl: raw?.explorerUrl ?? `https://testnet.arcscan.app/tx/${txHash}`, vaultAddress, amount };
+        }
+        setResult(actionResult);
+        return actionResult;
+      } catch (err) {
+        setError(describeAppKitEarnError(err));
+        return null;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [connector, isCircleDigitalWallet]
+  );
+
+  const withdraw = useCallback(
+    async (vaultAddress: string, amount: string) => {
+      setError(null);
+      setBusy(true);
+      try {
+        let actionResult: EarnActionResult;
+        if (isCircleDigitalWallet) {
+          const session = getCircleSession();
+          if (!session) throw new Error("No active Circle session — please sign in again.");
+          actionResult = await runCircleDigitalWalletEarnRequest("/api/earn/withdraw", {
+            vaultAddress,
+            amount,
+            userToken: session.userToken,
+          });
+        } else {
+          if (!connector) throw new Error("Connect a wallet first.");
+          const provider = (await connector.getProvider()) as EIP1193Provider;
+          const adapter = await buildViemAdapter(provider);
+          const raw = (await withdrawFromEarnVault({ adapter, vaultAddress, amount })) as any;
+          const txHash = raw?.txHash;
+          if (!txHash) {
+            setError("Withdrawal did not return a transaction hash — treating this as failed, not successful.");
+            return null;
+          }
+          actionResult = { txHash, explorerUrl: raw?.explorerUrl ?? `https://testnet.arcscan.app/tx/${txHash}`, vaultAddress, amount };
+        }
+        setResult(actionResult);
+        return actionResult;
+      } catch (err) {
+        setError(describeAppKitEarnError(err));
+        return null;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [connector, isCircleDigitalWallet]
+  );
+
+  const reset = useCallback(() => {
+    setResult(null);
+    setError(null);
+  }, []);
+
+  return { deposit, withdraw, busy, error, result, position, loadPosition, reset, isCircleDigitalWallet };
+}
