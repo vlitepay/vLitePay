@@ -16,12 +16,6 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
-import { Providers } from "@/components/Providers";
-import { Header } from "@/components/Header";
-import { BottomNav } from "@/components/BottomNav";
-import { ActiveTradeBanner } from "@/components/p2p/ActiveTradeBanner";
-import { AuthGate } from "@/components/auth/AuthGate";
-import { AuthSync } from "@/components/auth/AuthSync";
 
 export const metadata: Metadata = {
   title: "vLitePay — Borderless P2P Finance",
@@ -43,17 +37,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark min-h-dvh" suppressHydrationWarning>
-      <body className="font-sans min-h-dvh">
-        <Providers>
-          <AuthSync />
-          <AuthGate>
-            <Header />
-            <main className="mx-auto max-w-md md:max-w-4xl px-4 pb-28 md:pb-12 pt-4">{children}</main>
-            <ActiveTradeBanner />
-            <BottomNav />
-          </AuthGate>
-        </Providers>
-      </body>
+      <body className="font-sans min-h-dvh">{children}</body>
     </html>
   );
 }

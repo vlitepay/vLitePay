@@ -35,7 +35,16 @@ export async function depositToEarnVaultForCircleWallet(params: {
     from: { adapter: params.adapter, chain: EARN_ARC_CHAIN },
     vaultAddress: params.vaultAddress,
     amount: params.amount,
-    config: { apiKey: process.env.CIRCLE_API_KEY },
+    config: {
+      apiKey: process.env.CIRCLE_API_KEY,
+      // Same reasoning as appKitSwapServer.ts's executeAppKitSwapForCircleWallet:
+      // Circle User-Controlled Wallets are smart-contract accounts (SCA) —
+      // they cannot use a USDC permit signature, so allowance must go
+      // through a plain ERC20 approve instead. App Kit runs approve-then-
+      // deposit as this one execute call, exactly like it runs
+      // approve-then-swap — never a separate raw approve tx from our code.
+      allowanceStrategy: "approve",
+    },
   });
 }
 

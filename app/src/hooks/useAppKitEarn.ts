@@ -23,8 +23,26 @@ export interface EarnActionResult {
   amount: string;
 }
 
-function describeAppKitEarnError(err: unknown): string {
-  return describeCircleWriteError(err, "This didn't go through.");
+/**
+ * App Kit's circle-ucw adapter can reject with its own raw execution-status
+ * text — e.g. `Transaction reverted on circle-ucw: transaction FAILED:
+ * {"state":"FAILED"}` — which is exactly the kind of thing
+ * describeCircleWriteError's fallback would otherwise show verbatim (it
+ * only rewrites its own known stale-session/RPC-noise patterns). Checked
+ * narrowly (both "circle-ucw" and "failed" together) so a real, different
+ * error that happens to contain the word "failed" still keeps its own
+ * specific message, per describeCircleWriteError's own doc comment.
+ */
+function looksLikeRawCircleUcwFailure(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes("circle-ucw") && lower.includes("failed");
+}
+
+function describeAppKitEarnError(err: unknown, action: "deposit" | "withdraw"): string {
+  const fallback = action === "deposit" ? "Deposit couldn't be completed." : "Withdrawal couldn't be completed.";
+  const message = err instanceof Error ? err.message : String(err ?? "");
+  if (looksLikeRawCircleUcwFailure(message)) return fallback;
+  return describeCircleWriteError(err, fallback);
 }
 
 /**
@@ -175,7 +193,7 @@ export function useAppKitEarn() {
         setResult(actionResult);
         return actionResult;
       } catch (err) {
-        setError(describeAppKitEarnError(err));
+        setError(describeAppKitEarnError(err, "deposit"));
         return null;
       } finally {
         setBusy(false);
@@ -213,7 +231,7 @@ export function useAppKitEarn() {
         setResult(actionResult);
         return actionResult;
       } catch (err) {
-        setError(describeAppKitEarnError(err));
+        setError(describeAppKitEarnError(err, "withdraw"));
         return null;
       } finally {
         setBusy(false);

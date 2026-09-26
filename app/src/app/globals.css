@@ -207,6 +207,30 @@
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
   }
 
+  /* Public marketing landing's hero panel (app/(marketing)/marketing/page.tsx)
+     — same cyan→violet wash family and top-edge shine as .portfolio-wash
+     above, kept as its own class since it's a different component/context
+     (the hero's glass panel only, not the whole marketing page — the page
+     itself sits on the plain body background like every other page). */
+  .marketing-hero-wash {
+    background-image: radial-gradient(at 15% 0%, rgba(34, 211, 238, 0.35) 0px, transparent 55%),
+      radial-gradient(at 100% 100%, rgba(124, 58, 237, 0.3) 0px, transparent 60%);
+  }
+  .dark .marketing-hero-wash {
+    background-image: radial-gradient(at 15% 0%, rgba(34, 211, 238, 0.16) 0px, transparent 55%),
+      radial-gradient(at 100% 100%, rgba(124, 58, 237, 0.18) 0px, transparent 60%);
+  }
+  .marketing-hero-wash::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  }
+  .dark .marketing-hero-wash::before {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+  }
+
   .stat-mono {
     @apply font-mono tabular-nums tracking-tight;
   }
