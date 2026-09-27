@@ -29,22 +29,21 @@ export async function depositToEarnVaultForCircleWallet(params: {
   adapter: CircleUserWalletAdapter;
   vaultAddress: string;
   amount: string;
+  address: string;
 }) {
   const kit = getServerKit();
+  // Confirmed shape for this path — the SDK rejects allowanceStrategy /
+  // to / transferSpeed / quote here ("Invalid earn parameters:
+  // Unrecognized key 'allowanceStrategy'"). Unlike Swap, Earn's
+  // deposit/withdraw don't take an allowance-strategy config at all;
+  // whatever approval this vault needs, App Kit handles internally
+  // without our code specifying a strategy. `address` is required
+  // alongside `adapter` in `from` — the adapter alone wasn't enough.
   return (kit as any).earn.deposit({
-    from: { adapter: params.adapter, chain: EARN_ARC_CHAIN },
+    from: { adapter: params.adapter, chain: EARN_ARC_CHAIN, address: params.address },
     vaultAddress: params.vaultAddress,
     amount: params.amount,
-    config: {
-      apiKey: process.env.CIRCLE_API_KEY,
-      // Same reasoning as appKitSwapServer.ts's executeAppKitSwapForCircleWallet:
-      // Circle User-Controlled Wallets are smart-contract accounts (SCA) —
-      // they cannot use a USDC permit signature, so allowance must go
-      // through a plain ERC20 approve instead. App Kit runs approve-then-
-      // deposit as this one execute call, exactly like it runs
-      // approve-then-swap — never a separate raw approve tx from our code.
-      allowanceStrategy: "approve",
-    },
+    config: { apiKey: process.env.CIRCLE_API_KEY },
   });
 }
 
@@ -52,10 +51,11 @@ export async function withdrawFromEarnVaultForCircleWallet(params: {
   adapter: CircleUserWalletAdapter;
   vaultAddress: string;
   amount: string;
+  address: string;
 }) {
   const kit = getServerKit();
   return (kit as any).earn.withdraw({
-    from: { adapter: params.adapter, chain: EARN_ARC_CHAIN },
+    from: { adapter: params.adapter, chain: EARN_ARC_CHAIN, address: params.address },
     vaultAddress: params.vaultAddress,
     amount: params.amount,
     config: { apiKey: process.env.CIRCLE_API_KEY },

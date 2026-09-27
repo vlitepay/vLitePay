@@ -216,7 +216,7 @@ export function DisputeModal({ tradeId, onResolved }: { tradeId: bigint; onResol
                     <Loader2 size={14} className="animate-spin" /> Uploading evidence…
                   </>
                 ) : busy ? (
-                  "Submitting…"
+                  "Confirming…"
                 ) : (
                   "Submit dispute"
                 )}

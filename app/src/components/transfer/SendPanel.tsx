@@ -68,11 +68,10 @@ export function SendPanel() {
   } | null>(null);
   const [mintInfo, setMintInfo] = useState<{ status: "minting" | "minted" | "iris_empty"; destTxHash?: string } | null>(null);
 
-  const { send, busy: localBusy, confirming: localConfirming, step: localStep, error: localError } = useLocalSend();
-  const { sendCrossChain, busy: cctpBusy, confirming: cctpConfirming, step: cctpStep, error: cctpError } = useCctpSend();
+  const { send, busy: localBusy, error: localError } = useLocalSend();
+  const { sendCrossChain, busy: cctpBusy, error: cctpError } = useCctpSend();
   const markFirstActionComplete = useVLiteStore((s) => s.markFirstActionComplete);
   const busy = localBusy || cctpBusy;
-  const confirming = localConfirming || cctpConfirming;
   const error = localError || cctpError;
 
   const decimals = TOKENS[token].decimals;
@@ -303,36 +302,8 @@ export function SendPanel() {
       {error && <p className="text-sm text-danger">{error}</p>}
       {isSelfSend && <p className="text-sm text-danger">You can't send to yourself.</p>}
 
-      {!isCrossChain && localBusy && localStep && (
-        <p className="text-xs text-ink-muted text-center -mt-1">
-          {localStep === "approve" && "Approve spending — you'll confirm once more to send."}
-          {localStep === "send" && "Sending — final confirmation."}
-          {localStep === "recipient" && "Step 1 of 2: sending to recipient — you'll confirm once more for the fee."}
-          {localStep === "fee" && "Step 2 of 2: sending the fee to complete this transfer."}
-        </p>
-      )}
-
-      {isCrossChain && cctpBusy && cctpStep && (
-        <p className="text-xs text-ink-muted text-center -mt-1">
-          {cctpStep === "fee" && "Sending platform fee to treasury — you'll confirm again to bridge."}
-          {cctpStep === "quote" && "Getting a live bridging quote from Circle…"}
-          {cctpStep === "approve" && "Approve spending — you'll confirm once more to bridge."}
-          {cctpStep === "burn" && "Bridging via CCTP — final confirmation."}
-        </p>
-      )}
-
       <button onClick={handleSend} disabled={!valid || busy} className="btn-vlite-primary w-full">
-        {confirming
-          ? localStep
-            ? `Confirming ${localStep === "recipient" ? "transfer" : localStep === "fee" ? "fee" : localStep} on-chain…`
-            : cctpStep
-              ? `Confirming ${cctpStep === "burn" ? "bridge" : cctpStep} on-chain…`
-              : "Confirming on-chain…"
-          : busy
-            ? isCrossChain
-              ? "Bridging via CCTP…"
-              : "Sending…"
-            : "Send"}
+        {busy ? "Confirming send…" : "Send"}
       </button>
     </div>
   );

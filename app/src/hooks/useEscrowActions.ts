@@ -9,6 +9,40 @@ import { waitForReceiptRobust, ReceiptRevertedError, ReceiptTimeoutError } from 
 import { describeCircleWriteError } from "@/lib/circleErrors";
 
 /**
+ * P2P-specific error cleanup for offer accept / fiat sent / release /
+ * cancel / dispute. Runs before falling through to the shared
+ * describeCircleWriteError, which only rewrites its own known stale-
+ * session/RPC-noise patterns and otherwise returns the underlying
+ * message verbatim — for a rejected-in-wallet or reverted contract call,
+ * that message is viem's full formatted error (Request Arguments,
+ * Contract Call, Docs link, Version), which is exactly what was leaking
+ * onto the P2P screens as a raw blob. Scoped to this hook only —
+ * circleErrors.ts itself (shared with Send/Swap/Earn) is untouched.
+ *
+ * "Own offer / merchant cannot take" isn't handled here: it's already
+ * caught client-side before any transaction is attempted (see
+ * app/(app)/p2p/offer/[id]/page.tsx's `isOwnOffer` check, which disables
+ * the button and shows "This is your offer") — that existing short line
+ * is untouched, and no error ever reaches this catch block for that case.
+ */
+function describeP2PActionError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err ?? "");
+  const lower = message.toLowerCase();
+
+  if (lower.includes("user rejected") || lower.includes("user denied") || lower.includes("cancelled") || lower.includes("canceled")) {
+    return "Cancelled.";
+  }
+  if (lower.includes("device id") || lower.includes("deviceid") || lower.includes("unauthorized") || lower.includes("session expired")) {
+    return "Session expired. Sign in again.";
+  }
+  if (lower.includes("insufficient funds") || lower.includes("insufficient balance") || lower.includes("transfer amount exceeds")) {
+    return "Not enough balance.";
+  }
+
+  return describeCircleWriteError(err, "Couldn't complete this step.");
+}
+
+/**
  * Centralizes every P2PEscrow write call the trading UI needs. Each action
  * returns a promise that resolves once the transaction is mined, and tracks
  * busy/confirming/error state so components can disable buttons + show
@@ -50,7 +84,7 @@ export function useEscrowActions() {
       } else if (err instanceof ReceiptTimeoutError) {
         setError(err.message);
       } else {
-        setError(describeCircleWriteError(err, "Transaction failed"));
+        setError(describeP2PActionError(err));
       }
       return null;
     } finally {

@@ -24,24 +24,29 @@ export interface EarnActionResult {
 }
 
 /**
- * App Kit's circle-ucw adapter can reject with its own raw execution-status
- * text — e.g. `Transaction reverted on circle-ucw: transaction FAILED:
- * {"state":"FAILED"}` — which is exactly the kind of thing
- * describeCircleWriteError's fallback would otherwise show verbatim (it
- * only rewrites its own known stale-session/RPC-noise patterns). Checked
- * narrowly (both "circle-ucw" and "failed" together) so a real, different
- * error that happens to contain the word "failed" still keeps its own
+ * App Kit can reject Earn deposit/withdraw with its own raw text in two
+ * shapes we never want shown verbatim:
+ *   - an execution-status failure, e.g. `Transaction reverted on
+ *     circle-ucw: transaction FAILED: {"state":"FAILED"}`
+ *   - an input/parameter-validation error, e.g. `Invalid earn parameters:
+ *     Unrecognized key 'allowanceStrategy'`
+ * describeCircleWriteError's fallback would otherwise show either
+ * verbatim (it only rewrites its own known stale-session/RPC-noise
+ * patterns). Checked narrowly so a real, different error keeps its own
  * specific message, per describeCircleWriteError's own doc comment.
  */
-function looksLikeRawCircleUcwFailure(message: string): boolean {
+function looksLikeRawKitError(message: string): boolean {
   const lower = message.toLowerCase();
-  return lower.includes("circle-ucw") && lower.includes("failed");
+  const isUcwFailure = lower.includes("circle-ucw") && lower.includes("failed");
+  const isInputError =
+    lower.includes("invalid earn parameters") || lower.includes("unrecognized key") || lower.includes("invalid input");
+  return isUcwFailure || isInputError;
 }
 
 function describeAppKitEarnError(err: unknown, action: "deposit" | "withdraw"): string {
   const fallback = action === "deposit" ? "Deposit couldn't be completed." : "Withdrawal couldn't be completed.";
   const message = err instanceof Error ? err.message : String(err ?? "");
-  if (looksLikeRawCircleUcwFailure(message)) return fallback;
+  if (looksLikeRawKitError(message)) return fallback;
   return describeCircleWriteError(err, fallback);
 }
 
@@ -127,7 +132,7 @@ async function runCircleDigitalWalletEarnRequest(url: string, body: Record<strin
 }
 
 export function useAppKitEarn() {
-  const { connector } = useAccount();
+  const { address, connector } = useAccount();
   const isCircleDigitalWallet = connector?.id === "circle-email";
 
   const [busy, setBusy] = useState(false);
@@ -173,10 +178,12 @@ export function useAppKitEarn() {
         if (isCircleDigitalWallet) {
           const session = getCircleSession();
           if (!session) throw new Error("No active Circle session — please sign in again.");
+          if (!address) throw new Error("No active Circle session — please sign in again.");
           actionResult = await runCircleDigitalWalletEarnRequest("/api/earn/deposit", {
             vaultAddress,
             amount,
             userToken: session.userToken,
+            address,
           });
         } else {
           if (!connector) throw new Error("Connect a wallet first.");
@@ -199,7 +206,7 @@ export function useAppKitEarn() {
         setBusy(false);
       }
     },
-    [connector, isCircleDigitalWallet]
+    [address, connector, isCircleDigitalWallet]
   );
 
   const withdraw = useCallback(
@@ -211,10 +218,12 @@ export function useAppKitEarn() {
         if (isCircleDigitalWallet) {
           const session = getCircleSession();
           if (!session) throw new Error("No active Circle session — please sign in again.");
+          if (!address) throw new Error("No active Circle session — please sign in again.");
           actionResult = await runCircleDigitalWalletEarnRequest("/api/earn/withdraw", {
             vaultAddress,
             amount,
             userToken: session.userToken,
+            address,
           });
         } else {
           if (!connector) throw new Error("Connect a wallet first.");
@@ -237,7 +246,7 @@ export function useAppKitEarn() {
         setBusy(false);
       }
     },
-    [connector, isCircleDigitalWallet]
+    [address, connector, isCircleDigitalWallet]
   );
 
   const reset = useCallback(() => {

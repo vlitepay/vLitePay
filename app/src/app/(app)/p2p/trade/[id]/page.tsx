@@ -204,7 +204,7 @@ export default function TradeDetailPage() {
           disabled={busy && busyAction === "markFiatSent"}
           className="btn-vlite-primary w-full"
         >
-          {busy && busyAction === "markFiatSent" ? (confirming ? "Confirming on-chain…" : "Submitting…") : "I have sent the fiat"}
+          {busy && busyAction === "markFiatSent" ? "Confirming…" : "I have sent the fiat"}
         </button>
       )}
 
@@ -214,7 +214,7 @@ export default function TradeDetailPage() {
           disabled={busy && busyAction === "releaseFunds"}
           className="btn-vlite-primary w-full"
         >
-          {busy && busyAction === "releaseFunds" ? (confirming ? "Confirming on-chain…" : "Releasing…") : "Release funds"}
+          {busy && busyAction === "releaseFunds" ? "Confirming…" : "Release funds"}
         </button>
       )}
 

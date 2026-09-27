@@ -49,7 +49,7 @@ export default function OfferDetailPage() {
   const { rates } = useExchangeRates();
   const { makerFeeBps, takerFeeBps } = useProtocolFee();
   const { allowance, refetch: refetchAllowance } = useAllowance(offer?.tokenSymbol ?? "USDC");
-  const { approveToken, acceptOffer, busy, confirming, error } = useEscrowActions();
+  const { approveToken, acceptOffer, busy, error } = useEscrowActions();
   // Resolved from Supabase by merchant address — works for any viewer, not
   // just the merchant viewing their own offer (see hooks/useMerchantAvatars.ts).
   const merchantAvatars = useMerchantAvatars([offer?.merchant]);
@@ -205,12 +205,8 @@ export default function OfferDetailPage() {
           ? "This is your offer"
           : !address
           ? "Connect wallet to trade"
-          : confirming
-          ? "Confirming on-chain…"
           : busy
-          ? needsApproval
-            ? "Approving…"
-            : "Locking escrow…"
+          ? "Confirming…"
           : needsApproval
           ? `Approve & Accept Offer`
           : `Accept Offer`}

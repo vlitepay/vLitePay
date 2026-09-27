@@ -32,13 +32,16 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null);
-  const { vaultAddress, amount, userToken } = body ?? {};
+  const { vaultAddress, amount, userToken, address } = body ?? {};
 
   if (!vaultAddress || typeof vaultAddress !== "string") {
     return jsonError("vaultAddress is required.", 400);
   }
   if (!amount || typeof amount !== "string" || Number(amount) <= 0) {
     return jsonError("amount must be a positive amount string.", 400);
+  }
+  if (!address || typeof address !== "string") {
+    return jsonError("address is required.", 400);
   }
   if (!userToken || typeof userToken !== "string") {
     return jsonError("No live Circle session — this route is for Circle Digital Wallets only.", 401);
@@ -66,7 +69,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      const result = await depositToEarnVaultForCircleWallet({ adapter, vaultAddress, amount });
+      const result = await depositToEarnVaultForCircleWallet({ adapter, vaultAddress, amount, address });
 
       const txHash = (result as any)?.txHash;
       if (!txHash) {
