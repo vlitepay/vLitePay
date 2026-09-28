@@ -1,97 +1,88 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import clsx from "clsx";
+import { Send, Smartphone, ArrowLeftRight } from "lucide-react";
+import { EscrowIcon, VaultIcon } from "./MarketingIcons";
 
 /**
- * Full-width photo carousel for the marketing landing, sitting right
- * after the product cards (app/(marketing)/marketing/page.tsx). Client
- * component — everything else on that page is a plain server component,
- * but autoplay/pause/prefers-reduced-motion all need browser APIs
- * (setInterval, matchMedia), so this is isolated to its own file.
+ * Five full-width, alternating photo/text rows for the marketing landing
+ * — superseded the previous horizontally-scrolling "peeking" snap-card
+ * carousel entirely (this file's name is kept since it's the file this
+ * feature already lived in; it's no longer an autoplaying carousel, so
+ * there's no client-side state/effects/matchMedia left at all — plain
+ * server component now, smaller client bundle than before).
  *
  * Photos live at public/marketing/*.webp (uploaded as-is, no conversion,
- * no rename — see that folder). No text overlay of any kind, so nothing
- * here ever sits on top of a face.
+ * no rename). Order/pairing given explicitly, not inferred from
+ * filenames: send.webp->Send, p2p.webp->P2P, merchant.webp->Top Up,
+ * bills.webp->Swap, move.webp->Earn.
  */
-const SLIDES = [
-  { id: "send", src: "/marketing/send.webp", alt: "Sending stablecoins in the vLitePay app" },
-  { id: "p2p", src: "/marketing/p2p.webp", alt: "P2P trading in the vLitePay app" },
-  { id: "merchant", src: "/marketing/merchant.webp", alt: "A vLitePay merchant" },
-  { id: "bills", src: "/marketing/bills.webp", alt: "Paying bills in the vLitePay app" },
-  { id: "move", src: "/marketing/move.webp", alt: "Moving stablecoins with vLitePay" },
+const ROWS = [
+  {
+    id: "send",
+    src: "/marketing/send.webp",
+    alt: "Sending stablecoins in the vLitePay app",
+    title: "Send",
+    blurb: "Pay @name or a wallet. On Arc, or USDC out through CCTP.",
+    Icon: Send,
+  },
+  {
+    id: "p2p",
+    src: "/marketing/p2p.webp",
+    alt: "P2P trading in the vLitePay app",
+    title: "P2P",
+    blurb: "Buy and sell with merchants. Crypto locks until you release. Ratings and a trade ref if something goes wrong.",
+    Icon: EscrowIcon,
+  },
+  {
+    id: "topup",
+    src: "/marketing/merchant.webp",
+    alt: "Topping up airtime and bills in the vLitePay app",
+    title: "Top Up",
+    blurb: "Airtime, data, TV, electricity — paid from USDC or EURC you already hold.",
+    Icon: Smartphone,
+  },
+  {
+    id: "swap",
+    src: "/marketing/bills.webp",
+    alt: "Swapping stablecoins in the vLitePay app",
+    title: "Swap",
+    blurb: "USDC, EURC, cirBTC in-app. No platform fee.",
+    Icon: ArrowLeftRight,
+  },
+  {
+    id: "earn",
+    src: "/marketing/move.webp",
+    alt: "Earning yield with vLitePay",
+    title: "Earn",
+    blurb: "Optional vaults. Yield is not guaranteed.",
+    Icon: VaultIcon,
+  },
 ] as const;
 
-const AUTO_ADVANCE_MS = 5500;
-
 export function MarketingPhotoCarousel() {
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-
-  useEffect(() => {
-    if (reducedMotion || paused) return;
-    const timer = setInterval(() => {
-      setIndex((i) => (i + 1) % SLIDES.length);
-    }, AUTO_ADVANCE_MS);
-    return () => clearInterval(timer);
-  }, [reducedMotion, paused]);
-
-  // prefers-reduced-motion: no autoplay, first image only — index never
-  // advances above (the interval is never started), and this pins the
-  // rendered slide to 0 even if index was somehow left non-zero (e.g. the
-  // user's OS setting changes mid-session after they'd clicked a dot).
-  const activeIndex = reducedMotion ? 0 : index;
-
   return (
-    <div
-      className="glass-panel relative w-full overflow-hidden rounded-2xl aspect-[4/3] md:aspect-[16/9]"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onTouchStart={() => setPaused(true)}
-      onTouchEnd={() => setPaused(false)}
-    >
-      {SLIDES.map((slide, i) => (
-        <div
-          key={slide.id}
-          className="absolute inset-0 transition-opacity duration-[400ms] ease-in-out"
-          style={{ opacity: i === activeIndex ? 1 : 0 }}
-          aria-hidden={i !== activeIndex}
-        >
-          <Image
-            src={slide.src}
-            alt={slide.alt}
-            fill
-            sizes="(min-width: 768px) 768px, 100vw"
-            className="rounded-2xl object-cover"
-            priority={i === 0}
-          />
-        </div>
-      ))}
-
-      {/* Dots only, no arrows — hidden entirely under reduced motion (first image only, no navigation UI). */}
-      {!reducedMotion && (
-        <div className="absolute inset-x-0 bottom-3 flex items-center justify-center gap-2">
-          {SLIDES.map((slide, i) => (
-            <button
-              key={slide.id}
-              onClick={() => setIndex(i)}
-              aria-label={`Show ${slide.id} photo`}
-              aria-current={i === activeIndex}
-              className={clsx("h-1.5 w-1.5 rounded-full transition-colors", i === activeIndex ? "bg-white" : "bg-white/40")}
-            />
-          ))}
-        </div>
-      )}
+    <div className="space-y-10">
+      {ROWS.map((row, i) => {
+        const imageFirst = i % 2 === 0;
+        return (
+          <div key={row.id} className={clsx("flex flex-col md:flex-row items-center gap-6", !imageFirst && "md:flex-row-reverse")}>
+            <div className="glass-panel relative overflow-hidden rounded-2xl w-full md:w-1/2 aspect-[4/3]">
+              <Image
+                src={row.src}
+                alt={row.alt}
+                fill
+                sizes="(min-width: 768px) 384px, 100vw"
+                className="rounded-2xl object-cover"
+              />
+            </div>
+            <div className="w-full md:w-1/2 space-y-2">
+              <row.Icon size={24} className="text-vlite-cyan" />
+              <h3 className="font-display text-xl font-semibold">{row.title}</h3>
+              <p className="text-sm text-ink-muted">{row.blurb}</p>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { ReloadlyBiller } from "@/lib/types/reloadly";
-import { cleanPackageDescription, formatLocalAmount, deriveBillerLocalRate } from "@/lib/reloadlyFormat";
+import { cleanPackageDescription, formatLocalAmount, deriveBillerLocalRate, deriveBillerLocalRange } from "@/lib/reloadlyFormat";
 import { formatTokenAmount } from "@/lib/utils";
 import { TokenSymbol } from "@/lib/constants";
 
@@ -56,6 +56,7 @@ export function BillAmountInput({
 
   const localCode = biller.localTransactionCurrencyCode ?? null;
   const rate = deriveBillerLocalRate(biller);
+  const range = deriveBillerLocalRange(biller, rate);
 
   function tokenEquivalentFor(localAmount: number): number {
     if (!rate) return 0;
@@ -116,8 +117,8 @@ export function BillAmountInput({
             onChange={(e) => handleCustomChange(e.target.value)}
             disabled={!rate}
             placeholder={
-              biller.minLocalTransactionAmount != null && biller.maxLocalTransactionAmount != null
-                ? `${biller.minLocalTransactionAmount} – ${biller.maxLocalTransactionAmount}`
+              range.min != null && range.max != null
+                ? `${formatLocalAmount(range.min, localCode)} – ${formatLocalAmount(range.max, localCode)}`
                 : localCode
                   ? `Enter amount (${localCode})`
                   : "Enter amount"
@@ -129,11 +130,11 @@ export function BillAmountInput({
               ≈ {formatTokenAmount(tokenEquivalentFor(selectedAmount), token)} {token}
             </p>
           )}
-          {(biller.minLocalTransactionAmount != null || biller.maxLocalTransactionAmount != null) && (
+          {(range.min != null || range.max != null) && (
             <p className="text-[11px] text-ink-muted mt-1">
-              Limits: {biller.minLocalTransactionAmount != null ? formatLocalAmount(biller.minLocalTransactionAmount, localCode) : "—"}
+              Limits: {range.min != null ? formatLocalAmount(range.min, localCode) : "—"}
               {" – "}
-              {biller.maxLocalTransactionAmount != null ? formatLocalAmount(biller.maxLocalTransactionAmount, localCode) : "—"}
+              {range.max != null ? formatLocalAmount(range.max, localCode) : "—"}
             </p>
           )}
         </div>

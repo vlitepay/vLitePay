@@ -19,10 +19,13 @@ function fireConfetti() {
 export function RatingModal({
   tradeId,
   alreadyRated,
+  isOwnTrade = false,
   onSubmitted,
 }: {
   tradeId: bigint;
   alreadyRated: boolean;
+  /** Connected wallet is the merchant on this trade — merchants don't rate their own offer's trades (same idea as "This is your offer" on accept). Taker can still rate. */
+  isOwnTrade?: boolean;
   onSubmitted?: () => void;
 }) {
   const [open, setOpen] = useState(!alreadyRated);
@@ -42,7 +45,7 @@ export function RatingModal({
   if (!open) return null;
 
   async function handleSubmit() {
-    if (stars === 0) return;
+    if (stars === 0 || isOwnTrade) return;
     const hash = await rateTrade(tradeId, stars, comment.trim());
     if (hash) {
       setOpen(false);
@@ -110,12 +113,13 @@ export function RatingModal({
             />
 
             {error && <p className="text-xs text-danger">{error}</p>}
+            {isOwnTrade && <p className="text-xs text-ink-muted">You can't rate your own trade.</p>}
 
             <div className="flex gap-2 w-full mt-2">
               <button onClick={() => setOpen(false)} className="btn-vlite-secondary flex-1 !py-2.5 text-sm">
                 Skip
               </button>
-              <button onClick={handleSubmit} disabled={stars === 0 || busy} className="btn-vlite-primary flex-1 !py-2.5 text-sm">
+              <button onClick={handleSubmit} disabled={stars === 0 || busy || isOwnTrade} className="btn-vlite-primary flex-1 !py-2.5 text-sm">
                 {busy ? "Submitting…" : "Submit rating"}
               </button>
             </div>

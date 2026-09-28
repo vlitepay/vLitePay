@@ -10,7 +10,7 @@ import { NAV_ITEMS } from "@/lib/constants";
 export function Header() {
   return (
     <header
-      className="sticky top-0 z-40 backdrop-blur-lg bg-surface-light/70 dark:bg-surface-dark/70 border-b border-white/30 dark:border-white/5 pt-[env(safe-area-inset-top)]"
+      className="sticky top-0 z-40 backdrop-blur-lg bg-surface-light/30 dark:bg-surface-dark/30 border-b border-white/30 dark:border-white/5 pt-[env(safe-area-inset-top)]"
     >
       <div className="mx-auto max-w-md md:max-w-4xl px-4 h-16 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5">

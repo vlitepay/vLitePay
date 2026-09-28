@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useAccount } from "wagmi";
+import { useAccount, useReadContract } from "wagmi";
 import { formatUnits } from "viem";
 import { motion } from "framer-motion";
 import { ArrowLeft, Copy, ExternalLink } from "lucide-react";
@@ -12,7 +12,8 @@ import { useEscrowActions } from "@/hooks/useEscrowActions";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { notify } from "@/lib/notify";
 import { TradeStatus } from "@/lib/types/p2p";
-import { TOKENS } from "@/lib/constants";
+import { TOKENS, CONTRACTS } from "@/lib/constants";
+import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
 import { formatTokenAmount } from "@/lib/utils";
 import { TradeStatusStepper } from "@/components/p2p/TradeStatusStepper";
 import { TradeTimer } from "@/components/p2p/TradeTimer";
@@ -32,6 +33,19 @@ export default function TradeDetailPage() {
 
   const { trade, timeRemainingSec, refetch } = useTrade(tradeId);
   const { hasRated, refetch: refetchRated } = useHasRated(trade ? BigInt(tradeId) : null);
+
+  // The trade struct has no merchant field — the merchant is the offer's
+  // owner. Read-only, existing getOffer ABI entry; used only to stop the
+  // merchant rating their own trade in RatingModal.
+  const { data: rawOffer } = useReadContract({
+    address: CONTRACTS.p2pEscrow,
+    abi: p2pEscrowAbi,
+    functionName: "getOffer",
+    args: trade ? [trade.offerId] : undefined,
+    query: { enabled: !!CONTRACTS.p2pEscrow && !!trade },
+  });
+  const isOwnTrade =
+    !!address && !!rawOffer && (rawOffer as any).merchant?.toLowerCase() === address.toLowerCase();
   const { markFiatSent, releaseFunds, cancelTrade, busy, busyAction, confirming, error } = useEscrowActions();
   const setActiveTradeId = useVLiteStore((s) => s.setActiveTradeId);
   const markFirstActionComplete = useVLiteStore((s) => s.markFirstActionComplete);
@@ -234,7 +248,7 @@ export default function TradeDetailPage() {
 
       {myRole && <TradeChat tradeId={tradeId} myRole={myRole} />}
 
-      {settled && myRole && <RatingModal tradeId={BigInt(tradeId)} alreadyRated={hasRated} onSubmitted={refetchRated} />}
+      {settled && myRole && <RatingModal tradeId={BigInt(tradeId)} alreadyRated={hasRated} isOwnTrade={isOwnTrade} onSubmitted={refetchRated} />}
     </div>
   );
 }

@@ -60,6 +60,23 @@ export interface ReloadlyBiller {
   /** USD transaction limits (what this app actually charges, since it calls with useLocalAmount=false). */
   minTransactionAmount?: number | null;
   maxTransactionAmount?: number | null;
+  /**
+   * Reloadly's real field names for this biller's non-local-currency
+   * limits (confirmed against Reloadly's own Utility Payments API docs) —
+   * they call it "international", not "USD", separately from the
+   * minTransactionAmount/maxTransactionAmount pair above. A given biller
+   * record may populate either pair, both, or neither.
+   */
+  minInternationalTransactionAmount?: number | null;
+  maxInternationalTransactionAmount?: number | null;
+  internationalTransactionCurrencyCode?: string | null;
+  /**
+   * Sender-currency-to-local exchange rate — same shape/semantic as
+   * ReloadlyOperator.fx above (usdAmount * fx.rate = local amount).
+   * Present on many utility billers even when no min/max pair is
+   * populated at all; see deriveBillerLocalRate in lib/reloadlyFormat.ts.
+   */
+  fx?: { rate: number; currencyCode?: string } | null;
   localTransactionCurrencyCode?: string | null;
   /** Biller/company logo, when Reloadly provides one — same idea as ReloadlyOperator.logoUrls above, but Utility Payments only ever gives a single image, not an array. */
   logoUrl?: string | null;

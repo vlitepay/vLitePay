@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Send, Repeat, Smartphone, ArrowLeftRight, TrendingUp } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { BrandWordmark } from "@/components/BrandWordmark";
 import { TokenIcon } from "@/components/TokenIcon";
 import { MarketingPhotoCarousel } from "@/components/marketing/MarketingPhotoCarousel";
+import { LocalCashIcon } from "@/components/marketing/MarketingIcons";
 import type { TokenSymbol } from "@/lib/constants";
 
 /**
@@ -12,16 +12,19 @@ import type { TokenSymbol } from "@/lib/constants";
  * app.vlitepay.com and localhost never hit this rewrite and keep getting
  * the real app at "/"). Deliberately outside the (app) route group's
  * layout — no Providers, no AuthGate, no Header, no BottomNav, no wallet
- * or Circle code loads on this page at all. One story, one page: hero →
- * what you can do → on/off-ramp → trust → footer.
+ * or Circle code loads on this page at all.
+ *
+ * Rebuilt as full-width sections (no more horizontally-peeking snap
+ * cards): hero → token row → five full-width alternating photo/text rows
+ * (MarketingPhotoCarousel.tsx) → ramp → trust → footer.
  *
  * Overrides the root layout's app-wide <title>/<description> for this one
  * route only (Next.js merges nested metadata over the root's) — the real
  * app's own metadata in layout.tsx is untouched.
  */
 export const metadata: Metadata = {
-  title: "vLitePay — Send, trade, and top up with stablecoins",
-  description: "Send, trade, and top up from one wallet. Tag a username — you don't need a long address.",
+  title: "vLitePay — Your money. Local rails. One wallet.",
+  description: "Pay a username. Trade USDC for local cash in escrow. Top up airtime and bills from the same balance.",
 };
 
 // Same defaults as store/useSupportConfigStore.ts (support@vlitepay.com,
@@ -33,48 +36,9 @@ const SUPPORT_EMAIL = "support@vlitepay.com";
 const X_URL = "https://x.com/vlitepay";
 const REQUEST_ACCESS_HREF = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("vLitePay access")}`;
 
-const FEATURES = [
-  {
-    id: "send",
-    label: "Send",
-    icon: Send,
-    blurb: "Pay a username or an address. Same-chain, or USDC across chains with CCTP.",
-    tokenRow: "plain",
-  },
-  { id: "p2p", label: "P2P", icon: Repeat, blurb: "Escrow buy and sell offers with merchants. Timers, ratings, disputes, mini-chat.", tokenRow: null },
-  {
-    id: "topup",
-    label: "Top Up",
-    icon: Smartphone,
-    blurb: "Airtime, data, and bills from the wallet you already hold.",
-    tokenRow: null,
-  },
-  {
-    id: "swap",
-    label: "Swap",
-    icon: ArrowLeftRight,
-    blurb: "USDC ↔ EURC ↔ cirBTC without leaving the app.",
-    tokenRow: "corridor",
-  },
-  { id: "earn", label: "Earn", icon: TrendingUp, blurb: "Put stablecoins to work. More products as they go live.", tokenRow: null },
-] as const;
-
 // Same USDC/EURC/cirBTC files (and the same shared TokenIcon component)
 // Home and Swap already render — no new token art, reused as-is.
 const TOKEN_ORDER: TokenSymbol[] = ["USDC", "EURC", "cirBTC"];
-
-function TokenRow({ withArrows }: { withArrows: boolean }) {
-  return (
-    <div className="flex items-center gap-1.5 pt-1" aria-hidden={!withArrows}>
-      {TOKEN_ORDER.map((symbol, i) => (
-        <span key={symbol} className="flex items-center gap-1.5">
-          {withArrows && i > 0 && <span className="text-ink-muted/50 text-xs">↔</span>}
-          <TokenIcon symbol={symbol} size={20} />
-        </span>
-      ))}
-    </div>
-  );
-}
 
 export default function MarketingLandingPage() {
   return (
@@ -87,12 +51,12 @@ export default function MarketingLandingPage() {
             <BrandWordmark size="text-2xl md:text-3xl" />
           </div>
 
-          <div className="space-y-4 max-w-xl mx-auto">
+          <div className="space-y-3 max-w-xl mx-auto">
             <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-ink-light dark:text-ink-dark">
-              Send, trade, and top up with stablecoins.
+              Your money. Local rails. One wallet.
             </h1>
             <p className="text-base md:text-lg text-ink-muted">
-              Send, trade, and top up from one wallet. Tag a username — you don&apos;t need a long address.
+              Pay a username. Trade USDC for local cash in escrow. Top up airtime and bills from the same balance.
             </p>
           </div>
 
@@ -101,56 +65,42 @@ export default function MarketingLandingPage() {
           </a>
         </section>
 
-        {/* 2. What you can do — horizontal swipe cards, CSS-only */}
-        <section aria-label="What you can do on vLitePay" className="space-y-4">
-          <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory motion-safe:scroll-smooth motion-reduce:scroll-auto pb-2 -mx-6 px-6">
-            {FEATURES.map(({ id, label, icon: Icon, blurb, tokenRow }) => (
-              <div key={id} id={`feature-${id}`} className="glass-panel snap-center shrink-0 w-64 p-6 space-y-3 scroll-mt-4">
-                <Icon size={24} className="text-vlite-cyan" />
-                <h3 className="font-display text-lg font-semibold">{label}</h3>
-                <p className="text-sm text-ink-muted">{blurb}</p>
-                {tokenRow && <TokenRow withArrows={tokenRow === "corridor"} />}
-              </div>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-center gap-2">
-            {FEATURES.map(({ id, label }) => (
-              <a
-                key={id}
-                href={`#feature-${id}`}
-                aria-label={`Jump to ${label}`}
-                className="h-1.5 w-1.5 rounded-full bg-ink-muted/30 hover:bg-ink-muted/60 transition-colors"
-              />
-            ))}
-          </div>
+        {/* 2. Token row */}
+        <section aria-label="Supported tokens" className="flex items-center justify-center gap-8">
+          {TOKEN_ORDER.map((symbol) => (
+            <div key={symbol} className="flex items-center gap-2">
+              <TokenIcon symbol={symbol} size={28} />
+              <span className="text-sm font-semibold text-ink-muted">{symbol}</span>
+            </div>
+          ))}
         </section>
 
-        {/* 2.5 Photo carousel — full-width, auto-advancing, right after the cards */}
+        {/* 3. Five full-width alternating photo/text rows */}
         <section aria-label="vLitePay in action">
           <MarketingPhotoCarousel />
         </section>
 
-        {/* 3. On-ramp / in-app / off-ramp — P2P covers on/off-ramp today; direct bank cash-out and on-ramp are the only things marked "Coming" */}
-        <section className="glass-panel p-6 text-center">
+        {/* 4. Ramp — P2P already covers on/off-ramp; direct bank payout and card/bank on-ramp are the only things marked "Coming" */}
+        <section className="glass-panel p-6 flex items-center gap-4">
+          <LocalCashIcon size={28} className="text-vlite-cyan shrink-0" />
           <p className="text-sm md:text-base text-ink-muted">
-            On-ramp and off-ramp today through P2P trading with merchants. Direct bank cash-out and Onramp{" "}
+            Bank payout and Onramp{" "}
             <span className="ml-1 inline-flex items-center rounded-full bg-white/40 dark:bg-white/5 px-2 py-0.5 align-middle text-xs font-semibold text-ink-muted">
               Coming
             </span>
           </p>
         </section>
 
-        {/* 4. Trust */}
+        {/* 5. Trust */}
         <section className="text-center max-w-lg mx-auto">
           <p className="text-sm text-ink-muted">
-            vLitePay is a technology platform, not a bank. Funds move on public stablecoin rails, and you&apos;re
-            always in control of your own wallet.
+            vLitePay is a technology platform, not a bank. Funds move on public stablecoin rails. You stay in control
+            of your wallet.
           </p>
         </section>
       </main>
 
-      {/* 5. Footer — X + Request access only */}
+      {/* Footer — X + Request access */}
       <footer className="mx-auto w-full max-w-3xl px-6 py-8 flex items-center justify-center gap-6 text-sm text-ink-muted">
         <a href={X_URL} target="_blank" rel="noreferrer" className="hover:text-ink-light dark:hover:text-ink-dark transition-colors">
           X
