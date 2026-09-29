@@ -11,6 +11,8 @@ interface PortfolioChartProps {
   totalUsd: number;
   balances: Record<TokenSymbol, number>;
   prices: Record<TokenSymbol, number>;
+  /** Withdrawable Earn USDC position, in USD (same price as spot USDC) — omitted/0 shows no Earn slice at all. */
+  earnUsdc?: number;
   history: { "7d": { timestamp: number; valueUsd: number }[]; "30d": { timestamp: number; valueUsd: number }[] };
   hidden: boolean;
   onToggleHidden: () => void;
@@ -31,17 +33,20 @@ function CustomTooltip({ active, payload }: any) {
   );
 }
 
-export function PortfolioChart({ totalUsd, balances, prices, history, hidden, onToggleHidden }: PortfolioChartProps) {
+export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, history, hidden, onToggleHidden }: PortfolioChartProps) {
   const [range, setRange] = useState<"7d" | "30d">("7d");
 
   const allocation = useMemo(() => {
-    return (Object.keys(TOKENS) as TokenSymbol[])
-      .map((symbol) => {
-        const usdValue = balances[symbol] * prices[symbol];
-        return { symbol, usdValue, color: TOKENS[symbol].color };
-      })
+    const slices: { symbol: string; usdValue: number; color: string }[] = (Object.keys(TOKENS) as TokenSymbol[])
+      .map((symbol) => ({ symbol, usdValue: balances[symbol] * prices[symbol], color: TOKENS[symbol].color }))
       .filter((a) => a.usdValue > 0);
-  }, [balances, prices]);
+    // Earn isn't a TokenSymbol — a separate vault position, not a spot
+    // balance — so it's appended here rather than joining the TOKENS loop
+    // above. Same indigo as this card's own trend line (#6366F1 below),
+    // not a new color. Omitted entirely at 0, same as any other token.
+    if (earnUsdc > 0) slices.push({ symbol: "Earn", usdValue: earnUsdc, color: "#6366F1" });
+    return slices;
+  }, [balances, prices, earnUsdc]);
 
   const data = history[range];
   // A flat fallback line (used when there isn't enough real history yet —

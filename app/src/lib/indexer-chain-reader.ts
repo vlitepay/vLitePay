@@ -14,14 +14,15 @@ import type { OfferRowInput, TradeRowInput, DisputeRowInput, DepositRowInput } f
  * frontend hooks — same scan limits (OFFER_SCAN_LIMIT/TRADE_SCAN_LIMIT),
  * same "nextId then scan backwards" shape as useOffers.ts/
  * useDisputedTrades.ts — rather than inventing a different discovery
- * strategy server-side. Merchant applications, P2P lifecycle events, and
- * incoming deposits all replay event logs (see scanEventLogs below) —
+ * strategy server-side. P2P lifecycle events (TradeLocked, FiatMarkedSent)
+ * and incoming deposits replay event logs (see scanEventLogs below) —
  * NEVER from block 0 (Arc's public testnet RPC prunes history and rejects
  * that outright), and each keeps its own persisted cursor (indexer_cursor
  * table) so every sync run scans forward from where the last one left
  * off, rather than rescanning a broad window every time. Each log scan
  * has its own try/catch, so a scan failure here can never take down
- * offers/trades syncing.
+ * offers/trades syncing. (Merchant applications no longer replay event
+ * logs at all — see readMerchantApplicationsFromChain's own doc comment.)
  *
  * Same Arc Testnet publicClient construction already used in
  * lib/verify-trade-participant.ts, kept as its own instance here rather
@@ -151,10 +152,11 @@ export async function readTradesFromChain(): Promise<TradeRowInput[]> {
 /** Disputes aren't a separate on-chain entity — same as
  * hooks/useDisputedTrades.ts, derived by filtering trades for
  * disputeRaised/status. Reuses readTradesFromChain rather than a second
- * scan. Kept for the existing full-window sync phase in route.ts;
- * readP2PLifecycleEventsFromChain below gets the real raiser/arbiter
- * address directly from DisputeRaised/DisputeResolved instead of this
- * placeholder. */
+ * scan. Kept for the existing full-window sync phase in route.ts.
+ * DisputeRaised/DisputeResolved aren't in this pass's allowed cursor-key
+ * set, so raised_by stays this best-effort crypto_buyer placeholder
+ * (readP2PLifecycleEventsFromChain below no longer scans for the real
+ * raiser/arbiter address). */
 export async function readDisputesFromChain(): Promise<DisputeRowInput[]> {
   const trades = await readTradesFromChain();
   return trades
@@ -162,7 +164,7 @@ export async function readDisputesFromChain(): Promise<DisputeRowInput[]> {
     .map((t) => ({
       trade_id: t.trade_id,
       offer_id: t.offer_id,
-      raised_by: t.crypto_buyer, // best-effort placeholder — see readP2PLifecycleEventsFromChain for the real address
+      raised_by: t.crypto_buyer, // best-effort placeholder — real raiser/arbiter no longer scanned (see readP2PLifecycleEventsFromChain)
       evidence_uri: t.evidence_uri,
       status: t.status,
     }));
@@ -188,7 +190,7 @@ const DEFAULT_LOG_SCAN_BLOCKS = 50_000n;
  * from before: (1) each eth_getLogs call spans at most this many blocks,
  * and (2) each call filters for exactly ONE event signature — never all
  * of an ABI's events combined into one filter (see the per-event-name
- * loops in readMerchantApplicationsFromChain / readP2PLifecycleEventsFromChain).
+ * loops in readP2PLifecycleEventsFromChain / readIncomingDepositsFromChain).
  * Default lowered from 100 to 10 — Alchemy's free tier caps eth_getLogs at
  * 10 blocks per call, and public RPCs reject wide ranges outright.
  */
@@ -207,7 +209,7 @@ async function resolveLatestBlock(): Promise<bigint> {
 /**
  * Persistent per-scan-stream cursor (table: indexer_cursor — see
  * supabase/indexer_cursor.sql). Each distinct event scan (one per event
- * name per reader — e.g. "merchant:MerchantApplied", "p2p:TradeLocked",
+ * name per reader — e.g. "p2p:TradeLocked", "p2p:FiatMarkedSent",
  * "deposit:USDC") gets its own row, so one key's failure never blocks
  * another's progress. INDEXER_FROM_BLOCK is ONLY consulted when a key has
  * no cursor row yet (first run for that key) — every run after that reads
@@ -385,104 +387,46 @@ async function scanEventLogs(params: {
   return { logs, failedRanges };
 }
 
-const MERCHANT_EVENT_NAMES = ["MerchantApplied", "MerchantApproved", "MerchantRejected"] as const;
-
+/**
+ * NO-OP for this pass: merchant apply/approve/reject is outside the
+ * allowed cursor-key set (trade locked/offer accepted, fiat marked sent,
+ * deposit:{USDC,EURC,cirBTC} only). Kept exported with its original
+ * return shape so app/api/admin/index-sync/route.ts (untouched) keeps
+ * calling it exactly as before — it just always gets an empty result now,
+ * so its own upsert step becomes a no-op too, rather than editing that
+ * route to remove the call.
+ */
 export async function readMerchantApplicationsFromChain(): Promise<{
   rows: { wallet_address: string; is_pending: boolean; is_approved: boolean }[];
   failedRanges: FailedBlockRange[];
 }> {
-  if (!CONTRACTS.p2pEscrow) return { rows: [], failedRanges: [] };
-
-  try {
-    const toBlockNumber = await resolveLatestBlock();
-
-    // One event name per request — never all three OR'd into a single
-    // topics[0] filter (Arc's public RPC rejects multi-topic wide scans
-    // even at a small block range). MerchantApproved/MerchantRejected
-    // weren't previously read here at all; is_pending/is_approved were
-    // only ever derived from the two view calls below regardless of which
-    // event fired, so scanning for them is about explicit event-driven
-    // coverage/audit trail, not a behavior change to the resulting rows.
-    const failedRanges: FailedBlockRange[] = [];
-    const addresses = new Set<string>();
-
-    for (const eventName of MERCHANT_EVENT_NAMES) {
-      const { logs, failedRanges: eventFailedRanges } = await scanEventLogs({
-        cursorKey: `merchant:${eventName}`,
-        address: CONTRACTS.p2pEscrow,
-        abi: p2pEscrowAbi,
-        eventName,
-        toBlockNumber,
-      });
-      failedRanges.push(...eventFailedRanges);
-      for (const log of logs as any[]) {
-        if (eventName === "MerchantApproved") {
-          addresses.add(log.args.merchant as string);
-        } else {
-          addresses.add(log.args.applicant as string);
-        }
-      }
-    }
-
-    const applicants = Array.from(addresses);
-    if (applicants.length === 0) return { rows: [], failedRanges };
-
-    const results = await publicClient.multicall({
-      contracts: applicants.flatMap((addr) => [
-        { address: CONTRACTS.p2pEscrow, abi: p2pEscrowAbi, functionName: "isPendingMerchant" as const, args: [addr as `0x${string}`] },
-        { address: CONTRACTS.p2pEscrow, abi: p2pEscrowAbi, functionName: "isApprovedMerchant" as const, args: [addr as `0x${string}`] },
-      ]),
-    });
-
-    const rows = applicants.map((address, i) => ({
-      wallet_address: address,
-      is_pending: results[i * 2]?.status === "success" ? (results[i * 2].result as boolean) : false,
-      is_approved: results[i * 2 + 1]?.status === "success" ? (results[i * 2 + 1].result as boolean) : false,
-    }));
-
-    return { rows, failedRanges };
-  } catch (err) {
-    // Defense in depth beyond scanEventLogs's own per-window handling —
-    // never let a log-scan failure here take down the whole sync route.
-    // Offers/trades/disputes (plain contract reads, not log scans) are
-    // unaffected either way.
-    console.warn("[indexer-chain-reader] readMerchantApplicationsFromChain failed:", err instanceof Error ? err.message : err);
-    return { rows: [], failedRanges: [] };
-  }
+  return { rows: [], failedRanges: [] };
 }
 
 /**
- * Event-driven persistence for the P2P offer/trade/dispute lifecycle —
- * OfferCreated, TradeLocked, FiatMarkedSent, TradeReleased,
- * TradeReleasedCrossChain, TradeCancelled, DisputeRaised, DisputeResolved.
- * Scans with the same per-key cursor mechanism as merchant applications
- * (see scanEventLogs) — one event name per scanEventLogs call each,
- * never all eight OR'd into a single topics[0] filter — collects which
- * offer/trade ids were touched, then re-fetches each one's CURRENT
- * authoritative state via getOffer/getTrade by its specific id
- * (readOffersByIds/readTradesByIds) — not the windowed nextId scan — so an
- * id outside OFFER_SCAN_LIMIT/TRADE_SCAN_LIMIT's window still gets synced
- * correctly if one of these events mentions it. Neither scan limit is
- * changed by this.
+ * Event-driven persistence for the P2P offer/trade lifecycle — scoped to
+ * this pass's allowed cursor keys only: TradeLocked (trade locked / offer
+ * accepted) and FiatMarkedSent. OfferCreated, TradeReleased,
+ * TradeReleasedCrossChain, TradeCancelled, DisputeRaised, and
+ * DisputeResolved are no longer scanned here — see readMerchantApplicationsFromChain's
+ * own doc comment for the same "no-op, out of this pass's cursor-key set"
+ * reasoning. Disputes are no longer derived here either; readDisputesFromChain
+ * above (full-window, best-effort raised_by) is the only dispute source now.
  *
- * Disputes get the REAL raiser/arbiter address straight from
- * DisputeRaised.by / DisputeResolved.arbiter — fixing the "best-effort"
- * crypto_buyer placeholder readDisputesFromChain above still uses for the
- * existing full-window phase.
+ * Scans with the same per-key cursor mechanism as before (see
+ * scanEventLogs) — one event name per scanEventLogs call each, never
+ * both OR'd into a single topics[0] filter — collects which offer/trade
+ * ids were touched, then re-fetches each one's CURRENT authoritative
+ * state via getOffer/getTrade by its specific id (readOffersByIds/
+ * readTradesByIds) — not the windowed nextId scan — so an id outside
+ * OFFER_SCAN_LIMIT/TRADE_SCAN_LIMIT's window still gets synced correctly
+ * if one of these two events mentions it. Neither scan limit is changed
+ * by this.
  *
- * Never throws — same isolation pattern as readMerchantApplicationsFromChain,
+ * Never throws — same isolation pattern as readIncomingDepositsFromChain,
  * so a log-scan failure here can't take down the rest of index-sync.
  */
-const P2P_LIFECYCLE_EVENT_NAMES = [
-  "OfferCreated",
-  "TradeLocked",
-  "FiatMarkedSent",
-  "TradeReleased",
-  "TradeReleasedCrossChain",
-  "TradeCancelled",
-  "DisputeRaised",
-  "DisputeResolved",
-] as const;
+const P2P_LIFECYCLE_EVENT_NAMES = ["TradeLocked", "FiatMarkedSent"] as const;
 
 export async function readP2PLifecycleEventsFromChain(): Promise<{
   offers: OfferRowInput[];
@@ -497,12 +441,6 @@ export async function readP2PLifecycleEventsFromChain(): Promise<{
 
     const offerIds = new Set<number>();
     const tradeIds = new Set<number>();
-    // trade_id -> best-known real raiser/arbiter address for that dispute.
-    // DisputeResolved (arbiter) is treated as more authoritative than
-    // DisputeRaised (the original raiser) if both fire in the same
-    // window, since resolution is the more recent/relevant identity for
-    // the row's current state — either way status is refetched fresh below.
-    const disputeRaiser = new Map<string, string>();
     const failedRanges: FailedBlockRange[] = [];
 
     for (const eventName of P2P_LIFECYCLE_EVENT_NAMES) {
@@ -517,28 +455,12 @@ export async function readP2PLifecycleEventsFromChain(): Promise<{
 
       for (const log of logs as any[]) {
         switch (log.eventName) {
-          case "OfferCreated":
-            offerIds.add(Number(log.args.offerId));
-            break;
           case "TradeLocked":
             tradeIds.add(Number(log.args.tradeId));
             offerIds.add(Number(log.args.offerId)); // trades_count/volume on the offer change too
             break;
           case "FiatMarkedSent":
-          case "TradeReleased":
-          case "TradeReleasedCrossChain":
-          case "TradeCancelled":
             tradeIds.add(Number(log.args.tradeId));
-            break;
-          case "DisputeRaised":
-            tradeIds.add(Number(log.args.tradeId));
-            if (!disputeRaiser.has(log.args.tradeId.toString())) {
-              disputeRaiser.set(log.args.tradeId.toString(), log.args.by as string);
-            }
-            break;
-          case "DisputeResolved":
-            tradeIds.add(Number(log.args.tradeId));
-            disputeRaiser.set(log.args.tradeId.toString(), log.args.arbiter as string);
             break;
           default:
             break;
@@ -551,15 +473,8 @@ export async function readP2PLifecycleEventsFromChain(): Promise<{
       readTradesByIds(Array.from(tradeIds)),
     ]);
 
-    const disputes: DisputeRowInput[] = trades
-      .filter((t) => disputeRaiser.has(t.trade_id))
-      .map((t) => ({
-        trade_id: t.trade_id,
-        offer_id: t.offer_id,
-        raised_by: disputeRaiser.get(t.trade_id)!,
-        evidence_uri: t.evidence_uri,
-        status: t.status,
-      }));
+    // No longer derived here — see this function's own doc comment.
+    const disputes: DisputeRowInput[] = [];
 
     return { offers, trades, disputes, failedRanges };
   } catch (err) {

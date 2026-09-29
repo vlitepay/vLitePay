@@ -29,13 +29,15 @@ import { buildAppKitViemAdapter } from "@/lib/appKitSwap";
  * once the package can actually be installed and its .d.ts inspected.
  *
  * FIELD-SHAPE CAVEAT: the SDK reference confirms the method names and
- * top-level params below (exploreVaults/deposit/withdraw/getPosition) but
- * not every field on the returned EarnVaultInfo/EarnPositionInfo objects.
- * normalizeVault() below reads a short list of reasonable field-name
- * candidates (asset/token, apy/netApy/apr, protocol/protocolName/curator,
- * guarded/isGuarded/circleGuarded) and falls back to `undefined` for
- * anything not present — never a fabricated number or badge. Replace with
- * the exact field names once the shipped .d.ts is available to check.
+ * top-level params below (exploreVaults/deposit/withdraw/getPosition).
+ * currentApy is now confirmed against live data as the real APY field
+ * (checked first, ahead of the other candidates kept as a fallback).
+ * Other fields (asset/token, protocol/protocolName/curator,
+ * guarded/isGuarded/circleGuarded) aren't yet confirmed the same way —
+ * normalizeVault() below reads a short list of reasonable candidates for
+ * those and falls back to `undefined` for anything not present — never a
+ * fabricated number or badge. Replace with the exact field names as more
+ * of them get confirmed against live data.
  */
 
 let kitSingleton: AppKit | null = null;
@@ -63,6 +65,13 @@ export interface EarnPosition {
   shares: string | undefined;
 }
 
+/** Rounds the SDK's raw shares string to 2 decimals for display (e.g. "11.99", not "11.994582371..."). Returns null when shares is absent or unparseable, so callers can omit the "(X shares)" suffix entirely rather than show something wrong. */
+export function formatEarnShares(shares: string | undefined): string | null {
+  if (!shares) return null;
+  const n = Number(shares);
+  return Number.isFinite(n) ? n.toFixed(2) : null;
+}
+
 function toNumber(v: unknown): number | undefined {
   if (typeof v === "number" && Number.isFinite(v)) return v;
   if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
@@ -77,11 +86,12 @@ function normalizeVault(v: any): EarnVault | null {
   // rather than render something unusable.
   if (!vaultAddress || !asset) return null;
 
-  const apyRaw = toNumber(v?.apy ?? v?.netApy ?? v?.apr);
+  const apyRaw = toNumber(v?.currentApy ?? v?.apy ?? v?.netApy ?? v?.apr);
   // Some SDKs return APY as a 0-1 fraction, others as a whole percentage —
   // normalize to a whole percentage for display only when it looks like a
-  // fraction; never invent a value when the field is absent.
-  const apy = apyRaw === undefined ? undefined : apyRaw > 0 && apyRaw < 1 ? apyRaw * 100 : apyRaw;
+  // fraction; never invent a value when the field is absent. A 0 (null or
+  // genuinely zero) is treated as "no APY to show", not "0.00% APY".
+  const apy = apyRaw === undefined || apyRaw === 0 ? undefined : apyRaw > 0 && apyRaw < 1 ? apyRaw * 100 : apyRaw;
 
   return {
     vaultAddress: String(vaultAddress),

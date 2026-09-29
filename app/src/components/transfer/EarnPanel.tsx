@@ -8,6 +8,7 @@ import { TOKENS, TokenSymbol } from "@/lib/constants";
 import { TokenIcon } from "@/components/TokenIcon";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useEarnVaults, useAppKitEarn } from "@/hooks/useAppKitEarn";
+import { formatEarnShares } from "@/lib/appKitEarn";
 import type { EarnVault } from "@/lib/appKitEarn";
 import { formatTokenAmount } from "@/lib/utils";
 import { notify } from "@/lib/notify";
@@ -274,7 +275,7 @@ export function EarnPanel() {
                 : position === null
                   ? "In Earn: —"
                   : `In Earn: ${formatTokenAmount(withdrawableBalance, selectedVault.asset as TokenSymbol)} ${selectedVault.asset}${
-                      position.shares ? ` (${position.shares} shares)` : ""
+                      formatEarnShares(position.shares) ? ` (${formatEarnShares(position.shares)} shares)` : ""
                     }`}
             </p>
           </div>
