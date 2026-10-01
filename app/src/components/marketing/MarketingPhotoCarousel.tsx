@@ -22,7 +22,7 @@ const ROWS = [
     src: "/marketing/send.webp",
     alt: "Sending stablecoins in the vLitePay app",
     title: "Send",
-    blurb: "Pay @name or a wallet. Same chain, or move USDC across chains with CCTP. If they have a username, they get it in the app — no long address.",
+    blurb: "Pay an @name or a wallet. Same chain, or move USDC across chains with CCTP. If they have a username, it lands in the app, so you do not need the long address.",
     Icon: Send,
   },
   {
@@ -54,7 +54,7 @@ const ROWS = [
     src: "/marketing/move.webp",
     alt: "Earning yield with vLitePay",
     title: "Earn",
-    blurb: "Optional USDC vaults. Withdraw to the same wallet when you want. Yield can move — it is not guaranteed.",
+    blurb: "Optional USDC vaults. Withdraw back to the same wallet whenever you want. The yield can move, and it is not guaranteed.",
     Icon: VaultIcon,
   },
 ] as const;
