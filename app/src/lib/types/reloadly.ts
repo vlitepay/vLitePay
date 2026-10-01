@@ -64,8 +64,12 @@ export interface ReloadlyBiller {
    * Reloadly's real field names for this biller's non-local-currency
    * limits (confirmed against Reloadly's own Utility Payments API docs) —
    * they call it "international", not "USD", separately from the
-   * minTransactionAmount/maxTransactionAmount pair above. A given biller
-   * record may populate either pair, both, or neither.
+   * minTransactionAmount/maxTransactionAmount pair above. Kept here for
+   * type fidelity with what Reloadly actually returns, but deliberately
+   * NOT used by deriveBillerLocalRate/deriveBillerLocalRange in
+   * lib/reloadlyFormat.ts — "international" isn't reliably USD-denominated
+   * for a utility biller (it can be a different currency entirely, e.g.
+   * INR), so treating it as a USD proxy was producing wrong quotes.
    */
   minInternationalTransactionAmount?: number | null;
   maxInternationalTransactionAmount?: number | null;

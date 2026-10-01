@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { BrandMark } from "@/components/BrandMark";
 import { BrandWordmark } from "@/components/BrandWordmark";
 import { TokenIcon } from "@/components/TokenIcon";
@@ -15,8 +16,11 @@ import type { TokenSymbol } from "@/lib/constants";
  * or Circle code loads on this page at all.
  *
  * Rebuilt as full-width sections (no more horizontally-peeking snap
- * cards): hero → token row → five full-width alternating photo/text rows
- * (MarketingPhotoCarousel.tsx) → ramp → trust → footer.
+ * cards): a full-bleed photo hero (move.webp, dark veil, mark/wordmark/
+ * H1/sub/CTA on top) → token row → five full-width alternating photo/text
+ * rows (MarketingPhotoCarousel.tsx) → ramp → trust → footer. The hero
+ * sits outside <main>'s max-w-3xl/px-6 container so it's genuinely
+ * edge-to-edge; every section after it is back inside that container.
  *
  * Overrides the root layout's app-wide <title>/<description> for this one
  * route only (Next.js merges nested metadata over the root's) — the real
@@ -43,19 +47,21 @@ const TOKEN_ORDER: TokenSymbol[] = ["USDC", "EURC", "cirBTC"];
 export default function MarketingLandingPage() {
   return (
     <>
-      <main className="flex-1 mx-auto w-full max-w-3xl px-6 py-16 md:py-24 space-y-20">
-        {/* 1. Hero — wash lives on the panel only, not the page */}
-        <section className="space-y-8 text-center">
-          <div className="glass-panel marketing-hero-wash relative overflow-hidden inline-flex flex-col items-center gap-3 px-10 py-8 mx-auto">
+      {/* 1. Hero — full-bleed photo, dark veil so the type reads. Token row stays below, outside this photo. */}
+      <section className="relative w-full h-[75vh] min-h-[520px] overflow-hidden">
+        <Image src="/marketing/move.webp" alt="" fill priority sizes="100vw" className="object-cover" />
+        <div className="absolute inset-0 bg-black/55" aria-hidden />
+        <div className="relative z-10 flex h-full flex-col items-center justify-center gap-6 px-6 text-center">
+          <div className="flex flex-col items-center gap-3">
             <BrandMark size={56} />
-            <BrandWordmark size="text-2xl md:text-3xl" />
+            <BrandWordmark size="text-2xl md:text-3xl" tone="white" />
           </div>
 
-          <div className="space-y-3 max-w-xl mx-auto">
-            <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-ink-light dark:text-ink-dark">
+          <div className="max-w-xl space-y-3">
+            <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-white">
               Your money. Local rails. One wallet.
             </h1>
-            <p className="text-base md:text-lg text-ink-muted">
+            <p className="text-base md:text-lg text-white/80">
               Pay a username. Trade USDC for local cash in escrow. Top up airtime and bills from the same balance.
             </p>
           </div>
@@ -63,8 +69,10 @@ export default function MarketingLandingPage() {
           <a href={REQUEST_ACCESS_HREF} className="btn-vlite-primary">
             Request access
           </a>
-        </section>
+        </div>
+      </section>
 
+      <main className="flex-1 mx-auto w-full max-w-3xl px-6 py-16 md:py-24 space-y-20">
         {/* 2. Token row */}
         <section aria-label="Supported tokens" className="flex items-center justify-center gap-8">
           {TOKEN_ORDER.map((symbol) => (

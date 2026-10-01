@@ -56,7 +56,7 @@ export function BillAmountInput({
 
   const localCode = biller.localTransactionCurrencyCode ?? null;
   const rate = deriveBillerLocalRate(biller);
-  const range = deriveBillerLocalRange(biller, rate);
+  const range = deriveBillerLocalRange(biller);
 
   function tokenEquivalentFor(localAmount: number): number {
     if (!rate) return 0;

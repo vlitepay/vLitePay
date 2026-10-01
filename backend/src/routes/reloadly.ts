@@ -7,6 +7,22 @@ import { claimTxHash, redeemTxHash, releaseTxHash } from "../lib/topupGuard.js";
 export const reloadlyRouter = Router();
 
 /**
+ * Reloadly's referenceId has a 36-char max — the app's own tx hash is 66
+ * chars (0x + 64 hex), so it can never be sent as-is (see POST /tv/pay and
+ * POST /electricity/pay below, which used to send vlitePayTxHash directly).
+ * This derives a short, unique-enough id instead: a 2-letter prefix (which
+ * kind of bill) plus the last 16 hex chars of the real hash — well under
+ * the limit, and still traceable back to the transaction by eye/grep
+ * without needing a separate persisted lookup table. The real, full
+ * vlitePayTxHash is still what's verified on-chain and logged server-side
+ * (see the console.log calls below) — this referenceId is only what
+ * Reloadly itself ever sees.
+ */
+function buildReloadlyReferenceId(prefix: "tv" | "el", txHash: string): string {
+  return `${prefix}${txHash.slice(-16)}`;
+}
+
+/**
  * GET /airtime/operators?countryCode=NG — lists available operators for a country.
  * Passes includeData/includeBundles so data-bundle SKUs (e.g. "MTN Nigeria Data")
  * are returned alongside plain airtime operators — the frontend's Airtime/Data
@@ -220,14 +236,16 @@ reloadlyRouter.post("/tv/pay", async (req, res) => {
       return res.status(409).json({ error: "This payment has already been used for a top-up" });
     }
 
+    const referenceId = buildReloadlyReferenceId("tv", vlitePayTxHash);
+
     try {
-      console.log(`[reloadly] POST /pay (tv) -> biller=${billerId} amount=${localAmount} useLocalAmount=true`);
+      console.log(`[reloadly] POST /pay (tv) -> biller=${billerId} amount=${localAmount} useLocalAmount=true ref=${referenceId} tx=${vlitePayTxHash}`);
       const result = await reloadlyUtilitiesRequest("post", "/pay", {
         subscriberAccountNumber,
         amount: localAmount,
         billerId,
         useLocalAmount: true,
-        referenceId: vlitePayTxHash,
+        referenceId,
       });
       console.log(`[reloadly] POST /pay (tv) -> 200`, JSON.stringify(result));
 
@@ -236,14 +254,21 @@ reloadlyRouter.post("/tv/pay", async (req, res) => {
     } catch (err: any) {
       // Reloadly failed after a verified payment — release the claim so the
       // same (already-paid) transaction can be retried instead of being
-      // permanently stuck.
+      // permanently stuck. Full detail (and the real tx hash) is logged
+      // server-side only — never sent to the client, see the outer catch.
       const status = err?.response?.status ?? null;
       const detail = err?.response?.data ?? err.message;
-      console.log(`[reloadly] POST /pay (tv) -> ${status ?? "network error"}`, detail);
+      console.log(`[reloadly] POST /pay (tv) -> ${status ?? "network error"} ref=${referenceId} tx=${vlitePayTxHash}`, detail);
       releaseTxHash(vlitePayTxHash);
-      throw err;
+      throw Object.assign(new Error("reloadly_failed_after_onchain_payment"), { referenceId });
     }
   } catch (err: any) {
+    if (err?.message === "reloadly_failed_after_onchain_payment") {
+      return res.status(502).json({
+        error: "Payment sent. Bill is still processing — contact support with this ref.",
+        referenceId: err.referenceId,
+      });
+    }
     res.status(502).json({
       error: "TV bill payment failed",
       status: err?.response?.status ?? null,
@@ -335,14 +360,16 @@ reloadlyRouter.post("/electricity/pay", async (req, res) => {
       return res.status(409).json({ error: "This payment has already been used for a top-up" });
     }
 
+    const referenceId = buildReloadlyReferenceId("el", vlitePayTxHash);
+
     try {
-      console.log(`[reloadly] POST /pay (electricity) -> biller=${billerId} amount=${localAmount} useLocalAmount=true`);
+      console.log(`[reloadly] POST /pay (electricity) -> biller=${billerId} amount=${localAmount} useLocalAmount=true ref=${referenceId} tx=${vlitePayTxHash}`);
       const result = await reloadlyUtilitiesRequest("post", "/pay", {
         subscriberAccountNumber,
         amount: localAmount,
         billerId,
         useLocalAmount: true,
-        referenceId: vlitePayTxHash,
+        referenceId,
       });
       console.log(`[reloadly] POST /pay (electricity) -> 200`, JSON.stringify(result));
 
@@ -351,14 +378,21 @@ reloadlyRouter.post("/electricity/pay", async (req, res) => {
     } catch (err: any) {
       // Reloadly failed after a verified payment — release the claim so the
       // same (already-paid) transaction can be retried instead of being
-      // permanently stuck.
+      // permanently stuck. Full detail (and the real tx hash) is logged
+      // server-side only — never sent to the client, see the outer catch.
       const status = err?.response?.status ?? null;
       const detail = err?.response?.data ?? err.message;
-      console.log(`[reloadly] POST /pay (electricity) -> ${status ?? "network error"}`, detail);
+      console.log(`[reloadly] POST /pay (electricity) -> ${status ?? "network error"} ref=${referenceId} tx=${vlitePayTxHash}`, detail);
       releaseTxHash(vlitePayTxHash);
-      throw err;
+      throw Object.assign(new Error("reloadly_failed_after_onchain_payment"), { referenceId });
     }
   } catch (err: any) {
+    if (err?.message === "reloadly_failed_after_onchain_payment") {
+      return res.status(502).json({
+        error: "Payment sent. Bill is still processing — contact support with this ref.",
+        referenceId: err.referenceId,
+      });
+    }
     res.status(502).json({
       error: "Electricity bill payment failed",
       status: err?.response?.status ?? null,

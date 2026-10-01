@@ -44,18 +44,24 @@ export function formatLocalAmount(amount: number, code?: string | null): string 
  * Reloadly's Utility Payments API (TV/Electricity billers) DOES hand back
  * a per-biller fx.rate, same shape/semantic as the Topups API's
  * ReloadlyOperator.fx.rate (usdAmount * fx.rate = local amount) —
- * confirmed against Reloadly's own Utility Payments docs, which also show
- * the non-local amount pair is named minInternationalTransactionAmount/
- * maxInternationalTransactionAmount, not minTransactionAmount/
- * maxTransactionAmount (that pair is kept in ReloadlyBiller/here only in
- * case a biller ever actually populates it too). No airtime FX endpoint
- * involved — every field checked here comes from this biller's own
- * GET /billers record. Shared by components/airtime/BillAmountInput.tsx
- * (display) and app/topup/page.tsx (the on-chain token-amount estimate),
- * so both agree on the same number. Returns null only when the biller
- * genuinely carries none of fx/local-vs-USD/local-vs-international data —
- * callers must treat that as "can't safely charge this biller yet"
- * rather than guessing a rate.
+ * confirmed against Reloadly's own Utility Payments docs. No airtime FX
+ * endpoint involved — every field checked here comes from this biller's
+ * own GET /billers record.
+ *
+ * Deliberately does NOT fall back to minInternationalTransactionAmount/
+ * maxInternationalTransactionAmount: Reloadly's "international" amount
+ * for a utility biller isn't reliably USD-denominated (it can be priced
+ * in a different currency entirely, e.g. INR, depending on the biller) —
+ * treating it as a USD proxy was producing wrong quotes (a real case:
+ * ₦3000 coming out to roughly 6.8 USDC instead of the correct amount).
+ * Only fx.rate and the literal USD-named minTransactionAmount/
+ * maxTransactionAmount pair are trusted for conversion.
+ *
+ * Shared by components/airtime/BillAmountInput.tsx (display) and
+ * app/topup/page.tsx (the on-chain token-amount estimate), so both agree
+ * on the same number. Returns null only when the biller genuinely carries
+ * neither fx nor a local-vs-USD pair — callers must treat that as "can't
+ * safely charge this biller yet" rather than guessing a rate.
  */
 export function deriveBillerLocalRate(biller: {
   fx?: { rate: number; currencyCode?: string } | null;
@@ -63,8 +69,6 @@ export function deriveBillerLocalRate(biller: {
   maxLocalTransactionAmount?: number | null;
   minTransactionAmount?: number | null;
   minLocalTransactionAmount?: number | null;
-  maxInternationalTransactionAmount?: number | null;
-  minInternationalTransactionAmount?: number | null;
 }): number | null {
   if (biller.fx?.rate) return biller.fx.rate;
   if (biller.maxTransactionAmount && biller.maxLocalTransactionAmount) {
@@ -73,39 +77,23 @@ export function deriveBillerLocalRate(biller: {
   if (biller.minTransactionAmount && biller.minLocalTransactionAmount) {
     return biller.minLocalTransactionAmount / biller.minTransactionAmount;
   }
-  if (biller.maxInternationalTransactionAmount && biller.maxLocalTransactionAmount) {
-    return biller.maxLocalTransactionAmount / biller.maxInternationalTransactionAmount;
-  }
-  if (biller.minInternationalTransactionAmount && biller.minLocalTransactionAmount) {
-    return biller.minLocalTransactionAmount / biller.minInternationalTransactionAmount;
-  }
   return null;
 }
 
 /**
  * The valid local-currency amount range for a biller, for range-checking
  * the typed amount and for display (BillAmountInput's "Limits:" line).
- * Prefers the biller's own local min/max when present; otherwise derives
- * it from the international min/max pair using the same `rate` returned
- * by deriveBillerLocalRate above (so a biller with only fx + international
- * limits — no local min/max at all — still gets a usable range instead of
- * an unbounded one). Either side is null when nothing to derive it from
- * is available.
+ * Only the biller's own local min/max — no longer derived from the
+ * international pair via `rate`, for the same currency-mismatch reason
+ * deriveBillerLocalRate above no longer uses it. Either side is null when
+ * the biller doesn't carry local min/max.
  */
-export function deriveBillerLocalRange(
-  biller: {
-    minLocalTransactionAmount?: number | null;
-    maxLocalTransactionAmount?: number | null;
-    minInternationalTransactionAmount?: number | null;
-    maxInternationalTransactionAmount?: number | null;
-  },
-  rate: number | null
-): { min: number | null; max: number | null } {
-  const min =
-    biller.minLocalTransactionAmount ??
-    (rate && biller.minInternationalTransactionAmount ? biller.minInternationalTransactionAmount * rate : null);
-  const max =
-    biller.maxLocalTransactionAmount ??
-    (rate && biller.maxInternationalTransactionAmount ? biller.maxInternationalTransactionAmount * rate : null);
-  return { min: min ?? null, max: max ?? null };
+export function deriveBillerLocalRange(biller: {
+  minLocalTransactionAmount?: number | null;
+  maxLocalTransactionAmount?: number | null;
+}): { min: number | null; max: number | null } {
+  return {
+    min: biller.minLocalTransactionAmount ?? null,
+    max: biller.maxLocalTransactionAmount ?? null,
+  };
 }

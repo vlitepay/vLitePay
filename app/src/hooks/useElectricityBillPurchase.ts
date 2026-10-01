@@ -25,19 +25,18 @@ export interface ElectricityBillPurchaseResult {
   status: string | null;
 }
 
-/** Same as useTvBillPurchase.ts's describePayFailure — pulls Reloadly's own error out of the backend's { error, status, detail } shape rather than showing only the generic top-level string. */
-function describePayFailure(body: any, hash: string): string {
-  const detail = body?.detail;
-  const providerMessage =
-    typeof detail === "string"
-      ? detail
-      : detail && typeof detail === "object" && typeof detail.message === "string"
-        ? detail.message
-        : detail
-          ? JSON.stringify(detail)
-          : null;
-  const base = providerMessage || body?.error || "The electricity bill payment request failed.";
-  return `${base} Payment confirmed on-chain — contact support with tx ${hash} if this persists.`;
+/**
+ * Same as useTvBillPurchase.ts's describePayFailure. POST /electricity/pay's
+ * outer catch sends a clean `{ error, referenceId }` shape specifically
+ * for "Reloadly failed after the on-chain payment already succeeded" —
+ * that's the only case that gets the short ref appended. Every other
+ * failure shape already has its own specific, clean `error` string.
+ */
+function describePayFailure(body: any): string {
+  if (typeof body?.referenceId === "string" && typeof body?.error === "string") {
+    return `${body.error} Ref: ${body.referenceId}`;
+  }
+  return body?.error || "The electricity bill payment request failed.";
 }
 
 /**
@@ -91,7 +90,7 @@ export function useElectricityBillPurchase() {
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(describePayFailure(body, hash));
+        throw new Error(describePayFailure(body));
       }
 
       const payment = await res.json().catch(() => ({}));

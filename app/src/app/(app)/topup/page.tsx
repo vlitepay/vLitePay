@@ -219,7 +219,7 @@ export default function TopUpPage() {
   // handleTvSubmit below sends tvNumericLocal, not this.
   const tvNumericLocal = tvAmount ?? 0;
   const tvRate = selectedBiller ? deriveBillerLocalRate(selectedBiller) : null;
-  const tvRange = selectedBiller ? deriveBillerLocalRange(selectedBiller, tvRate) : { min: null, max: null };
+  const tvRange = selectedBiller ? deriveBillerLocalRange(selectedBiller) : { min: null, max: null };
   const tvInRange = tvNumericLocal > 0 && (tvRange.min == null || tvNumericLocal >= tvRange.min) && (tvRange.max == null || tvNumericLocal <= tvRange.max);
   const tvNumericUsd = tvRate ? tvNumericLocal / tvRate : 0;
   // Platform fee stays exactly as Airtime/Data (existing airtimeFeeBps —
@@ -337,7 +337,7 @@ export default function TopUpPage() {
   // only for sizing the on-chain token charge.
   const electricityNumericLocal = electricityAmount ?? 0;
   const electricityRate = selectedElectricityBiller ? deriveBillerLocalRate(selectedElectricityBiller) : null;
-  const electricityRange = selectedElectricityBiller ? deriveBillerLocalRange(selectedElectricityBiller, electricityRate) : { min: null, max: null };
+  const electricityRange = selectedElectricityBiller ? deriveBillerLocalRange(selectedElectricityBiller) : { min: null, max: null };
   const electricityInRange =
     electricityNumericLocal > 0 &&
     (electricityRange.min == null || electricityNumericLocal >= electricityRange.min) &&

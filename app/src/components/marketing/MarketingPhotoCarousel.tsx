@@ -22,7 +22,7 @@ const ROWS = [
     src: "/marketing/send.webp",
     alt: "Sending stablecoins in the vLitePay app",
     title: "Send",
-    blurb: "Pay @name or a wallet. On Arc, or USDC out through CCTP.",
+    blurb: "Pay @name or a wallet. Same chain, or move USDC across chains with CCTP. If they have a username, they get it in the app — no long address.",
     Icon: Send,
   },
   {
@@ -30,7 +30,7 @@ const ROWS = [
     src: "/marketing/p2p.webp",
     alt: "P2P trading in the vLitePay app",
     title: "P2P",
-    blurb: "Buy and sell with merchants. Crypto locks until you release. Ratings and a trade ref if something goes wrong.",
+    blurb: "Buy and sell local cash with merchants. Crypto sits in escrow until you release. Every trade has a ref, a timer, ratings, and a dispute path if something goes wrong.",
     Icon: EscrowIcon,
   },
   {
@@ -38,7 +38,7 @@ const ROWS = [
     src: "/marketing/merchant.webp",
     alt: "Topping up airtime and bills in the vLitePay app",
     title: "Top Up",
-    blurb: "Airtime, data, TV, electricity — paid from USDC or EURC you already hold.",
+    blurb: "Airtime, data, TV, and electricity from your existing USDC or EURC balance. You pick the country and the biller; the bill is paid in local currency.",
     Icon: Smartphone,
   },
   {
@@ -46,7 +46,7 @@ const ROWS = [
     src: "/marketing/bills.webp",
     alt: "Swapping stablecoins in the vLitePay app",
     title: "Swap",
-    blurb: "USDC, EURC, cirBTC in-app. No platform fee.",
+    blurb: "Trade USDC, EURC, and cirBTC in one place. See the quote, check what you pay and receive, then confirm.",
     Icon: ArrowLeftRight,
   },
   {
@@ -54,7 +54,7 @@ const ROWS = [
     src: "/marketing/move.webp",
     alt: "Earning yield with vLitePay",
     title: "Earn",
-    blurb: "Optional vaults. Yield is not guaranteed.",
+    blurb: "Optional USDC vaults. Withdraw to the same wallet when you want. Yield can move — it is not guaranteed.",
     Icon: VaultIcon,
   },
 ] as const;

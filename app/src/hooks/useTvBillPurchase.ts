@@ -25,19 +25,21 @@ export interface TvBillPurchaseResult {
   status: string | null;
 }
 
-/** Pulls a human-readable message out of the backend's { error, status, detail } shape — `detail` is Reloadly's own error body, which is what actually explains a post-payment failure, not the generic top-level `error` string alone. */
-function describePayFailure(body: any, hash: string): string {
-  const detail = body?.detail;
-  const providerMessage =
-    typeof detail === "string"
-      ? detail
-      : detail && typeof detail === "object" && typeof detail.message === "string"
-        ? detail.message
-        : detail
-          ? JSON.stringify(detail)
-          : null;
-  const base = providerMessage || body?.error || "The TV bill payment request failed.";
-  return `${base} Payment confirmed on-chain — contact support with tx ${hash} if this persists.`;
+/**
+ * Pulls a human-readable message out of the backend's response body.
+ * POST /tv/pay's outer catch sends a clean `{ error, referenceId }` shape
+ * specifically for "Reloadly failed after the on-chain payment already
+ * succeeded" — that's the only case that gets the short ref appended.
+ * Every other failure shape (validation, on-chain verification, already-
+ * used) already has its own specific, clean `error` string and is passed
+ * through as-is — never Reloadly's raw provider detail, never the full
+ * (66-char) tx hash.
+ */
+function describePayFailure(body: any): string {
+  if (typeof body?.referenceId === "string" && typeof body?.error === "string") {
+    return `${body.error} Ref: ${body.referenceId}`;
+  }
+  return body?.error || "The TV bill payment request failed.";
 }
 
 /**
@@ -91,7 +93,7 @@ export function useTvBillPurchase() {
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(describePayFailure(body, hash));
+        throw new Error(describePayFailure(body));
       }
 
       const payment = await res.json().catch(() => ({}));

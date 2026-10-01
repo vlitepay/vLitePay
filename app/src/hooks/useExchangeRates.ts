@@ -16,6 +16,18 @@ export interface ExchangeRates {
   /** Where the fiat conversion rates actually came from. */
   fiatSource: RateSource;
   lastUpdated: number;
+  /**
+   * When CoinGecko's crypto USD prices were last successfully fetched this
+   * session (0 if never) — unlike `lastUpdated` above, this does NOT
+   * advance on a failed/fallback poll, so a consumer can tell genuine
+   * per-leg staleness apart from "we just polled a moment ago". Purely
+   * additive — every existing consumer of this hook (Send, Top Up, Home)
+   * only reads `crypto`/`fiat`/`*Source`, which are all unchanged; only
+   * components/p2p/GlobalReferenceRateCard.tsx reads this.
+   */
+  cryptoUpdatedAt: number;
+  /** Same idea as cryptoUpdatedAt, for Frankfurter's fiat rates. */
+  fiatUpdatedAt: number;
 }
 
 // Conservative static fallback so the UI never breaks if both providers are down.
@@ -42,6 +54,8 @@ const FALLBACK: ExchangeRates = {
   cryptoSource: "fallback",
   fiatSource: "fallback",
   lastUpdated: 0,
+  cryptoUpdatedAt: 0,
+  fiatUpdatedAt: 0,
 };
 
 /** Broad default currency list for the P2P screen's Global Reference Rate card. */
@@ -50,6 +64,12 @@ export const DEFAULT_REFERENCE_CURRENCIES = Object.keys(FALLBACK.fiat).filter((c
 const CACHE_MS = 60_000;
 let cache: ExchangeRates | null = null;
 let cacheTime = 0;
+// Persist across polls independently of `cache`/`cacheTime` above — these
+// only advance when that specific leg's fetch actually succeeds, so a
+// consumer can tell "CoinGecko has been failing for 6 minutes" apart from
+// "we polled 10 seconds ago and got the same fallback again".
+let cryptoUpdatedAt = 0;
+let fiatUpdatedAt = 0;
 
 async function fetchCoingecko(): Promise<Partial<ExchangeRates["crypto"]> | null> {
   try {
@@ -110,6 +130,8 @@ export function useExchangeRates(fiatCurrencies: string[] = DEFAULT_REFERENCE_CU
 
       const cryptoSource: RateSource = crypto ? "coingecko" : "fallback";
       const fiatSource: RateSource = fiat ? "frankfurter" : "fallback";
+      if (crypto) cryptoUpdatedAt = Date.now();
+      if (fiat) fiatUpdatedAt = Date.now();
 
       const merged: ExchangeRates = {
         crypto: {
@@ -122,6 +144,8 @@ export function useExchangeRates(fiatCurrencies: string[] = DEFAULT_REFERENCE_CU
         cryptoSource,
         fiatSource,
         lastUpdated: Date.now(),
+        cryptoUpdatedAt,
+        fiatUpdatedAt,
       };
 
       cache = merged;
@@ -146,6 +170,8 @@ export function useExchangeRates(fiatCurrencies: string[] = DEFAULT_REFERENCE_CU
     const [crypto, fiat] = await Promise.all([fetchCoingecko(), fetchFrankfurter(fiatCurrencies)]);
     const cryptoSource: RateSource = crypto ? "coingecko" : "fallback";
     const fiatSource: RateSource = fiat ? "frankfurter" : "fallback";
+    if (crypto) cryptoUpdatedAt = Date.now();
+    if (fiat) fiatUpdatedAt = Date.now();
     const merged: ExchangeRates = {
       crypto: {
         USDC: crypto?.USDC ?? FALLBACK.crypto.USDC,
@@ -157,6 +183,8 @@ export function useExchangeRates(fiatCurrencies: string[] = DEFAULT_REFERENCE_CU
       cryptoSource,
       fiatSource,
       lastUpdated: Date.now(),
+      cryptoUpdatedAt,
+      fiatUpdatedAt,
     };
     cache = merged;
     cacheTime = Date.now();

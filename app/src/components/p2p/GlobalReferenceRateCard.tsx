@@ -4,14 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatDistanceToNow } from "date-fns";
-import { Info, ChevronDown, Radio } from "lucide-react";
+import { Info, ChevronDown } from "lucide-react";
 import clsx from "clsx";
-import { TOKENS, TokenSymbol, REFERENCE_CURRENCIES, REFERENCE_CURRENCY_REGIONS, ReferenceCurrencyCode } from "@/lib/constants";
+import { TokenSymbol, REFERENCE_CURRENCIES, REFERENCE_CURRENCY_REGIONS, ReferenceCurrencyCode } from "@/lib/constants";
 import { TokenIcon } from "@/components/TokenIcon";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
 import { useP2PStore } from "@/store/useP2PStore";
 
-const TOKEN_ORDER: TokenSymbol[] = ["USDC", "EURC", "cirBTC"];
+const STALE_AFTER_MS = 5 * 60 * 1000;
 
 function formatRate(value: number) {
   if (value >= 1000) return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
@@ -19,16 +19,27 @@ function formatRate(value: number) {
   return value.toLocaleString(undefined, { maximumFractionDigits: 6 });
 }
 
+/** e.g. 86,300,000 -> "86.3M" — used for cirBTC's NGN-scale value on the tight row; tap the row to see the full figure via formatRate instead. */
+function formatCompact(value: number) {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
+  return formatRate(value);
+}
+
 export function GlobalReferenceRateCard() {
   const { rates, loading } = useExchangeRates();
-  const p2pSelectedFiat = useP2PStore((s) => s.selectedFiat);
 
-  const initialCurrency: ReferenceCurrencyCode = (REFERENCE_CURRENCIES.some((c) => c.code === p2pSelectedFiat)
-    ? p2pSelectedFiat
-    : "USD") as ReferenceCurrencyCode;
+  // One fiat selector, synced with the pair row: this card no longer
+  // keeps its own local currency state — it reads/writes
+  // useP2PStore.selectedFiat directly, the exact same field
+  // CurrencyPairSelector.tsx (the USDC -> fiat pair row above the offer
+  // list) already uses, so picking a currency in either place updates both.
+  const selectedFiat = useP2PStore((s) => s.selectedFiat);
+  const setSelectedFiat = useP2PStore((s) => s.setSelectedFiat);
+  const currency = (REFERENCE_CURRENCIES.some((c) => c.code === selectedFiat) ? selectedFiat : "USD") as ReferenceCurrencyCode;
 
-  const [currency, setCurrency] = useState<ReferenceCurrencyCode>(initialCurrency);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [expanded, setExpanded] = useState<TokenSymbol | null>(null);
 
   // The card's own outer wrapper below needs overflow-hidden to clip the
   // decorative vlite-halo glow to its rounded corners — which also clips
@@ -62,61 +73,80 @@ export function GlobalReferenceRateCard() {
   }, [pickerOpen]);
 
   const selectedMeta = REFERENCE_CURRENCIES.find((c) => c.code === currency) ?? REFERENCE_CURRENCIES[0];
-  const fiatPerUsd = rates.fiat[currency] ?? 1;
 
-  const rows = useMemo(
-    () =>
-      TOKEN_ORDER.map((symbol) => {
-        const usdPrice = rates.crypto[symbol];
-        const value = usdPrice * fiatPerUsd;
-        return { symbol, value };
-      }),
-    [rates, fiatPerUsd]
-  );
+  // Per-leg freshness — the actual bug this card had: USDC/EURC/cirBTC
+  // were all shown under one combined "Live" badge even when only one of
+  // the two underlying legs (crypto vs fiat) was genuinely fresh, letting
+  // a stale leg (e.g. CoinGecko's hardcoded-fallback BTC price, or a
+  // leftover EUR rate) get silently multiplied against a fresh one.
+  const now = Date.now();
+  const fiatFresh = rates.fiatUpdatedAt > 0 && now - rates.fiatUpdatedAt < STALE_AFTER_MS;
+  const cryptoFresh = rates.cryptoUpdatedAt > 0 && now - rates.cryptoUpdatedAt < STALE_AFTER_MS;
+  const fiatPerUsd = rates.fiat[currency] ?? null; // local units per 1 USD (Frankfurter, base=USD)
+  const eurPerUsd = rates.fiat.EUR ?? null; // EUR per 1 USD (Frankfurter) — used to derive EURC, never CoinGecko's euro-coin price
 
-  const sourcesLabel = useMemo(() => {
-    const parts = new Set<string>();
-    parts.add(rates.cryptoSource === "coingecko" ? "CoinGecko" : "cached fallback");
-    parts.add(rates.fiatSource === "frankfurter" ? "Frankfurter (ECB + 84 central banks)" : "cached fallback");
-    return Array.from(parts).join(" · ");
-  }, [rates.cryptoSource, rates.fiatSource]);
+  const liveRows = useMemo(() => {
+    return [
+      // USDC ~= 1 USD, so USDC/local is just the fiat leg directly — no
+      // CoinGecko dependency, no separate "USDC price" to go stale.
+      { symbol: "USDC" as TokenSymbol, value: fiatPerUsd, fresh: fiatFresh && fiatPerUsd != null },
+      // EURC = USDC/local x live EURUSD, both straight from the SAME
+      // Frankfurter response — never a cached/hardcoded EUR rate, and
+      // never CoinGecko's own EURC price.
+      {
+        symbol: "EURC" as TokenSymbol,
+        value: fiatPerUsd != null && eurPerUsd ? fiatPerUsd / eurPerUsd : null,
+        fresh: fiatFresh && fiatPerUsd != null && !!eurPerUsd,
+      },
+      // cirBTC = live cirBTC/USD (CoinGecko — Frankfurter has no BTC) x
+      // current USDC/local. Needs BOTH legs fresh; if CoinGecko is down,
+      // no amount of fresh NGN data makes this row trustworthy.
+      {
+        symbol: "cirBTC" as TokenSymbol,
+        value: fiatPerUsd != null ? rates.crypto.cirBTC * fiatPerUsd : null,
+        fresh: fiatFresh && cryptoFresh && fiatPerUsd != null,
+      },
+    ];
+  }, [fiatPerUsd, eurPerUsd, fiatFresh, cryptoFresh, rates.crypto.cirBTC]);
 
-  const isLive = rates.cryptoSource !== "fallback" || rates.fiatSource !== "fallback";
+  // Per-row, per-currency "last good" cache — so a row that's gone stale
+  // shows its last real value + a Cached badge instead of just vanishing,
+  // while a currency that's NEVER had a fresh value for this row shows
+  // "—" rather than inventing one. Never live AND cached at once.
+  const lastGoodRef = useRef<Record<string, number>>({});
+  useEffect(() => {
+    for (const row of liveRows) {
+      if (row.fresh && row.value != null) {
+        lastGoodRef.current[`${row.symbol}:${currency}`] = row.value;
+      }
+    }
+  });
+
+  const rows = liveRows.map((row) => {
+    if (row.fresh && row.value != null) {
+      return { symbol: row.symbol, displayValue: row.value, cached: false };
+    }
+    const last = lastGoodRef.current[`${row.symbol}:${currency}`];
+    return { symbol: row.symbol, displayValue: last ?? null, cached: last != null };
+  });
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-      className="glass-panel relative overflow-hidden p-5"
+      className="glass-panel relative overflow-hidden p-4"
     >
       <div className="vlite-halo -top-20 -right-16 h-48 w-48 rounded-full" aria-hidden />
 
       {/* Header */}
-      <div className="relative flex items-start justify-between gap-3 mb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="font-display font-semibold text-sm sm:text-base">Global Reference Rate</h2>
-            <span className="pill bg-vlite-gold/15 text-vlite-gold text-[10px] font-semibold uppercase tracking-wide">
-              Guide only
-            </span>
-          </div>
-          <p className="text-xs text-ink-muted mt-1">Live market rates — see them before browsing merchant offers</p>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-          <span className={clsx("relative flex h-2 w-2", isLive && "animate-pulse-glow")}>
-            <span className={clsx("absolute inline-flex h-full w-full rounded-full", isLive ? "bg-success" : "bg-ink-muted")} />
-          </span>
-          <span className="text-[11px] text-ink-muted flex items-center gap-1">
-            <Radio size={11} className={isLive ? "text-success" : "text-ink-muted"} />
-            {isLive ? "Live" : "Cached"}
-          </span>
-        </div>
+      <div className="relative flex items-center gap-2 mb-3">
+        <h2 className="font-display font-semibold text-sm sm:text-base">Global Reference Rate</h2>
+        <span className="pill bg-vlite-gold/15 text-vlite-gold text-[10px] font-semibold uppercase tracking-wide">Guide only</span>
       </div>
 
       {/* Currency picker */}
-      <div ref={triggerWrapRef} className="relative mb-3">
+      <div ref={triggerWrapRef} className="relative mb-2.5">
         <button
           onClick={() => setPickerOpen((v) => !v)}
           className="glass-panel-flush rounded-xl px-3 py-2 flex items-center gap-2 text-sm font-medium w-full sm:w-auto"
@@ -149,7 +179,7 @@ export function GlobalReferenceRateCard() {
                           <button
                             key={code}
                             onClick={() => {
-                              setCurrency(code);
+                              setSelectedFiat(code);
                               setPickerOpen(false);
                             }}
                             className={clsx(
@@ -171,36 +201,49 @@ export function GlobalReferenceRateCard() {
           )}
       </div>
 
-      {/* Rate rows */}
-      <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        {rows.map(({ symbol, value }) => {
-          const token = TOKENS[symbol];
+      {/* Rate rows — tight list, not tiles. Per-row Live/Cached, never both. */}
+      <div className="relative divide-y divide-white/15 dark:divide-white/5 rounded-xl bg-white/30 dark:bg-white/5 px-3">
+        {rows.map(({ symbol, displayValue, cached }) => {
+          const isExpanded = expanded === symbol;
+          const showCompact = symbol === "cirBTC" && displayValue != null && displayValue >= 1_000_000 && !isExpanded;
           return (
-            <div key={symbol} className="rounded-2xl bg-white/40 dark:bg-white/5 p-3.5">
-              <div className="flex items-center gap-2 mb-1.5">
-                <TokenIcon symbol={symbol} size={24} />
-                <span className="text-xs text-ink-muted">1 {symbol} ≈</span>
-              </div>
-              <p className={clsx("stat-mono font-bold text-lg leading-tight", loading && "opacity-50")}>
-                {formatRate(value)} <span className="text-sm font-medium text-ink-muted">{currency}</span>
-              </p>
-            </div>
+            <button
+              key={symbol}
+              type="button"
+              onClick={() => setExpanded((cur) => (cur === symbol ? null : symbol))}
+              className="w-full flex items-center justify-between gap-2 py-2.5 text-left"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <TokenIcon symbol={symbol} size={20} />
+                <span className="text-xs text-ink-muted shrink-0">1 {symbol} ≈</span>
+              </span>
+              <span className="flex items-center gap-1.5 shrink-0">
+                <span className={clsx("stat-mono font-semibold text-sm", loading && "opacity-50")}>
+                  {displayValue != null ? (showCompact ? formatCompact(displayValue) : formatRate(displayValue)) : "—"}
+                  <span className="text-xs font-medium text-ink-muted ml-1">{currency}</span>
+                </span>
+                {displayValue != null &&
+                  (cached ? (
+                    <span className="text-[10px] font-semibold text-ink-muted bg-white/40 dark:bg-white/10 rounded-full px-1.5 py-0.5">
+                      Cached
+                    </span>
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-success shrink-0" aria-label="Live" />
+                  ))}
+              </span>
+            </button>
           );
         })}
       </div>
 
-      {/* Footer: timestamp, sources, disclaimer */}
-      <div className="relative mt-4 pt-3 border-t border-white/15 dark:border-white/5 space-y-1.5">
+      {/* Footer: timestamp + one-line disclaimer — no provider names */}
+      <div className="relative mt-3 pt-3 border-t border-white/15 dark:border-white/5 space-y-1.5">
         <p className="text-[11px] text-ink-muted">
-          {rates.lastUpdated > 0
-            ? `Updated ${formatDistanceToNow(rates.lastUpdated, { addSuffix: true })}`
-            : "Using cached reference rates"}
-          {" · "}
-          {sourcesLabel}
+          {rates.lastUpdated > 0 ? `Updated ${formatDistanceToNow(rates.lastUpdated, { addSuffix: true })}` : "Using cached reference rates"}
         </p>
         <p className="flex items-start gap-1.5 text-[11px] text-ink-muted">
           <Info size={12} className="shrink-0 mt-0.5" />
-          Merchants set their own rates on each offer — this card is a market guide only, not a trading price.
+          Merchants set their own rates — this is a guide, not a trading price.
         </p>
       </div>
     </motion.div>

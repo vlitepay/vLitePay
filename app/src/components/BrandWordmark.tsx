@@ -10,10 +10,19 @@ import { cn } from "@/lib/utils";
  * (tagline/body copy, buttons, KYC line, nav, and every other screen that
  * imports it) — those are explicitly unchanged this pass.
  */
-export function BrandWordmark({ className, size = "text-lg" }: { className?: string; size?: string }) {
+export function BrandWordmark({
+  className,
+  size = "text-lg",
+  tone = "brand",
+}: {
+  className?: string;
+  size?: string;
+  /** "brand" (default): navy (light theme) / off-white (dark theme) — used by Header and ConnectScreen, unaffected since neither passes this prop. "white": plain white, for sitting on a photo (marketing hero) rather than the app's own light/dark background. */
+  tone?: "brand" | "white";
+}) {
   return (
     <span className={cn("font-display font-extrabold tracking-tight inline-flex", size, className)}>
-      <span className="text-vlite-navy dark:text-vlite-offwhite">vʟitePay</span>
+      <span className={tone === "white" ? "text-white" : "text-vlite-navy dark:text-vlite-offwhite"}>vʟitePay</span>
     </span>
   );
 }
