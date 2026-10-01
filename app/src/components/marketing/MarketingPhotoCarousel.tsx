@@ -22,7 +22,7 @@ const ROWS = [
     src: "/marketing/send.webp",
     alt: "Sending stablecoins in the vLitePay app",
     title: "Send",
-    blurb: "Pay an @name or a wallet. Same chain, or move USDC across chains with CCTP. If they have a username, it lands in the app, so you do not need the long address.",
+    blurb: "Pay @name or a wallet. Same chain, or move USDC across chains with CCTP. If they have a username, it lands in the app, so you do not need the long address.",
     Icon: Send,
   },
   {
