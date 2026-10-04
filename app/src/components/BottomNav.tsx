@@ -13,7 +13,7 @@ export function BottomNav() {
 
   return (
     <nav className="fixed bottom-0 inset-x-0 z-40 md:hidden pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-3 mb-3 glass-panel-legacy px-2 py-2 flex items-center justify-between">
+      <div className="mx-3 mb-3 nav-glass px-2 py-1 flex items-center justify-between">
         {NAV_ITEMS.map((item) => {
           const Icon = ICONS[item.key];
           const active = pathname === item.href;
@@ -22,7 +22,7 @@ export function BottomNav() {
               key={item.key}
               href={item.href}
               className={clsx(
-                "flex flex-1 flex-col items-center gap-1 rounded-xl py-2 transition-colors",
+                "flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1 transition-colors",
                 active ? "text-vlite-purple dark:text-vlite-cyan" : "text-ink-muted"
               )}
             >

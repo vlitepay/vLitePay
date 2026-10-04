@@ -68,7 +68,7 @@ export function NotificationBell() {
 
   return (
     <div className="relative">
-      <button onClick={() => setOpen((v) => !v)} className="btn-vlite-icon relative" aria-label="Notifications">
+      <button onClick={() => setOpen((v) => !v)} className="btn-vlite-icon-bare relative" aria-label="Notifications">
         <Bell size={17} />
         {unread > 0 && (
           <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-danger text-white text-[10px] font-bold flex items-center justify-center">

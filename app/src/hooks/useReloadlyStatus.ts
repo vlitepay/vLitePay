@@ -42,6 +42,13 @@ export function useReloadlyStatusPoll(
   const [status, setStatus] = useState<ReloadlyPollStatus>(normalizeStatus(initialStatus));
   const [polling, setPolling] = useState(false);
   const [operatorTransactionId, setOperatorTransactionId] = useState<string | null>(null);
+  // Reloadly's own human-readable explanation for this transaction (field
+  // name confirmed against Reloadly's Utility Payments docs — a
+  // transaction carries `message`, e.g. "The payment is being
+  // processed..." for PROCESSING, or the biller's own failure reason for
+  // FAILED — not `errorMessage`). Shown on a FAILED receipt alongside the
+  // biller/account/ids, never fabricated if Reloadly didn't send one.
+  const [providerMessage, setProviderMessage] = useState<string | null>(null);
   const attemptsRef = useRef(0);
 
   useEffect(() => {
@@ -72,6 +79,7 @@ export function useReloadlyStatusPoll(
           const transaction = data.transaction ?? data;
           const next = normalizeStatus(transaction?.status ?? data?.status);
           if (transaction?.operatorTransactionId) setOperatorTransactionId(String(transaction.operatorTransactionId));
+          if (typeof transaction?.message === "string") setProviderMessage(transaction.message);
           if (next !== "pending" && next !== "unknown") {
             if (!cancelled) {
               setStatus(next);
@@ -98,5 +106,5 @@ export function useReloadlyStatusPoll(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transactionId]);
 
-  return { status, polling, operatorTransactionId };
+  return { status, polling, operatorTransactionId, providerMessage };
 }

@@ -54,7 +54,7 @@ export function WalletConnectButton() {
     <div className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="glass-panel-flush rounded-full pl-1 pr-2 py-1 flex items-center gap-1.5 hover:bg-white/60 dark:hover:bg-white/10 transition"
+        className="rounded-full pl-1 pr-2 py-1 flex items-center gap-1.5 transition-transform duration-150 active:scale-95"
         aria-label="Account menu"
       >
         <span className="h-7 w-7 rounded-full overflow-hidden shrink-0">

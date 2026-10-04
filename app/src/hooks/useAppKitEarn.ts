@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import type { EIP1193Provider } from "viem";
 import {
@@ -139,9 +139,13 @@ export function useAppKitEarn() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<EarnActionResult | null>(null);
   const [position, setPosition] = useState<EarnPosition | null>(null);
+  // Only the latest loadPosition call may write `position`, so a slow read for
+  // a previously selected vault can't land under a newly selected one.
+  const positionReqId = useRef(0);
 
   const loadPosition = useCallback(
     async (vaultAddress: string) => {
+      const reqId = ++positionReqId.current;
       setPosition(null);
       try {
         if (isCircleDigitalWallet) {
@@ -153,17 +157,17 @@ export function useAppKitEarn() {
             body: JSON.stringify({ vaultAddress, userToken: session.userToken }),
           });
           const data = await res.json().catch(() => ({}));
-          setPosition(data?.position ?? null);
+          if (reqId === positionReqId.current) setPosition(data?.position ?? null);
         } else {
           if (!connector) return;
           const provider = (await connector.getProvider()) as EIP1193Provider;
           const adapter = await buildViemAdapter(provider);
           const pos = await getEarnPosition({ adapter, vaultAddress });
-          setPosition(pos);
+          if (reqId === positionReqId.current) setPosition(pos);
         }
       } catch {
         // Best-effort — see lib/appKitEarn.ts's getEarnPosition comment.
-        setPosition(null);
+        if (reqId === positionReqId.current) setPosition(null);
       }
     },
     [connector, isCircleDigitalWallet]
@@ -255,4 +259,57 @@ export function useAppKitEarn() {
   }, []);
 
   return { deposit, withdraw, busy, error, result, position, loadPosition, reset, isCircleDigitalWallet };
+}
+
+/**
+ * Read-only positions for every given vault at once (Home's Earn rows) —
+ * same two read paths as useAppKitEarn().loadPosition (Circle Digital
+ * Wallets via /api/earn/position, WalletConnect/injected via the client
+ * kit), keyed by vaultAddress. A failed/absent read is `null`, never a
+ * fabricated balance. Never signs or writes anything.
+ */
+export function useEarnPositions(vaults: EarnVault[] | null) {
+  const { address, connector, isConnected } = useAccount();
+  const isCircleDigitalWallet = connector?.id === "circle-email";
+  const [positions, setPositions] = useState<Record<string, EarnPosition | null>>({});
+
+  const vaultKey = (vaults ?? []).map((v) => v.vaultAddress).join(",");
+
+  const refresh = useCallback(async () => {
+    if (!isConnected || !vaults || vaults.length === 0) {
+      setPositions({});
+      return;
+    }
+    const entries = await Promise.all(
+      vaults.map(async (v): Promise<[string, EarnPosition | null]> => {
+        try {
+          if (isCircleDigitalWallet) {
+            const session = getCircleSession();
+            if (!session) return [v.vaultAddress, null];
+            const res = await fetch("/api/earn/position", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ vaultAddress: v.vaultAddress, userToken: session.userToken }),
+            });
+            const data = await res.json().catch(() => ({}));
+            return [v.vaultAddress, data?.position ?? null];
+          }
+          if (!connector) return [v.vaultAddress, null];
+          const provider = (await connector.getProvider()) as EIP1193Provider;
+          const adapter = await buildViemAdapter(provider);
+          return [v.vaultAddress, await getEarnPosition({ adapter, vaultAddress: v.vaultAddress })];
+        } catch {
+          return [v.vaultAddress, null];
+        }
+      })
+    );
+    setPositions(Object.fromEntries(entries));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vaultKey, isConnected, connector?.id, address, isCircleDigitalWallet]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  return { positions, refresh };
 }

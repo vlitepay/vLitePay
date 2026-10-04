@@ -10,7 +10,7 @@ import { ActivityFeed } from "@/components/ActivityFeed";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
-import { useEarnVaults, useAppKitEarn } from "@/hooks/useAppKitEarn";
+import { useEarnVaults, useEarnPositions } from "@/hooks/useAppKitEarn";
 import { formatEarnShares } from "@/lib/appKitEarn";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { TokenSymbol } from "@/lib/constants";
@@ -29,30 +29,28 @@ export default function HomePage() {
   const portfolioHidden = useVLiteStore((s) => s.portfolioHidden);
   const togglePortfolioHidden = useVLiteStore((s) => s.togglePortfolioHidden);
 
-  // Earn — USDC vault position, read-only. Reuses the same
-  // useEarnVaults/useAppKitEarn hooks the Earn tab itself uses (no new
-  // position-reading logic); deposit/withdraw from this hook are never
-  // called here, per this task's own "don't touch Earn execute" scope.
+  // Earn — read-only positions for every vault exploreVaults returned
+  // (USDC/EURC). Deposit/withdraw are never called here.
   const { vaults: earnVaults } = useEarnVaults();
-  const { position: earnPosition, loadPosition: loadEarnPosition } = useAppKitEarn();
-  const earnUsdcVault = earnVaults?.find((v) => v.asset === "USDC") ?? null;
-
-  useEffect(() => {
-    if (isConnected && earnUsdcVault) loadEarnPosition(earnUsdcVault.vaultAddress);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isConnected, earnUsdcVault?.vaultAddress]);
+  const { positions: earnPositions, refresh: refreshEarnPositions } = useEarnPositions(earnVaults);
 
   // Absent/unparseable position -> 0, same as "no balances yet" for spot
-  // tokens — never fabricated, and the Earn row/slice below only appear
-  // when this is genuinely > 0.
-  const earnUsdcAmount = earnPosition?.currentBalance ? Number(earnPosition.currentBalance) || 0 : 0;
-  const earnShares = formatEarnShares(earnPosition?.shares);
+  // tokens — never fabricated. A vault only becomes an Earn row/slice when
+  // its own withdrawable amount is genuinely > 0, and only vaults that
+  // exploreVaults actually returned are ever considered (no invented EURC).
+  const earnRowsBase = (earnVaults ?? []).flatMap((v) => {
+    const pos = earnPositions[v.vaultAddress];
+    const amount = pos?.currentBalance ? Number(pos.currentBalance) || 0 : 0;
+    return amount > 0
+      ? [{ key: v.vaultAddress, asset: v.asset as TokenSymbol, amount, shares: formatEarnShares(pos?.shares), apy: v.apy }]
+      : [];
+  });
 
   async function handleRefresh() {
     await Promise.all([
       refetchBalances(),
       refetchRates(),
-      earnUsdcVault ? loadEarnPosition(earnUsdcVault.vaultAddress) : Promise.resolve(),
+      refreshEarnPositions(),
     ]);
   }
 
@@ -62,14 +60,15 @@ export default function HomePage() {
     cirBTC: rates.crypto.cirBTC,
   };
 
-  // Spot USDC + EURC + cirBTC, plus Earn's USDC position at the same
-  // USDC price — Earn isn't part of `balances` (a separate vault read,
-  // not a spot token balance), so this adds it once, never double-counted.
+  // Each Earn position valued at its own asset's price (USDC or EURC).
+  const earnUsd = earnRowsBase.reduce((sum, r) => sum + r.amount * prices[r.asset], 0);
+
+  // Spot USDC + EURC + cirBTC, plus Earn positions — Earn isn't part of
+  // `balances` (a separate vault read, not a spot token balance), so this
+  // adds it once, never double-counted.
   const totalUsd = useMemo(
-    () =>
-      (Object.keys(balances) as TokenSymbol[]).reduce((sum, s) => sum + balances[s] * prices[s], 0) +
-      earnUsdcAmount * prices.USDC,
-    [balances, prices, earnUsdcAmount]
+    () => (Object.keys(balances) as TokenSymbol[]).reduce((sum, s) => sum + balances[s] * prices[s], 0) + earnUsd,
+    [balances, prices, earnUsd]
   );
 
   // Records a REAL snapshot of the portfolio's total value each time it's
@@ -134,7 +133,8 @@ export default function HomePage() {
           totalUsd={totalUsd}
           balances={balances}
           prices={prices}
-          earnUsdc={earnUsdcAmount * prices.USDC}
+          earnUsdc={earnUsd}
+          earnApy={earnRowsBase.length === 1 ? earnRowsBase[0].apy : undefined}
           history={history}
           hidden={portfolioHidden}
           onToggleHidden={togglePortfolioHidden}
@@ -153,14 +153,14 @@ export default function HomePage() {
             prices={prices}
             statuses={statuses}
             hidden={portfolioHidden}
-            earn={earnUsdcAmount > 0 ? { amountUsdc: earnUsdcAmount, shares: earnShares } : null}
+            earn={earnRowsBase}
           />
         </div>
 
         <ActivityFeed />
 
         <p className="text-[11px] text-ink-muted text-center px-6 pb-2">
-          vLitePay is a technology platform, not a bank. Identity checks and address screening may apply.
+          vLitePay is a technology platform only. Users and merchants handle their own KYC/AML.
         </p>
       </div>
     </PullToRefresh>

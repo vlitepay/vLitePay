@@ -3,7 +3,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { ReloadlyBiller } from "@/lib/types/reloadly";
-import { cleanPackageDescription, formatLocalAmount, deriveBillerLocalRate, deriveBillerLocalRange } from "@/lib/reloadlyFormat";
+import { cleanPackageDescription, formatLocalAmount, deriveBillerLocalRange } from "@/lib/reloadlyFormat";
 import { formatTokenAmount } from "@/lib/utils";
 import { TokenSymbol } from "@/lib/constants";
 
@@ -24,11 +24,11 @@ function tokenTotalFor(usdAmount: number, tokenPrice: number, feeBps: number): n
  * useLocalAmount:true with a local-currency amount — sending USD (the old
  * behavior) was being rejected AFTER the on-chain charge already
  * succeeded. USDC/EURC is now only ever shown here as a derived "≈"
- * helper (via deriveBillerLocalRate — see lib/reloadlyFormat.ts), never
- * sent anywhere.
+ * helper, never sent anywhere.
  */
 export function BillAmountInput({
   biller,
+  rate,
   selectedAmount,
   onSelect,
   token,
@@ -36,6 +36,8 @@ export function BillAmountInput({
   feeBps,
 }: {
   biller: ReloadlyBiller | null;
+  /** Local-currency -> USD rate, computed by the parent via deriveLocalCurrencyToUsdRate (Frankfurter-based — see lib/reloadlyFormat.ts) so this preview always matches the actual charge. Not derived internally here anymore. */
+  rate: number | null;
   /** Local-currency amount (biller.localTransactionCurrencyCode), not USD. */
   selectedAmount: number | null;
   onSelect: (localAmount: number | null) => void;
@@ -55,7 +57,6 @@ export function BillAmountInput({
   }
 
   const localCode = biller.localTransactionCurrencyCode ?? null;
-  const rate = deriveBillerLocalRate(biller);
   const range = deriveBillerLocalRange(biller);
 
   function tokenEquivalentFor(localAmount: number): number {

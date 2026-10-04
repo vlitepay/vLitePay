@@ -11,7 +11,7 @@ export function ThemeToggle() {
     <button
       onClick={toggleTheme}
       aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-      className="btn-vlite-icon"
+      className="btn-vlite-icon-bare"
     >
       {theme === "dark" ? (
         <Sun size={18} className="text-vlite-gold" />

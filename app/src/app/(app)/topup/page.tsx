@@ -7,7 +7,7 @@ import { Smartphone } from "lucide-react";
 import clsx from "clsx";
 import { AIRTIME_COUNTRIES, TOKENS, TokenSymbol } from "@/lib/constants";
 import { formatTokenAmount } from "@/lib/utils";
-import { formatLocalAmount, deriveBillerLocalRate, deriveBillerLocalRange } from "@/lib/reloadlyFormat";
+import { formatLocalAmount, deriveLocalCurrencyToUsdRate, deriveBillerLocalRange } from "@/lib/reloadlyFormat";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
 import { useAirtimeFee } from "@/hooks/useAirtimeFee";
@@ -218,7 +218,7 @@ export default function TopUpPage() {
   // charge (fee + treasury transfer), and is never sent to Reloadly —
   // handleTvSubmit below sends tvNumericLocal, not this.
   const tvNumericLocal = tvAmount ?? 0;
-  const tvRate = selectedBiller ? deriveBillerLocalRate(selectedBiller) : null;
+  const tvRate = selectedBiller ? deriveLocalCurrencyToUsdRate(selectedBiller, rates.fiat) : null;
   const tvRange = selectedBiller ? deriveBillerLocalRange(selectedBiller) : { min: null, max: null };
   const tvInRange = tvNumericLocal > 0 && (tvRange.min == null || tvNumericLocal >= tvRange.min) && (tvRange.max == null || tvNumericLocal <= tvRange.max);
   const tvNumericUsd = tvRate ? tvNumericLocal / tvRate : 0;
@@ -262,7 +262,7 @@ export default function TopUpPage() {
     }
   }
 
-  const { status: tvReloadlyStatus } = useReloadlyStatusPoll(
+  const { status: tvReloadlyStatus, providerMessage: tvProviderMessage } = useReloadlyStatusPoll(
     tvPurchaseResult?.transactionId ?? null,
     tvPurchaseResult?.status ?? null,
     "tv"
@@ -336,7 +336,7 @@ export default function TopUpPage() {
   // local-currency figure sent to Reloadly; the USD-equivalent below is
   // only for sizing the on-chain token charge.
   const electricityNumericLocal = electricityAmount ?? 0;
-  const electricityRate = selectedElectricityBiller ? deriveBillerLocalRate(selectedElectricityBiller) : null;
+  const electricityRate = selectedElectricityBiller ? deriveLocalCurrencyToUsdRate(selectedElectricityBiller, rates.fiat) : null;
   const electricityRange = selectedElectricityBiller ? deriveBillerLocalRange(selectedElectricityBiller) : { min: null, max: null };
   const electricityInRange =
     electricityNumericLocal > 0 &&
@@ -383,7 +383,7 @@ export default function TopUpPage() {
     }
   }
 
-  const { status: electricityReloadlyStatus } = useReloadlyStatusPoll(
+  const { status: electricityReloadlyStatus, providerMessage: electricityProviderMessage } = useReloadlyStatusPoll(
     electricityPurchaseResult?.transactionId ?? null,
     electricityPurchaseResult?.status ?? null,
     "electricity"
@@ -479,7 +479,7 @@ export default function TopUpPage() {
           }
           subtitle={
             tvReceiptStatus === "pending"
-              ? `Waiting for ${tvPurchasedLabel.biller} to confirm.`
+              ? `Bill is processing — we'll update this once ${tvPurchasedLabel.biller} confirms.`
               : tvReceiptStatus === "success"
                 ? `${tvPurchasedLabel.biller} confirmed the payment.`
                 : undefined
@@ -492,6 +492,9 @@ export default function TopUpPage() {
               ? [{ label: "Reloadly transaction", value: tvPurchaseResult.transactionId, mono: true }]
               : []),
             { label: "Chain transaction", value: tvPurchaseResult.hash, mono: true },
+            ...(tvReceiptStatus === "failed" && tvProviderMessage
+              ? [{ label: "Reloadly error", value: tvProviderMessage }]
+              : []),
           ]}
           footerNote={
             tvReceiptStatus === "failed"
@@ -519,7 +522,7 @@ export default function TopUpPage() {
           }
           subtitle={
             electricityReceiptStatus === "pending"
-              ? `Waiting for ${electricityPurchasedLabel.biller} to confirm.`
+              ? `Bill is processing — we'll update this once ${electricityPurchasedLabel.biller} confirms.`
               : electricityReceiptStatus === "success"
                 ? `${electricityPurchasedLabel.biller} confirmed the payment.`
                 : undefined
@@ -532,6 +535,9 @@ export default function TopUpPage() {
               ? [{ label: "Reloadly transaction", value: electricityPurchaseResult.transactionId, mono: true }]
               : []),
             { label: "Chain transaction", value: electricityPurchaseResult.hash, mono: true },
+            ...(electricityReceiptStatus === "failed" && electricityProviderMessage
+              ? [{ label: "Reloadly error", value: electricityProviderMessage }]
+              : []),
           ]}
           footerNote={
             electricityReceiptStatus === "failed"
@@ -597,6 +603,7 @@ export default function TopUpPage() {
               <BillAmountInput
                 key={selectedBiller?.id ?? "none"}
                 biller={selectedBiller}
+                rate={tvRate}
                 selectedAmount={tvAmount}
                 onSelect={setTvAmount}
                 token={token}
@@ -686,6 +693,7 @@ export default function TopUpPage() {
               <BillAmountInput
                 key={selectedElectricityBiller?.id ?? "none"}
                 biller={selectedElectricityBiller}
+                rate={electricityRate}
                 selectedAmount={electricityAmount}
                 onSelect={setElectricityAmount}
                 token={token}

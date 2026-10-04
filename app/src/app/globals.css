@@ -173,6 +173,21 @@
       transition-transform duration-150 active:scale-90 hover:bg-white/60 dark:hover:bg-white/10;
   }
 
+  /* Header trigger buttons only (theme, search, bell, avatar): same size/hit
+     area as .btn-vlite-icon but with no glass fill, border or blur. */
+  .btn-vlite-icon-bare {
+    @apply inline-flex items-center justify-center rounded-full h-10 w-10 transition-transform duration-150 active:scale-90;
+  }
+
+  /* Bottom tab bar (BottomNav.tsx): low-opacity frosted pill with a soft top shine. */
+  .nav-glass {
+    @apply bg-white/30 dark:bg-surface-dark/35 backdrop-blur-xl border border-white/40 dark:border-white/10 rounded-3xl;
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.65), 0 8px 24px -12px rgba(11, 14, 26, 0.25);
+  }
+  .dark .nav-glass {
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+  }
+
   /* The signature "halo" glow behind the logo / primary balance — echoes the star halo in the mark */
   .vlite-halo {
     @apply pointer-events-none absolute inset-0 bg-vlite-radial-glow blur-2xl animate-pulse-glow;
@@ -195,6 +210,13 @@
   .dark .portfolio-wash {
     background-image: radial-gradient(at 15% 0%, rgba(34, 211, 238, 0.16) 0px, transparent 55%),
       radial-gradient(at 100% 100%, rgba(124, 58, 237, 0.18) 0px, transparent 60%);
+  }
+  /* Home portfolio card's top-left corner glow — existing cyan→purple tokens, no new colors. */
+  .portfolio-halo {
+    background-image: radial-gradient(circle, rgba(34, 211, 238, 0.5) 0%, rgba(124, 58, 237, 0.28) 55%, transparent 72%);
+  }
+  .dark .portfolio-halo {
+    background-image: radial-gradient(circle, rgba(34, 211, 238, 0.3) 0%, rgba(124, 58, 237, 0.2) 55%, transparent 72%);
   }
   .portfolio-wash::before {
     content: "";

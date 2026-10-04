@@ -8,7 +8,7 @@ import { TOKENS, TokenSymbol } from "@/lib/constants";
 import { TokenIcon } from "@/components/TokenIcon";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useEarnVaults, useAppKitEarn } from "@/hooks/useAppKitEarn";
-import { formatEarnShares } from "@/lib/appKitEarn";
+import { formatEarnShares, formatEarnVaultLabel, formatEarnApy } from "@/lib/appKitEarn";
 import type { EarnVault } from "@/lib/appKitEarn";
 import { formatTokenAmount } from "@/lib/utils";
 import { notify } from "@/lib/notify";
@@ -208,10 +208,7 @@ export function EarnPanel() {
                 <span className="flex items-center gap-2 text-sm font-medium min-w-0">
                   <TokenIcon symbol={v.asset as TokenSymbol} size={20} />
                   <span className="flex flex-col items-start min-w-0">
-                    <span className="truncate">
-                      {v.asset}
-                      {v.protocol ? ` · ${v.protocol}` : ""}
-                    </span>
+                    <span className="truncate">{formatEarnVaultLabel(v)}</span>
                     {v.guarded && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold opacity-90">
                         <ShieldCheck size={10} /> Circle Guarded
@@ -219,7 +216,7 @@ export function EarnPanel() {
                     )}
                   </span>
                 </span>
-                <span className="stat-mono text-sm font-semibold shrink-0">{v.apy !== undefined ? `${v.apy.toFixed(2)}% APY` : "—"}</span>
+                <span className="stat-mono text-sm font-semibold shrink-0">{v.apy !== undefined ? `${formatEarnApy(v.apy)} APY` : "—"}</span>
               </button>
             ))}
           </div>

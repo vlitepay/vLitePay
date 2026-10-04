@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { AreaChart, Area, ResponsiveContainer, XAxis, Tooltip } from "recharts";
 import { motion } from "framer-motion";
 import clsx from "clsx";
@@ -13,6 +14,8 @@ interface PortfolioChartProps {
   prices: Record<TokenSymbol, number>;
   /** Withdrawable Earn USDC position, in USD (same price as spot USDC) — omitted/0 shows no Earn slice at all. */
   earnUsdc?: number;
+  /** Real whole-percentage APY of the Earn vault (e.g. 1.4 for 1.4%) — omitted/undefined shows the pill without a rate, never a guessed one. */
+  earnApy?: number;
   history: { "7d": { timestamp: number; valueUsd: number }[]; "30d": { timestamp: number; valueUsd: number }[] };
   hidden: boolean;
   onToggleHidden: () => void;
@@ -33,20 +36,16 @@ function CustomTooltip({ active, payload }: any) {
   );
 }
 
-export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, history, hidden, onToggleHidden }: PortfolioChartProps) {
+export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnApy, history, hidden, onToggleHidden }: PortfolioChartProps) {
   const [range, setRange] = useState<"7d" | "30d">("7d");
 
   const allocation = useMemo(() => {
     const slices: { symbol: string; usdValue: number; color: string }[] = (Object.keys(TOKENS) as TokenSymbol[])
       .map((symbol) => ({ symbol, usdValue: balances[symbol] * prices[symbol], color: TOKENS[symbol].color }))
       .filter((a) => a.usdValue > 0);
-    // Earn isn't a TokenSymbol — a separate vault position, not a spot
-    // balance — so it's appended here rather than joining the TOKENS loop
-    // above. Same indigo as this card's own trend line (#6366F1 below),
-    // not a new color. Omitted entirely at 0, same as any other token.
-    if (earnUsdc > 0) slices.push({ symbol: "Earn", usdValue: earnUsdc, color: "#6366F1" });
+    // Earn is deliberately not a legend entry — it has its own pill on the card.
     return slices;
-  }, [balances, prices, earnUsdc]);
+  }, [balances, prices]);
 
   const data = history[range];
   // A flat fallback line (used when there isn't enough real history yet —
@@ -57,6 +56,11 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, histo
   const last = data[data.length - 1]?.valueUsd ?? totalUsd;
   const changeUsd = last - first;
   const trend: "up" | "down" | "flat" = Math.abs(changeUsd) < 0.005 ? "flat" : changeUsd > 0 ? "up" : "down";
+  // Real percent only: change over the range's first recorded value. No
+  // usable baseline (or a flat/fallback line) -> null, shown with no arrow.
+  const changePct = trend !== "flat" && first > 0 ? (Math.abs(changeUsd) / first) * 100 : null;
+  const changePctLabel = changePct === null ? null : changePct < 0.1 ? "<0.1%" : `${changePct.toFixed(1)}%`;
+  const hasEarn = earnUsdc > 0;
 
   return (
     <motion.div
@@ -68,6 +72,11 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, histo
       className="glass-panel relative overflow-hidden p-5 md:p-6 transition-shadow duration-200 hover:shadow-card dark:hover:shadow-card-dark"
     >
       <div className="portfolio-wash absolute inset-0" aria-hidden />
+      {/* Top-left corner glow: same pattern as the rate card's vlite-halo (absolute, pointer-events-none, pulsing) in this card's cyan→lilac. Sits behind the content below; static under prefers-reduced-motion. */}
+      <div
+        className="portfolio-halo pointer-events-none absolute -top-16 -left-14 h-40 w-40 rounded-full blur-2xl animate-pulse-glow motion-reduce:animate-none"
+        aria-hidden
+      />
 
       <div className="relative flex items-start justify-between">
         <div>
@@ -89,11 +98,13 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, histo
                 trend === "up" ? "text-success" : trend === "down" ? "text-danger" : "text-ink-muted"
               )}
             >
-              {trend === "up" ? "▲" : trend === "down" ? "▼" : "•"} {range === "7d" ? "past 7 days" : "past 30 days"}
+              {changePctLabel !== null && `${trend === "up" ? "▲" : "▼"} ${changePctLabel} `}
+              {range === "7d" ? "past 7 days" : "past 30 days"}
             </p>
           )}
         </div>
 
+        <div className="flex flex-col items-end gap-2">
         <div className="flex gap-1 glass-panel-flush rounded-full p-1">
           {(["7d", "30d"] as const).map((r) => (
             <button
@@ -107,6 +118,13 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, histo
               {r}
             </button>
           ))}
+        </div>
+          <Link
+            href="/transfer?tab=earn"
+            className="rounded-full bg-vlite-navy-light px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            Earn{hasEarn && earnApy !== undefined ? <span className="stat-mono ml-1">{earnApy.toFixed(1)}%</span> : null}
+          </Link>
         </div>
       </div>
 
@@ -145,7 +163,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, histo
             </span>
           );
         })}
-        {allocation.length === 0 && <p className="text-xs text-ink-muted">No balances yet — deposit to get started.</p>}
+        {allocation.length === 0 && !hasEarn && <p className="text-xs text-ink-muted">No balances yet — deposit to get started.</p>}
       </div>
     </motion.div>
   );

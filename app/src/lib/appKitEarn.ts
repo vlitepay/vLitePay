@@ -72,6 +72,16 @@ export function formatEarnShares(shares: string | undefined): string | null {
   return Number.isFinite(n) ? n.toFixed(2) : null;
 }
 
+/** "USDC · MORPHO" — protocol uppercased when the kit returned one, otherwise just the asset (never a guessed protocol). */
+export function formatEarnVaultLabel(v: Pick<EarnVault, "asset" | "protocol">): string {
+  return v.protocol ? `${v.asset} · ${v.protocol.toUpperCase()}` : v.asset;
+}
+
+/** 4.2 -> "4.2%"; undefined (kit returned no APY) -> "—". */
+export function formatEarnApy(apy: number | undefined): string {
+  return apy === undefined ? "—" : `${apy.toFixed(1)}%`;
+}
+
 function toNumber(v: unknown): number | undefined {
   if (typeof v === "number" && Number.isFinite(v)) return v;
   if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
@@ -97,7 +107,11 @@ function normalizeVault(v: any): EarnVault | null {
     vaultAddress: String(vaultAddress),
     asset: String(asset).toUpperCase(),
     apy,
-    protocol: v?.protocol ?? v?.protocolName ?? v?.curator ?? undefined,
+    // Only a real, non-empty string is kept — anything else (absent, an object) is undefined, never stringified.
+    protocol: (() => {
+      const raw = v?.protocol ?? v?.protocolName ?? v?.curator;
+      return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : undefined;
+    })(),
     guarded: !!(v?.guarded ?? v?.isGuarded ?? v?.circleGuarded ?? v?.isCircleGuarded),
   };
 }

@@ -41,6 +41,12 @@ export function formatLocalAmount(amount: number, code?: string | null): string 
 }
 
 /**
+ * NOTE: for TV/Electricity's actual charge math, this is now only the
+ * fallback path — deriveLocalCurrencyToUsdRate below (Frankfurter-based)
+ * is the primary one; see that function's own doc comment for why. This
+ * function is still used directly as deriveLocalCurrencyToUsdRate's own
+ * fallback for any currency Frankfurter doesn't cover.
+ *
  * Reloadly's Utility Payments API (TV/Electricity billers) DOES hand back
  * a per-biller fx.rate, same shape/semantic as the Topups API's
  * ReloadlyOperator.fx.rate (usdAmount * fx.rate = local amount) —
@@ -88,6 +94,50 @@ export function deriveBillerLocalRate(biller: {
  * deriveBillerLocalRate above no longer uses it. Either side is null when
  * the biller doesn't carry local min/max.
  */
+const XOF_PER_EUR_PEG = 655.957; // official, fixed CFA-franc-to-euro peg — never changes, not fetched from anywhere
+
+/**
+ * Local-currency -> USD rate for a TV/Electricity biller's actual charge
+ * (quote + pay) — Frankfurter/ECB (the `fiat` record from
+ * hooks/useExchangeRates.ts, the SAME source family already used by the
+ * P2P Global Reference Rate card) is the authoritative source here,
+ * rather than the biller's own fx/min-max fields (deriveBillerLocalRate
+ * above). That's the actual fix for a real bug: NGN's quote was coming
+ * out using what was really a ~443-NGN/USD figure belonging to a
+ * different currency's leg entirely — Frankfurter's `fiat.NGN` is used
+ * directly here instead, never cross-contaminated with another currency.
+ *
+ * XOF isn't in useExchangeRates' fetched currency list, so it's derived
+ * from the fixed CFA-franc-to-EUR peg (655.957, official and unchanging)
+ * times the already-fetched EUR/USD rate — still entirely
+ * Frankfurter-sourced, no separate fetch, no new FX model.
+ *
+ * Falls back to deriveBillerLocalRate(biller) only when Frankfurter has
+ * neither a direct quote for this currency nor the XOF special-case —
+ * preserving support for any other biller currency this app doesn't
+ * explicitly track yet, rather than refusing to quote it at all.
+ */
+export function deriveLocalCurrencyToUsdRate(
+  biller: {
+    localTransactionCurrencyCode?: string | null;
+    fx?: { rate: number; currencyCode?: string } | null;
+    maxTransactionAmount?: number | null;
+    maxLocalTransactionAmount?: number | null;
+    minTransactionAmount?: number | null;
+    minLocalTransactionAmount?: number | null;
+  },
+  fiat: Record<string, number>
+): number | null {
+  const code = biller.localTransactionCurrencyCode?.toUpperCase();
+  if (code === "XOF") {
+    return fiat.EUR ? fiat.EUR * XOF_PER_EUR_PEG : deriveBillerLocalRate(biller);
+  }
+  if (code && fiat[code]) {
+    return fiat[code];
+  }
+  return deriveBillerLocalRate(biller);
+}
+
 export function deriveBillerLocalRange(biller: {
   minLocalTransactionAmount?: number | null;
   maxLocalTransactionAmount?: number | null;
