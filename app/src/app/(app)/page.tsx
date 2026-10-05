@@ -5,7 +5,6 @@ import { PortfolioChart } from "@/components/PortfolioChart";
 import { HomePromoCarousel } from "@/components/HomePromoCarousel";
 import { WelcomeTour } from "@/components/WelcomeTour";
 import { BalanceList } from "@/components/BalanceList";
-import { QuickActions } from "@/components/QuickActions";
 import { ActivityFeed } from "@/components/ActivityFeed";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
@@ -143,8 +142,6 @@ export default function HomePage() {
         <HomePromoCarousel />
 
         <WelcomeTour />
-
-        <QuickActions />
 
         <div>
           <h2 className="text-sm font-semibold text-ink-muted mb-2 px-1">Your assets</h2>

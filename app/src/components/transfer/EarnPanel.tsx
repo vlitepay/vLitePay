@@ -172,8 +172,12 @@ export function EarnPanel() {
     );
   }
 
+  // Same card treatment and gap as the Swap screen: no inset top-edge line.
+  const cardClass =
+    "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
+
   return (
-    <div className="glass-panel p-5 space-y-4">
+    <div className="space-y-4">
       {!isConnected && (
         <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 text-sm flex gap-2 items-start">
           <Info size={16} className="shrink-0 mt-0.5 text-ink-muted" />
@@ -181,7 +185,9 @@ export function EarnPanel() {
         </div>
       )}
 
-      <div>
+      <div className="flex flex-col gap-2">
+      {/* Card 1 — Vault (rows + risk line) */}
+      <div className={cardClass}>
         <label className="text-xs text-ink-muted mb-1.5 block">Vault</label>
 
         {vaultsLoading ? (
@@ -224,7 +230,8 @@ export function EarnPanel() {
       </div>
 
       {selectedVault && (
-        <>
+        /* Card 2 — Amount (Deposit/Withdraw switch, amount, Max, balance) */
+        <div className={clsx(cardClass, "space-y-4")}>
           <div className="glass-panel-flush rounded-2xl p-1 flex">
             {(["deposit", "withdraw"] as const).map((m) => (
               <button
@@ -274,7 +281,12 @@ export function EarnPanel() {
                     }`}
             </p>
           </div>
+        </div>
+      )}
+      </div>
 
+      {selectedVault && (
+        <>
           {renderEarnError()}
 
           <button onClick={handleConfirm} disabled={!canSubmit || busy} className="btn-vlite-primary w-full">

@@ -5,7 +5,9 @@ import Link from "next/link";
 import { AreaChart, Area, ResponsiveContainer, XAxis, Tooltip } from "recharts";
 import { motion } from "framer-motion";
 import clsx from "clsx";
-import { Eye, EyeOff } from "lucide-react";
+import { ArrowDownUp, CreditCard, Eye, EyeOff, Landmark, QrCode, Repeat, Send } from "lucide-react";
+import { HomeActionSheet, type SheetTile } from "@/components/HomeActionSheet";
+import { useP2PStore } from "@/store/useP2PStore";
 import { TOKENS, TokenSymbol } from "@/lib/constants";
 
 interface PortfolioChartProps {
@@ -38,6 +40,26 @@ function CustomTooltip({ active, payload }: any) {
 
 export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnApy, history, hidden, onToggleHidden }: PortfolioChartProps) {
   const [range, setRange] = useState<"7d" | "30d">("7d");
+  const [sheet, setSheet] = useState<"add" | "transfer" | null>(null);
+
+  // Only a tile navigates — the two card buttons just open a sheet.
+  const addTiles: SheetTile[] = [
+    { label: "Deposit", icon: QrCode, tint: "text-violet-400", href: "/transfer?tab=deposit" },
+    {
+      label: "P2P",
+      icon: Repeat,
+      gradient: true,
+      href: "/p2p",
+      // Land on the Buy side of the existing P2P list.
+      onSelect: () => useP2PStore.getState().setTab("buy"),
+    },
+    { label: "On-ramp", icon: CreditCard, tint: "text-ink-muted", caption: "Coming" },
+  ];
+  const transferTiles: SheetTile[] = [
+    { label: "Send", icon: Send, tint: "text-vlite-purple", href: "/transfer?tab=send" },
+    { label: "Bank", icon: Landmark, tint: "text-vlite-cyan", href: "/transfer?tab=bank" },
+    { label: "Swap", icon: ArrowDownUp, tint: "text-vlite-purple", href: "/transfer?tab=swap" },
+  ];
 
   const allocation = useMemo(() => {
     const slices: { symbol: string; usdValue: number; color: string }[] = (Object.keys(TOKENS) as TokenSymbol[])
@@ -69,7 +91,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
       whileHover={{ y: -2, transition: { duration: 0.15, ease: "easeOut" } }}
       whileTap={{ scale: 0.995, transition: { duration: 0.1 } }}
-      className="glass-panel relative overflow-hidden p-5 md:p-6 transition-shadow duration-200 hover:shadow-card dark:hover:shadow-card-dark"
+      className="glass-panel rounded-[2rem] relative overflow-hidden p-5 md:p-6 transition-shadow duration-200 hover:shadow-card dark:hover:shadow-card-dark"
     >
       <div className="portfolio-wash absolute inset-0" aria-hidden />
       {/* Top-left corner glow: same pattern as the rate card's vlite-halo (absolute, pointer-events-none, pulsing) in this card's cyan→lilac. Sits behind the content below; static under prefers-reduced-motion. */}
@@ -129,7 +151,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
         </div>
       </div>
 
-      <div className={clsx("relative h-36 mt-4 -mx-2 transition-[filter] duration-200", hidden && "blur-md select-none")}>
+      <div className={clsx("relative h-[92px] mt-4 -mx-2 transition-[filter] duration-200", hidden && "blur-md select-none")}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
             <defs>
@@ -166,6 +188,38 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
         })}
         {allocation.length === 0 && !hasEarn && <p className="text-xs text-ink-muted">No balances yet — deposit to get started.</p>}
       </div>
+
+      <div className="relative flex gap-3 mt-3">
+        <button
+          type="button"
+          data-tour="add-funds"
+          onClick={() => setSheet("add")}
+          className="flex-1 h-10 rounded-full bg-vlite-navy-light text-white text-sm font-semibold transition-opacity hover:opacity-90"
+        >
+          Add funds
+        </button>
+        <button
+          type="button"
+          data-tour="transfer-funds"
+          onClick={() => setSheet("transfer")}
+          className="flex-1 h-10 rounded-full glass-panel-flush text-sm font-semibold"
+        >
+          Transfer funds
+        </button>
+      </div>
+
+      <HomeActionSheet
+        open={sheet === "add"}
+        title="Add funds"
+        tiles={addTiles}
+        onClose={() => setSheet(null)}
+      />
+      <HomeActionSheet
+        open={sheet === "transfer"}
+        title="Transfer funds"
+        tiles={transferTiles}
+        onClose={() => setSheet(null)}
+      />
     </motion.div>
   );
 }

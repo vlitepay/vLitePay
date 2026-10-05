@@ -253,10 +253,20 @@ export function SendPanel() {
     );
   }
 
-  return (
-    <div className="glass-panel p-5 space-y-4">
-      <RecipientInput value={recipientInput} onChange={setRecipientInput} onResolvedAddress={setResolvedAddress} />
+  // Same card treatment and gap as the Swap screen: no inset top-edge line.
+  const cardClass =
+    "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
 
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2">
+        {/* Card 1 — Send to */}
+        <div className={clsx(cardClass, "z-30")}>
+          <RecipientInput value={recipientInput} onChange={setRecipientInput} onResolvedAddress={setResolvedAddress} />
+        </div>
+
+        {/* Card 2 — Token, destination chain + CCTP note, amount */}
+        <div className={clsx(cardClass, "z-20 space-y-4")}>
       <div className="flex items-center justify-between gap-3">
         <label className="text-xs text-ink-muted">Token</label>
         <div ref={tokenPickerRef} className="relative">
@@ -319,14 +329,18 @@ export function SendPanel() {
         </p>
       </div>
 
-      <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 text-sm space-y-1.5">
-        <div className="flex justify-between">
-          <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
-          <span className="stat-mono">{formatTokenAmount(fee, token)} {token}</span>
         </div>
-        <div className="flex justify-between font-semibold">
-          <span>Recipient receives</span>
-          <span className="stat-mono">{formatTokenAmount(Math.max(netAmount, 0), token)} {token}</span>
+
+        {/* Card 3 — Receipt */}
+        <div className={clsx(cardClass, "z-10 text-sm space-y-1.5")}>
+          <div className="flex justify-between">
+            <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
+            <span className="stat-mono">{formatTokenAmount(fee, token)} {token}</span>
+          </div>
+          <div className="flex justify-between font-semibold">
+            <span>Recipient receives</span>
+            <span className="stat-mono">{formatTokenAmount(Math.max(netAmount, 0), token)} {token}</span>
+          </div>
         </div>
       </div>
 

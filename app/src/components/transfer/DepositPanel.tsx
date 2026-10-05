@@ -38,8 +38,14 @@ export function DepositPanel() {
     return <div className="glass-panel p-8 text-center text-sm text-ink-muted">Connect your wallet to deposit.</div>;
   }
 
+  // Same card treatment and gap as the Swap screen: no inset top-edge line.
+  const cardClass =
+    "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
+
   return (
-    <div className="glass-panel p-5 space-y-4 text-center">
+    <div className="flex flex-col gap-2 text-center">
+      {/* Card 1 — Receive */}
+      <div className={clsx(cardClass, "z-20 space-y-4")}>
       <div ref={pickerRef} className="relative flex justify-center">
         <button
           type="button"
@@ -95,11 +101,15 @@ export function DepositPanel() {
         {copied ? <Check size={15} className="text-success" /> : <Copy size={15} />}
         {copied ? "Copied" : "Copy address"}
       </button>
+      </div>
 
-      <p className="text-[11px] text-ink-muted">
-        Only send {token} on <span className="font-medium">Arc Testnet</span> to this address. Sending other assets or
-        networks may result in permanent loss.
-      </p>
+      {/* Card 2 — Warning */}
+      <div className={clsx(cardClass, "z-10")}>
+        <p className="text-[11px] text-ink-muted">
+          Only send {token} on <span className="font-medium">Arc Testnet</span> to this address. Sending other assets or
+          networks may result in permanent loss.
+        </p>
+      </div>
     </div>
   );
 }

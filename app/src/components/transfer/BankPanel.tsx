@@ -134,23 +134,30 @@ export function BankPanel() {
   const usdcBalance = balances.USDC ?? 0;
   const insufficient = quote !== null && quote.gross > usdcBalance;
 
+  // Same card treatment and gap as the Swap screen: no inset top-edge line.
+  const cardClass =
+    "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
+
   return (
-    <div className="glass-panel p-5 space-y-4">
-      <div className="flex items-center gap-2">
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 px-1">
         <Landmark size={16} className="text-vlite-purple dark:text-vlite-cyan" />
         <h2 className="text-sm font-semibold">Cash out to bank</h2>
         <span className="text-xs text-ink-muted">· USDC on Arc</span>
       </div>
 
+      <div className="flex flex-col gap-2">
+      {/* Card 1 — Bank account */}
+      <div className={clsx(cardClass, "space-y-4")}>
       {!configLoading && !live && (
-        <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 text-sm flex gap-2 items-start">
+        <div className="text-sm flex gap-2 items-start">
           <Info size={16} className="shrink-0 mt-0.5 text-ink-muted" />
           <p className="text-ink-muted">Bank cash-out is not live yet.</p>
         </div>
       )}
 
       {!address && (
-        <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 text-sm flex gap-2 items-start">
+        <div className="text-sm flex gap-2 items-start">
           <Info size={16} className="shrink-0 mt-0.5 text-ink-muted" />
           <p className="text-ink-muted">Connect a wallet to use Bank.</p>
         </div>
@@ -214,7 +221,7 @@ export function BankPanel() {
               placeholder="Account number (10 digits)"
               className={clsx(inputClass, "stat-mono")}
             />
-            <p className="text-[11px] text-ink-muted">The account name is filled in from the bank&apos;s name enquiry — it can&apos;t be typed.</p>
+            <p className="text-[11px] text-ink-muted">The account name is filled in from the bank&apos;s name enquiry. It can&apos;t be typed.</p>
             {enquiryError && <p className="text-sm text-danger">{enquiryError}</p>}
             <button
               onClick={handleVerify}
@@ -233,7 +240,10 @@ export function BankPanel() {
         )}
       </div>
 
-      {/* Amount + quote */}
+      </div>
+
+      {/* Card 2 — Amount */}
+      <div className={clsx(cardClass, "space-y-4")}>
       <div>
         <label className="text-xs text-ink-muted mb-1.5 block">Amount to receive (NGN)</label>
         <input
@@ -248,7 +258,7 @@ export function BankPanel() {
         </p>
       </div>
 
-      <div className="glass-panel-flush rounded-2xl p-3 space-y-1.5 text-sm">
+      <div className="border-t border-black/10 dark:border-white/10 pt-3 space-y-1.5 text-sm">
         <div className="flex justify-between">
           <span className="text-ink-muted">Rate</span>
           <span className="stat-mono">{rateUsable ? `1 USDC ≈ ${ngnPerUsdc.toLocaleString("en-US", { maximumFractionDigits: 0 })} NGN` : "—"}</span>
@@ -269,6 +279,8 @@ export function BankPanel() {
         </div>
         {!rateUsable && ngn > 0 && <p className="text-[11px] text-ink-muted pt-1">Live NGN rate unavailable right now, so no quote is shown.</p>}
         {insufficient && <p className="text-[11px] text-danger pt-1">Not enough USDC for this amount.</p>}
+      </div>
+      </div>
       </div>
 
       <button disabled className="btn-vlite-primary w-full">
