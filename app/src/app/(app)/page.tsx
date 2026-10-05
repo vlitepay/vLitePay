@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { PortfolioChart } from "@/components/PortfolioChart";
 import { HomePromoCarousel } from "@/components/HomePromoCarousel";
-import { GetStartedCard } from "@/components/GetStartedCard";
+import { WelcomeTour } from "@/components/WelcomeTour";
 import { BalanceList } from "@/components/BalanceList";
 import { QuickActions } from "@/components/QuickActions";
 import { ActivityFeed } from "@/components/ActivityFeed";
@@ -142,7 +142,7 @@ export default function HomePage() {
 
         <HomePromoCarousel />
 
-        <GetStartedCard />
+        <WelcomeTour />
 
         <QuickActions />
 

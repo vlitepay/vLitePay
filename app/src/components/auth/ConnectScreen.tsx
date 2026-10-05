@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { useConnect } from "wagmi";
 import { motion, AnimatePresence } from "framer-motion";
-import clsx from "clsx";
-import { Wallet, Mail, ArrowRight, ArrowLeft, Loader2 } from "lucide-react";
+import { Wallet, Mail, ArrowRight, ArrowLeft } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { BrandWordmark } from "@/components/BrandWordmark";
 import { loginWithEmail, startGoogleLogin, completePendingGoogleLogin } from "@/lib/circle";
@@ -53,15 +52,6 @@ export function ConnectScreen() {
   // Google, while completePendingGoogleLogin() is resolving — false and
   // near-instant on every other page load, since there's nothing pending.
   const [completingGoogle, setCompletingGoogle] = useState(false);
-  // True from the moment email OTP or Google sign-in succeeds until
-  // AuthGate's own isConnected check flips and swaps this screen for Home —
-  // dims the card and shows "Loading…" + a security note instead of a bare
-  // gap while the circle-email wagmi connector finishes connecting. Only
-  // ever set from finishCircleLogin (shared by both the email and Google
-  // success paths below), so WalletConnect/injected connectors (which call
-  // `connect({ connector })` directly, never finishCircleLogin) never see it.
-  const [postLoginOverlay, setPostLoginOverlay] = useState(false);
-
   // The Circle connector is driven programmatically after a successful
   // email login (below) — it isn't a "pick your wallet" option, so it's
   // excluded from the manual wallet list rendered further down. The
@@ -77,38 +67,30 @@ export function ConnectScreen() {
    * session-based circle-email wagmi connector and flips the app's auth
    * state, identically regardless of which method produced the session. */
   async function finishCircleLogin(walletAddress: `0x${string}`, email?: string) {
-    setPostLoginOverlay(true);
-    try {
-      const circleWagmiConnector = connectors.find((c) => c.id === "circle-email");
-      if (circleWagmiConnector) {
-        // The real handoff: AuthGate (untouched) is watching wagmi's own
-        // isConnected and swaps ConnectScreen for Home the instant this
-        // resolves — so postLoginOverlay is visible for exactly as long as
-        // this genuinely takes, no artificial delay layered on top of it.
-        await connectAsync({ connector: circleWagmiConnector });
-      }
+    const circleWagmiConnector = connectors.find((c) => c.id === "circle-email");
+    if (circleWagmiConnector) {
+      // The real handoff: AuthGate watches wagmi's own isConnected and swaps
+      // ConnectScreen for Home the instant this resolves. The post-login
+      // "Loading…" + 2FA overlay now lives in AuthGate (components/auth/
+      // PostLoginOverlay.tsx), so it also covers the Google redirect return.
+      await connectAsync({ connector: circleWagmiConnector });
+    }
 
-      setAuth("circle-email", walletAddress);
+    setAuth("circle-email", walletAddress);
 
-      // Best-effort, fire-and-forget: persist the email Circle just gave us
-      // onto the profile (only if one isn't already stored — see
-      // lib/supabase-profile-email.ts). Never awaited by the caller and never
-      // surfaced as a login error — losing this write just means the profile
-      // stays without an email, exactly like before this feature existed.
-      // Absent entirely for Google logins where Google didn't return one,
-      // which is expected and handled gracefully (fetch simply isn't called).
-      if (email) {
-        fetch("/api/profile/email", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ wallet: walletAddress, email }),
-        }).catch(() => {
-          // Deliberately silent — see comment above.
-        });
-      }
-    } catch (err) {
-      setPostLoginOverlay(false);
-      throw err;
+    // Best-effort, fire-and-forget: persist the email Circle just gave us
+    // onto the profile (only if one isn't already stored — see
+    // lib/supabase-profile-email.ts). Never awaited by the caller and never
+    // surfaced as a login error. Absent entirely for Google logins where
+    // Google didn't return one.
+    if (email) {
+      fetch("/api/profile/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wallet: walletAddress, email }),
+      }).catch(() => {
+        // Deliberately silent — see comment above.
+      });
     }
   }
 
@@ -183,20 +165,15 @@ export function ConnectScreen() {
       >
         <div className="vlite-halo -top-20 left-1/2 -translate-x-1/2 h-52 w-52 rounded-full" aria-hidden />
 
-        <div
-          className={clsx(
-            "relative flex flex-col items-center gap-4 transition-opacity",
-            postLoginOverlay && "opacity-30 pointer-events-none"
-          )}
-        >
+        <div className="relative flex flex-col items-center gap-4">
           <BrandMark size={80} withHalo />
 
           <div>
             <h1 className="flex justify-center">
-              <BrandWordmark size="text-3xl" />
+              <BrandWordmark size="text-3xl" tone="connect" />
             </h1>
             <p className="text-sm text-ink-muted mt-1.5 max-w-[240px] mx-auto">
-              Buy & sell stablecoins for local cash.
+              Borderless P2P Finance — Built for Speed and Trust.
             </p>
           </div>
 
@@ -291,19 +268,9 @@ export function ConnectScreen() {
           </AnimatePresence>
 
           <p className="text-[11px] text-ink-muted mt-2 max-w-[260px] mx-auto">
-            vLitePay is a technology platform only, not a bank.
+            vLitePay is a technology platform only. Users and merchants handle their own KYC/AML.
           </p>
         </div>
-
-        {postLoginOverlay && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 px-8 text-center">
-            <Loader2 size={28} className="animate-spin text-vlite-purple dark:text-vlite-cyan" />
-            <p className="select-text text-sm font-semibold text-vlite-purple dark:text-vlite-cyan">Loading…</p>
-            <p className="select-text text-xs text-vlite-purple dark:text-vlite-cyan max-w-[240px]">
-              We recommend turning on 2FA for your email to keep your account secure.
-            </p>
-          </div>
-        )}
       </motion.div>
     </div>
   );

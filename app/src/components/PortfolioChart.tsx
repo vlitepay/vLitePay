@@ -121,6 +121,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
         </div>
           <Link
             href="/transfer?tab=earn"
+            data-tour="earn"
             className="rounded-full bg-vlite-navy-light px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90"
           >
             Earn{hasEarn && earnApy !== undefined ? <span className="stat-mono ml-1">{earnApy.toFixed(1)}%</span> : null}

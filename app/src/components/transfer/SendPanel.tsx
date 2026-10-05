@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { parseUnits } from "viem";
 import clsx from "clsx";
 import { TOKENS, TokenSymbol, CCTP_CHAINS } from "@/lib/constants";
+import { ChevronDown } from "lucide-react";
 import { TokenIcon } from "@/components/TokenIcon";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
@@ -53,6 +54,17 @@ export function SendPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [token, setToken] = useState<TokenSymbol>("USDC");
+  // Token picker (the pill on the Token row) — display only; selecting calls the same setToken/setChain as the old tiles did.
+  const [tokenMenuOpen, setTokenMenuOpen] = useState(false);
+  const tokenPickerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!tokenMenuOpen) return;
+    function onPointerDown(e: PointerEvent) {
+      if (!tokenPickerRef.current?.contains(e.target as Node)) setTokenMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [tokenMenuOpen]);
   const [chain, setChain] = useState<string>("arc");
   const [amount, setAmount] = useState("");
   const [receipt, setReceipt] = useState<{
@@ -245,25 +257,44 @@ export function SendPanel() {
     <div className="glass-panel p-5 space-y-4">
       <RecipientInput value={recipientInput} onChange={setRecipientInput} onResolvedAddress={setResolvedAddress} />
 
-      <div>
-        <label className="text-xs text-ink-muted mb-1.5 block">Token</label>
-        <div className="grid grid-cols-3 gap-2">
-          {(Object.keys(TOKENS) as TokenSymbol[]).map((t) => (
-            <button
-              key={t}
-              onClick={() => {
-                setToken(t);
-                if (t !== "USDC") setChain("arc");
-              }}
-              className={clsx(
-                "rounded-xl py-2 text-xs font-semibold transition-colors flex flex-col items-center gap-1",
-                token === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
-              )}
-            >
-              <TokenIcon symbol={t} size={18} />
-              {t}
-            </button>
-          ))}
+      <div className="flex items-center justify-between gap-3">
+        <label className="text-xs text-ink-muted">Token</label>
+        <div ref={tokenPickerRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setTokenMenuOpen((v) => !v)}
+            aria-haspopup="listbox"
+            aria-expanded={tokenMenuOpen}
+            className="glass-panel-flush rounded-2xl pl-2.5 pr-2 py-1.5 flex items-center gap-2"
+          >
+            <TokenIcon symbol={token} size={24} />
+            <span className="font-semibold text-sm">{token}</span>
+            <ChevronDown size={16} className="text-ink-muted" />
+          </button>
+          {tokenMenuOpen && (
+            <div className="menu-panel absolute right-0 top-full mt-2 z-30 w-44 p-1 space-y-0.5" role="listbox">
+              {(Object.keys(TOKENS) as TokenSymbol[]).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="option"
+                  aria-selected={token === t}
+                  onClick={() => {
+                    setToken(t);
+                    if (t !== "USDC") setChain("arc");
+                    setTokenMenuOpen(false);
+                  }}
+                  className={clsx(
+                    "w-full rounded-xl px-3 py-2 flex items-center gap-2 text-sm font-semibold text-left transition-colors",
+                    token === t ? "bg-vlite-navy-light text-white" : "hover:bg-black/5 dark:hover:bg-white/10"
+                  )}
+                >
+                  <TokenIcon symbol={t} size={20} />
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

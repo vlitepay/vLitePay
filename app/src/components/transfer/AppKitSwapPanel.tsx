@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccount, useDisconnect } from "wagmi";
-import { ArrowDownUp, Info, Loader2 } from "lucide-react";
+import { ArrowDownUp, ChevronRight, Info, Loader2 } from "lucide-react";
 import { APPKIT_SWAP_TOKENS, AppKitSwapToken, TOKENS } from "@/lib/constants";
 import { TokenIcon } from "@/components/TokenIcon";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
@@ -74,6 +74,21 @@ export function AppKitSwapPanel() {
   const [fromToken, setFromToken] = useState<AppKitSwapToken>("USDC");
   const [toToken, setToToken] = useState<AppKitSwapToken>("EURC");
   const [amount, setAmount] = useState("");
+  // Which token picker is open (opened from the pill's chevron only).
+  const [picker, setPicker] = useState<"from" | "to" | null>(null);
+  const fromPickerRef = useRef<HTMLDivElement>(null);
+  const toPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!picker) return;
+    function onPointerDown(e: PointerEvent) {
+      const target = e.target as Node;
+      if (fromPickerRef.current?.contains(target) || toPickerRef.current?.contains(target)) return;
+      setPicker(null);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [picker]);
 
   const decimals = TOKENS[fromToken].decimals;
   const numericAmount = Number(amount) || 0;
@@ -100,7 +115,16 @@ export function AppKitSwapPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
 
+  // Percent shortcuts round DOWN to the token's decimals so they never exceed the balance.
+  function setPercentOfBalance(pct: number) {
+    const factor = 10 ** decimals;
+    const value = Math.floor(balance * pct * factor) / factor;
+    setAmount(String(value));
+    reset();
+  }
+
   function selectFromToken(t: AppKitSwapToken) {
+    setPicker(null);
     setFromToken(t);
     if (t === toToken) {
       const fallback = APPKIT_SWAP_TOKENS.find((x) => x !== t)!;
@@ -111,6 +135,7 @@ export function AppKitSwapPanel() {
   }
 
   function selectToToken(t: AppKitSwapToken) {
+    setPicker(null);
     if (t === fromToken) return;
     setToToken(t);
     reset();
@@ -155,10 +180,55 @@ export function AppKitSwapPanel() {
     );
   }
 
-  return (
-    <div className="glass-panel p-5 space-y-4">
-      <p className="text-xs text-ink-muted -mt-1">Powered by Circle App Kit</p>
+  const cardClass =
+    "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
 
+  function renderTokenPill(side: "from" | "to") {
+    const token = side === "from" ? fromToken : toToken;
+    const ref = side === "from" ? fromPickerRef : toPickerRef;
+    return (
+      <div ref={ref} className="relative shrink-0">
+        <div className="flex items-center gap-2 rounded-2xl border border-black/10 dark:border-white/15 pl-2.5 pr-1.5 py-2">
+          <TokenIcon symbol={token} size={28} />
+          <span className="font-semibold">{token}</span>
+          <button
+            type="button"
+            onClick={() => setPicker(picker === side ? null : side)}
+            aria-label={side === "from" ? "Select token to pay with" : "Select token to receive"}
+            aria-expanded={picker === side}
+            className="p-1 text-ink-muted"
+          >
+            <ChevronRight size={18} />
+          </button>
+        </div>
+        {picker === side && (
+          <div className="menu-panel absolute right-0 top-full mt-2 z-30 w-44 p-1 space-y-0.5">
+            {APPKIT_SWAP_TOKENS.map((t) => {
+              const disabled = side === "to" && t === fromToken;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => (side === "from" ? selectFromToken(t) : selectToToken(t))}
+                  className={
+                    "w-full rounded-xl px-3 py-2 flex items-center gap-2 text-sm font-semibold text-left transition-colors disabled:opacity-30 disabled:cursor-not-allowed " +
+                    (token === t ? "bg-vlite-navy-light text-white" : "hover:bg-black/5 dark:hover:bg-white/10")
+                  }
+                >
+                  <TokenIcon symbol={t} size={20} />
+                  {t}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
       {!available && (
         <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 text-sm flex gap-2 items-start">
           <Info size={16} className="shrink-0 mt-0.5 text-ink-muted" />
@@ -166,103 +236,81 @@ export function AppKitSwapPanel() {
         </div>
       )}
 
-      <div>
-        <label className="text-xs text-ink-muted mb-1.5 block">You pay</label>
-        <div className="grid grid-cols-3 gap-2">
-          {APPKIT_SWAP_TOKENS.map((t) => (
-            <button
-              key={t}
-              onClick={() => selectFromToken(t)}
-              className={
-                "rounded-xl py-2 text-xs font-semibold transition-colors flex flex-col items-center gap-1 " +
-                (fromToken === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted")
-              }
-            >
-              <TokenIcon symbol={t} size={18} />
-              {t}
-            </button>
-          ))}
-        </div>
-      </div>
+      <div className="flex flex-col gap-2">
+        {/* You pay */}
+        <div className={cardClass + (picker === "from" ? " z-20" : "")}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-ink-muted">You pay</span>
+            <span className="text-xs text-ink-muted stat-mono text-right">
+              Balance: {formatTokenAmount(balance, fromToken)} {fromToken}
+            </span>
+          </div>
 
-      <div>
-        <div className="flex items-center justify-between mb-1.5">
-          <label className="text-xs text-ink-muted">Amount</label>
+          <div className="flex gap-2 mt-3">
+            {([["25%", 0.25], ["50%", 0.5], ["MAX", 1]] as const).map(([label, pct]) => (
+              <button
+                key={label}
+                type="button"
+                disabled={!available}
+                onClick={() => (pct === 1 ? (setAmount(String(balance)), reset()) : setPercentOfBalance(pct))}
+                className="rounded-full border border-vlite-purple/40 dark:border-vlite-cyan/40 px-3.5 py-1 text-xs font-semibold text-vlite-purple dark:text-vlite-cyan disabled:opacity-50"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 mt-4">
+            <input
+              type="number"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                reset();
+              }}
+              disabled={!available}
+              placeholder="0"
+              className="min-w-0 flex-1 stat-mono text-4xl font-bold bg-transparent outline-none disabled:opacity-50"
+            />
+            {renderTokenPill("from")}
+          </div>
+        </div>
+
+        {/* Round swap button between the cards */}
+        <div className="relative h-0 z-10">
           <button
-            onClick={() => {
-              setAmount(String(balance));
-              reset();
-            }}
-            className="text-xs font-semibold text-vlite-purple dark:text-vlite-cyan hover:underline"
+            type="button"
+            onClick={flipDirection}
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-10 w-10 rounded-full glass-panel-flush flex items-center justify-center text-ink-muted hover:text-vlite-purple transition-colors"
+            aria-label="Flip swap direction"
           >
-            Max
+            <ArrowDownUp size={18} />
           </button>
         </div>
-        <input
-          type="number"
-          value={amount}
-          onChange={(e) => {
-            setAmount(e.target.value);
-            reset();
-          }}
-          disabled={!available}
-          placeholder="0.00"
-          className="w-full stat-mono text-3xl font-bold bg-transparent outline-none border-b-2 border-white/20 dark:border-white/10 focus:border-vlite-cyan pb-2 disabled:opacity-50"
-        />
-        <p className="text-xs text-ink-muted mt-1.5 stat-mono">
-          Balance: {formatTokenAmount(balance, fromToken)} {fromToken}
-        </p>
-      </div>
 
-      <div className="flex justify-center">
-        <button
-          onClick={flipDirection}
-          className="glass-panel-flush rounded-full p-2 text-ink-muted hover:text-vlite-purple transition-colors"
-          aria-label="Flip swap direction"
-        >
-          <ArrowDownUp size={16} />
-        </button>
-      </div>
-
-      <div>
-        <label className="text-xs text-ink-muted mb-1.5 block">You receive</label>
-        <div className="grid grid-cols-3 gap-2 mb-2">
-          {APPKIT_SWAP_TOKENS.map((t) => (
-            <button
-              key={t}
-              onClick={() => selectToToken(t)}
-              disabled={t === fromToken}
-              className={
-                "rounded-xl py-2 text-xs font-semibold transition-colors flex flex-col items-center gap-1 disabled:opacity-30 disabled:cursor-not-allowed " +
-                (toToken === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted")
-              }
-            >
-              <TokenIcon symbol={t} size={18} />
-              {t}
-            </button>
-          ))}
-        </div>
-        <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <TokenIcon symbol={toToken} size={22} />
-            <span className="font-semibold">{toToken}</span>
+        {/* You receive */}
+        <div className={cardClass + (picker === "to" ? " z-20" : "")}>
+          <span className="text-sm text-ink-muted">You receive</span>
+          <div className="flex items-center justify-between gap-3 mt-4">
+            <span className="min-w-0 flex-1 truncate stat-mono text-4xl font-bold">
+              {quotedToAmount !== null ? formatTokenAmount(quotedToAmount, toToken) : "—"}
+            </span>
+            {renderTokenPill("to")}
           </div>
-          <span className="stat-mono text-lg">
-            {quotedToAmount !== null ? formatTokenAmount(quotedToAmount, toToken) : "—"}
-          </span>
         </div>
       </div>
 
       {quote && (
-        <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 text-sm space-y-1.5">
-          <div className="flex justify-between">
+        <div className="rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] px-4 text-sm divide-y divide-black/10 dark:divide-white/10">
+          <div className="flex justify-between py-3">
             <span className="text-ink-muted">Minimum received</span>
             <span className="stat-mono">
               {quote.stopLimit.amount} {quote.stopLimit.token}
             </span>
           </div>
           {quote.fees.map((fee, i) => (
-            <div className="flex justify-between" key={i}>
+            <div className="flex justify-between py-3" key={i}>
               <span className="text-ink-muted capitalize">{fee.type} fee</span>
               <span className="stat-mono">
                 {fee.amount} {fee.token}

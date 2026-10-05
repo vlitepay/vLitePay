@@ -174,8 +174,6 @@ export function EarnPanel() {
 
   return (
     <div className="glass-panel p-5 space-y-4">
-      <p className="text-xs text-ink-muted -mt-1">Powered by Circle App Kit</p>
-
       {!isConnected && (
         <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 text-sm flex gap-2 items-start">
           <Info size={16} className="shrink-0 mt-0.5 text-ink-muted" />

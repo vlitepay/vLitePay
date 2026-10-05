@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { QRCodeSVG } from "qrcode.react";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check, ChevronDown } from "lucide-react";
 import clsx from "clsx";
 import { TOKENS, TokenSymbol } from "@/lib/constants";
 import { TokenIcon } from "@/components/TokenIcon";
@@ -15,6 +15,17 @@ export function DepositPanel() {
   const { data: username } = useMyUsername();
   const [token, setToken] = useState<TokenSymbol>("USDC");
   const [copied, setCopied] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onPointerDown(e: PointerEvent) {
+      if (!pickerRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [menuOpen]);
 
   function copy() {
     if (!address) return;
@@ -29,20 +40,41 @@ export function DepositPanel() {
 
   return (
     <div className="glass-panel p-5 space-y-4 text-center">
-      <div className="grid grid-cols-3 gap-2">
-        {(Object.keys(TOKENS) as TokenSymbol[]).map((t) => (
-          <button
-            key={t}
-            onClick={() => setToken(t)}
-            className={clsx(
-              "rounded-xl py-2 text-xs font-semibold transition-colors flex flex-col items-center gap-1",
-              token === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
-            )}
-          >
-            <TokenIcon symbol={t} size={18} />
-            {t}
-          </button>
-        ))}
+      <div ref={pickerRef} className="relative flex justify-center">
+        <button
+          type="button"
+          onClick={() => setMenuOpen((v) => !v)}
+          aria-haspopup="listbox"
+          aria-expanded={menuOpen}
+          className="glass-panel-flush rounded-2xl pl-2.5 pr-2 py-1.5 flex items-center gap-2"
+        >
+          <TokenIcon symbol={token} size={24} />
+          <span className="font-semibold text-sm">{token}</span>
+          <ChevronDown size={16} className="text-ink-muted" />
+        </button>
+        {menuOpen && (
+          <div className="menu-panel absolute left-1/2 -translate-x-1/2 top-full mt-2 z-30 w-44 p-1 space-y-0.5 text-left" role="listbox">
+            {(Object.keys(TOKENS) as TokenSymbol[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="option"
+                aria-selected={token === t}
+                onClick={() => {
+                  setToken(t);
+                  setMenuOpen(false);
+                }}
+                className={clsx(
+                  "w-full rounded-xl px-3 py-2 flex items-center gap-2 text-sm font-semibold transition-colors",
+                  token === t ? "bg-vlite-navy-light text-white" : "hover:bg-black/5 dark:hover:bg-white/10"
+                )}
+              >
+                <TokenIcon symbol={t} size={20} />
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="relative inline-block mx-auto p-4 rounded-3xl bg-white">

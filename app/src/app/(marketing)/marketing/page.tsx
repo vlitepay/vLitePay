@@ -54,7 +54,7 @@ export default function MarketingLandingPage() {
         <div className="relative z-10 flex h-full flex-col items-center justify-center gap-6 px-6 text-center">
           <div className="flex flex-col items-center gap-3">
             <BrandMark size={56} />
-            <BrandWordmark size="text-2xl md:text-3xl" tone="white" />
+            <BrandWordmark size="text-2xl md:text-3xl" tone="cyan" />
           </div>
 
           <div className="max-w-xl space-y-3">

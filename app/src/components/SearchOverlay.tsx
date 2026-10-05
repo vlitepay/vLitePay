@@ -139,7 +139,7 @@ export function SearchOverlay() {
 
   return (
     <>
-      <button onClick={() => setOpen(true)} className="btn-vlite-icon-bare" aria-label="Search">
+      <button onClick={() => setOpen(true)} className="btn-vlite-icon" aria-label="Search" data-tour="search">
         <Search size={17} />
       </button>
 

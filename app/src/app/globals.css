@@ -76,6 +76,25 @@
     @apply bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl border border-black/[0.06] dark:border-white/10 rounded-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.5)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)];
   }
 
+  /* Home shortcut tiles (QuickActions.tsx): 1px cyan→purple stroke at ~50%
+     opacity, drawn as a masked ::before so it is stroke-only — no glow, no
+     fill, no shadow. Used together with border-transparent + shadow-none. */
+  .action-stroke {
+    position: relative;
+  }
+  .action-stroke::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(to right, rgba(34, 211, 238, 0.5), rgba(124, 58, 237, 0.5));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+
   .glass-panel-flush {
     @apply bg-surface-light-glass dark:bg-surface-dark-glass backdrop-blur-lg border border-black/10 dark:border-white/10;
   }

@@ -10,6 +10,13 @@ import { cn } from "@/lib/utils";
  * (tagline/body copy, buttons, KYC line, nav, and every other screen that
  * imports it) — those are explicitly unchanged this pass.
  */
+const TONE_CLASS = {
+  brand: "text-vlite-navy dark:text-vlite-offwhite",
+  white: "text-white",
+  cyan: "text-vlite-cyan",
+  connect: "text-vlite-purple dark:text-vlite-cyan",
+} as const;
+
 export function BrandWordmark({
   className,
   size = "text-lg",
@@ -17,12 +24,12 @@ export function BrandWordmark({
 }: {
   className?: string;
   size?: string;
-  /** "brand" (default): navy (light theme) / off-white (dark theme) — used by Header and ConnectScreen, unaffected since neither passes this prop. "white": plain white, for sitting on a photo (marketing hero) rather than the app's own light/dark background. */
-  tone?: "brand" | "white";
+  /** "brand" (default): navy (light theme) / off-white (dark theme) — used by Header and ConnectScreen, unaffected since neither passes this prop. "white": plain white. "cyan": vlite-cyan in both themes (marketing hero wordmark). "connect": vlite-purple on light theme, vlite-cyan on dark (ConnectScreen). */
+  tone?: "brand" | "white" | "cyan" | "connect";
 }) {
   return (
     <span className={cn("font-display font-extrabold tracking-tight inline-flex", size, className)}>
-      <span className={tone === "white" ? "text-white" : "text-vlite-navy dark:text-vlite-offwhite"}>vʟitePay</span>
+      <span className={TONE_CLASS[tone]}>vʟitePay</span>
     </span>
   );
 }
