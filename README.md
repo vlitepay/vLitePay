@@ -154,7 +154,7 @@ trade history (replayed from `TradeLocked` logs), and a merchant application sho
 
 • AI receipt analyzer for disputes is still simulated.
 
-• Merchant email notifications are in progress (indexer).
+• Merchant email notifications are in progress (event/indexer).
 
 ---
 
