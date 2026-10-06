@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { parseUnits } from "viem";
 import { useAccount } from "wagmi";
-import { Smartphone } from "lucide-react";
 import clsx from "clsx";
 import { AIRTIME_COUNTRIES, TOKENS, TokenSymbol } from "@/lib/constants";
 import { formatTokenAmount } from "@/lib/utils";
@@ -551,32 +550,37 @@ export default function TopUpPage() {
     );
   }
 
+  // Same card treatment as the Swap screen: no inset top-edge line.
+  const cardClass =
+    "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
+
+  // Card 1 is "filled" once an operator (airtime/data) or biller (TV/electricity) is chosen; cards 2 and 3 wait for it.
+  const stepOneDone =
+    category === "tv" ? !!selectedBiller : category === "electricity" ? !!selectedElectricityBiller : !!selectedOperator;
+
   return (
     <div className="space-y-4 animate-slide-up">
-      <h1 className="font-display text-xl font-semibold flex items-center gap-2">
-        <Smartphone size={20} className="text-vlite-gold" /> 
-      </h1>
+      <div className="flex flex-col gap-4">
+        {/* Card 1 — What */}
+        <div className={cardClass + " space-y-4"}>
+          <div>
+            <label className="text-xs text-ink-muted">Country</label>
+            <select
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              className="w-full mt-1 rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+            >
+              {AIRTIME_COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.flag} {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-      <div className="glass-panel p-5 space-y-4">
-        <div>
-          <label className="text-xs text-ink-muted">Country</label>
-          <select
-            value={country}
-            onChange={(e) => setCountry(e.target.value)}
-            className="w-full mt-1 rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
-          >
-            {AIRTIME_COUNTRIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.flag} {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
+          <CategoryTabs value={category} onChange={handleCategoryChange} showTv showElectricity />
 
-        <CategoryTabs value={category} onChange={handleCategoryChange} showTv showElectricity />
-
-        {category === "tv" ? (
-          <>
+          {category === "tv" ? (
             <div>
               <label className="text-xs text-ink-muted mb-1.5 block">TV biller</label>
               <TvBillerSelector
@@ -587,51 +591,145 @@ export default function TopUpPage() {
                 onSelect={setSelectedBiller}
               />
             </div>
-
+          ) : category === "electricity" ? (
             <div>
-              <label className="text-xs text-ink-muted">Smartcard / IUC number</label>
-              <input
-                value={subscriberAccountNumber}
-                onChange={(e) => setSubscriberAccountNumber(e.target.value)}
-                placeholder="1234567890"
-                className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+              <label className="text-xs text-ink-muted mb-1.5 block">Electricity biller</label>
+              <ElectricityBillerSelector
+                billers={electricityBillers}
+                loading={electricityBillersLoading}
+                error={electricityBillersError}
+                selectedId={selectedElectricityBiller?.id ?? null}
+                onSelect={setSelectedElectricityBiller}
               />
             </div>
-
+          ) : (
             <div>
-              <label className="text-xs text-ink-muted mb-1.5 block">Amount</label>
-              <BillAmountInput
-                key={selectedBiller?.id ?? "none"}
-                biller={selectedBiller}
-                rate={tvRate}
-                selectedAmount={tvAmount}
-                onSelect={setTvAmount}
-                token={token}
-                tokenPrice={tokenPrice}
-                feeBps={feeBps}
+              <label className="text-xs text-ink-muted mb-1.5 block">Network operator</label>
+              <OperatorSelector
+                operators={filteredOperators}
+                loading={operatorsLoading}
+                error={operatorsError}
+                selectedId={selectedOperator?.id ?? null}
+                onSelect={setSelectedOperator}
               />
             </div>
+          )}
+        </div>
 
-            <div>
-              <label className="text-xs text-ink-muted mb-1.5 block">Pay with</label>
-              <div className="grid grid-cols-2 gap-2">
-                {PAYABLE_TOKENS.map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setToken(t)}
-                    className={clsx(
-                      "rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
-                      token === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
-                    )}
-                  >
-                    <TokenIcon symbol={t} size={16} />
-                    {t}
-                  </button>
-                ))}
+        {/* Card 2 — Details (disabled until card 1 has an operator / biller) */}
+        <fieldset
+          disabled={!stepOneDone}
+          aria-disabled={!stepOneDone}
+          className={clsx(cardClass, "min-w-0 m-0 space-y-4 transition-opacity", !stepOneDone && "opacity-50 pointer-events-none")}
+        >
+          {category === "tv" ? (
+            <>
+              <div>
+                <label className="text-xs text-ink-muted">Smartcard / IUC number</label>
+                <input
+                  value={subscriberAccountNumber}
+                  onChange={(e) => setSubscriberAccountNumber(e.target.value)}
+                  placeholder="1234567890"
+                  className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+                />
               </div>
-            </div>
 
-            <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 space-y-1.5 text-sm">
+              <div>
+                <label className="text-xs text-ink-muted mb-1.5 block">Amount</label>
+                <BillAmountInput
+                  key={selectedBiller?.id ?? "none"}
+                  biller={selectedBiller}
+                  rate={tvRate}
+                  selectedAmount={tvAmount}
+                  onSelect={setTvAmount}
+                  token={token}
+                  tokenPrice={tokenPrice}
+                  feeBps={feeBps}
+                />
+              </div>
+            </>
+          ) : category === "electricity" ? (
+            <>
+              <div>
+                <label className="text-xs text-ink-muted">Meter / account number</label>
+                <input
+                  value={meterNumber}
+                  onChange={(e) => setMeterNumber(e.target.value)}
+                  placeholder="1234567890"
+                  className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-ink-muted mb-1.5 block">Amount</label>
+                <BillAmountInput
+                  key={selectedElectricityBiller?.id ?? "none"}
+                  biller={selectedElectricityBiller}
+                  rate={electricityRate}
+                  selectedAmount={electricityAmount}
+                  onSelect={setElectricityAmount}
+                  token={token}
+                  tokenPrice={tokenPrice}
+                  feeBps={feeBps}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <label className="text-xs text-ink-muted">Phone number</label>
+                <input
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+234 801 234 5678"
+                  className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+                />
+                <RecentSuggestions values={recentPhones} onSelect={setPhone} />
+              </div>
+
+              <div>
+                <label className="text-xs text-ink-muted mb-1.5 block">{mode === "data" ? "Data package" : "Amount"}</label>
+                <PackageGrid
+                  key={selectedOperator?.id ?? "none"}
+                  operator={selectedOperator}
+                  selectedAmount={amount}
+                  onSelect={setAmount}
+                  token={token}
+                  tokenPrice={tokenPrice}
+                  feeBps={feeBps}
+                />
+              </div>
+            </>
+          )}
+        </fieldset>
+
+        {/* Card 3 — Pay (disabled until card 1 has an operator / biller; the Buy button is outside) */}
+        <fieldset
+          disabled={!stepOneDone}
+          aria-disabled={!stepOneDone}
+          className={clsx(cardClass, "min-w-0 m-0 space-y-4 transition-opacity", !stepOneDone && "opacity-50 pointer-events-none")}
+        >
+          <div>
+            <label className="text-xs text-ink-muted mb-1.5 block">Pay with</label>
+            <div className="grid grid-cols-2 gap-2">
+              {PAYABLE_TOKENS.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setToken(t)}
+                  className={clsx(
+                    "rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
+                    token === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
+                  )}
+                >
+                  <TokenIcon symbol={t} size={16} />
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {category === "tv" ? (
+            <div className="border-t border-black/10 dark:border-white/10 pt-3 space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <span className="text-ink-muted">Amount</span>
                 <span className="stat-mono">{formatLocalAmount(tvNumericLocal, selectedBiller?.localTransactionCurrencyCode)}</span>
@@ -658,70 +756,8 @@ export default function TopUpPage() {
               )}
               <p className="text-xs text-ink-muted">Your {token} balance: {formatTokenAmount(balances[token] ?? 0, token)}</p>
             </div>
-
-            {tvError && <p className="text-sm text-danger">{tvError}</p>}
-
-            <button onClick={handleTvSubmit} disabled={!tvValid || tvBusy} className="btn-vlite-primary w-full">
-              {tvBusy ? (tvStep === "paying" ? "Confirming payment…" : "Contacting provider…") : "Pay TV bill"}
-            </button>
-          </>
-        ) : category === "electricity" ? (
-          <>
-            <div>
-              <label className="text-xs text-ink-muted mb-1.5 block">Electricity biller</label>
-              <ElectricityBillerSelector
-                billers={electricityBillers}
-                loading={electricityBillersLoading}
-                error={electricityBillersError}
-                selectedId={selectedElectricityBiller?.id ?? null}
-                onSelect={setSelectedElectricityBiller}
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-ink-muted">Meter / account number</label>
-              <input
-                value={meterNumber}
-                onChange={(e) => setMeterNumber(e.target.value)}
-                placeholder="1234567890"
-                className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-ink-muted mb-1.5 block">Amount</label>
-              <BillAmountInput
-                key={selectedElectricityBiller?.id ?? "none"}
-                biller={selectedElectricityBiller}
-                rate={electricityRate}
-                selectedAmount={electricityAmount}
-                onSelect={setElectricityAmount}
-                token={token}
-                tokenPrice={tokenPrice}
-                feeBps={feeBps}
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-ink-muted mb-1.5 block">Pay with</label>
-              <div className="grid grid-cols-2 gap-2">
-                {PAYABLE_TOKENS.map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setToken(t)}
-                    className={clsx(
-                      "rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
-                      token === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
-                    )}
-                  >
-                    <TokenIcon symbol={t} size={16} />
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 space-y-1.5 text-sm">
+          ) : category === "electricity" ? (
+            <div className="border-t border-black/10 dark:border-white/10 pt-3 space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <span className="text-ink-muted">Amount</span>
                 <span className="stat-mono">{formatLocalAmount(electricityNumericLocal, selectedElectricityBiller?.localTransactionCurrencyCode)}</span>
@@ -748,74 +784,8 @@ export default function TopUpPage() {
               )}
               <p className="text-xs text-ink-muted">Your {token} balance: {formatTokenAmount(balances[token] ?? 0, token)}</p>
             </div>
-
-            {electricityError && <p className="text-sm text-danger">{electricityError}</p>}
-
-            <button onClick={handleElectricitySubmit} disabled={!electricityValid || electricityBusy} className="btn-vlite-primary w-full">
-              {electricityBusy
-                ? electricityStep === "paying"
-                  ? "Confirming payment…"
-                  : "Contacting provider…"
-                : "Pay electricity bill"}
-            </button>
-          </>
-        ) : (
-          <>
-            <div>
-              <label className="text-xs text-ink-muted mb-1.5 block">Network operator</label>
-              <OperatorSelector
-                operators={filteredOperators}
-                loading={operatorsLoading}
-                error={operatorsError}
-                selectedId={selectedOperator?.id ?? null}
-                onSelect={setSelectedOperator}
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-ink-muted">Phone number</label>
-              <input
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+234 801 234 5678"
-                className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
-              />
-              <RecentSuggestions values={recentPhones} onSelect={setPhone} />
-            </div>
-
-            <div>
-              <label className="text-xs text-ink-muted mb-1.5 block">{mode === "data" ? "Data package" : "Amount"}</label>
-              <PackageGrid
-                key={selectedOperator?.id ?? "none"}
-                operator={selectedOperator}
-                selectedAmount={amount}
-                onSelect={setAmount}
-                token={token}
-                tokenPrice={tokenPrice}
-                feeBps={feeBps}
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-ink-muted mb-1.5 block">Pay with</label>
-              <div className="grid grid-cols-2 gap-2">
-                {PAYABLE_TOKENS.map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setToken(t)}
-                    className={clsx(
-                      "rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
-                      token === t ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
-                    )}
-                  >
-                    <TokenIcon symbol={t} size={16} />
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 space-y-1.5 text-sm">
+          ) : (
+            <div className="border-t border-black/10 dark:border-white/10 pt-3 space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <span className="text-ink-muted">{mode === "data" ? "Package amount" : "Top-up amount"}</span>
                 <span className="stat-mono">${numericUsd.toFixed(2)}</span>
@@ -830,15 +800,36 @@ export default function TopUpPage() {
               </div>
               <p className="text-xs text-ink-muted">Your {token} balance: {formatTokenAmount(balances[token] ?? 0, token)}</p>
             </div>
-
-            {error && <p className="text-sm text-danger">{error}</p>}
-
-            <button onClick={handleSubmit} disabled={!valid || busy} className="btn-vlite-primary w-full">
-              {busy ? (step === "paying" ? "Confirming payment…" : "Contacting provider…") : mode === "data" ? "Buy data" : "Buy airtime"}
-            </button>
-          </>
-        )}
+          )}
+        </fieldset>
       </div>
+
+      {category === "tv" ? (
+        <>
+          {tvError && <p className="text-sm text-danger">{tvError}</p>}
+          <button onClick={handleTvSubmit} disabled={!tvValid || tvBusy} className="btn-vlite-primary w-full">
+            {tvBusy ? (tvStep === "paying" ? "Confirming payment…" : "Contacting provider…") : "Pay TV"}
+          </button>
+        </>
+      ) : category === "electricity" ? (
+        <>
+          {electricityError && <p className="text-sm text-danger">{electricityError}</p>}
+          <button onClick={handleElectricitySubmit} disabled={!electricityValid || electricityBusy} className="btn-vlite-primary w-full">
+            {electricityBusy
+              ? electricityStep === "paying"
+                ? "Confirming payment…"
+                : "Contacting provider…"
+              : "Pay electricity"}
+          </button>
+        </>
+      ) : (
+        <>
+          {error && <p className="text-sm text-danger">{error}</p>}
+          <button onClick={handleSubmit} disabled={!valid || busy} className="btn-vlite-primary w-full">
+            {busy ? (step === "paying" ? "Confirming payment…" : "Contacting provider…") : mode === "data" ? "Buy data" : "Buy airtime"}
+          </button>
+        </>
+      )}
 
       <p className="text-[11px] text-ink-muted text-center px-6">
         Sandbox mode — no real airtime, data, TV, or electricity bill payments are delivered on Arc Testnet.

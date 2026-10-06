@@ -8,6 +8,9 @@ import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
 import { useBankStore, type BankRow } from "@/store/useBankStore";
 import { formatTokenAmount } from "@/lib/utils";
+import { useBankCashout, type BankCashoutResult } from "@/hooks/useBankCashout";
+import { useTreasuryAddress } from "@/hooks/useTreasuryAddress";
+import { ReceiptCard } from "@/components/ReceiptCard";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000";
 const EMPTY_ROWS: BankRow[] = [];
@@ -18,18 +21,20 @@ const inputClass =
   "w-full rounded-xl px-3 py-2 bg-white/60 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan";
 
 /**
- * Bank cash-out v1 — UI only, Arc USDC, no chain picker.
+ * Bank cash-out v1 — NGN only, Arc USDC, no chain picker.
  *
- * What exists: a saved bank row (name-enquiry verified), an NGN amount,
- * and a quote of the USDC that would leave the wallet. What does NOT
- * exist, on purpose: any cash-out route, retry, or treasury send — the
- * "Withdraw to bank" button is always disabled in this version.
+ * "Withdraw to bank" is enabled only when the backend reports the provider
+ * keys are set (GET /bank/config -> live) AND a saved bank account, a
+ * usable quote and enough USDC are all in place. Tapping it runs
+ * useBankCashout: USDC -> the vLitePay treasury, then the backend verifies
+ * that credit on-chain and only then calls the payout provider. A receipt
+ * appears only for a payout the provider actually confirmed; a payout that
+ * is merely accepted stays "pending" until the provider says otherwise.
  *
- * Fee comes from the backend's BANK_FEE_BPS (GET /bank/config, default
- * 25) and is off-chain; it is not sendFeeBps. Rate is the app's existing
- * useExchangeRates (NGN per USD x USDC price) — display only. When that
- * rate is only the static fallback, no quote is shown rather than a
- * made-up one.
+ * Fee comes from the backend's BANK_FEE_BPS (default 25) and is off-chain;
+ * it is not sendFeeBps. Rate is the app's existing useExchangeRates (NGN per
+ * USD x USDC price). When it is only the static fallback, no quote is shown
+ * rather than a made-up one.
  */
 export function BankPanel() {
   const { address } = useAccount();
@@ -53,6 +58,15 @@ export function BankPanel() {
 
   const [ngnAmount, setNgnAmount] = useState("");
 
+  const { treasury } = useTreasuryAddress();
+  const { cashout, busy: cashingOut, error: cashoutError, step: cashoutStep } = useBankCashout();
+  const [payout, setPayout] = useState<{
+    result: BankCashoutResult;
+    status: "pending" | "success" | "failed";
+    ngn: number;
+    row: BankRow;
+  } | null>(null);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -75,6 +89,33 @@ export function BankPanel() {
       cancelled = true;
     };
   }, []);
+
+  // A payout the provider accepted but hasn't confirmed: poll its real status. Never flips to success on its own.
+  useEffect(() => {
+    if (!payout || payout.status !== "pending") return;
+    let cancelled = false;
+    let tries = 0;
+    const timer = setInterval(async () => {
+      tries += 1;
+      try {
+        const res = await fetch(`${BACKEND_URL}/bank/cashout/status?reference=${encodeURIComponent(payout.result.reference)}`);
+        const data = await res.json().catch(() => null);
+        if (cancelled) return;
+        if (res.ok && data?.status === "success") {
+          setPayout((p) => (p ? { ...p, status: "success" } : p));
+        } else if (res.ok && data?.status === "failed") {
+          setPayout((p) => (p ? { ...p, status: "failed" } : p));
+        }
+      } catch {
+        // transient — keep polling
+      }
+      if (tries >= 60) clearInterval(timer);
+    }, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [payout]);
 
   const rowKey = (r: BankRow) => `${r.bankCode}:${r.accountNumber}`;
   const selectedRow = rows.find((r) => rowKey(r) === selectedKey) ?? rows[0] ?? null;
@@ -134,6 +175,53 @@ export function BankPanel() {
   const usdcBalance = balances.USDC ?? 0;
   const insufficient = quote !== null && quote.gross > usdcBalance;
 
+  // Crypto leg must be a real price too — the server refuses a payout without both legs.
+  const canWithdraw =
+    live && !!address && !!treasury && !!selectedRow && quote !== null && !insufficient && rates.cryptoSource !== "fallback" && !cashingOut;
+
+  async function handleWithdraw() {
+    if (!canWithdraw || !address || !selectedRow || !quote) return;
+    const result = await cashout({
+      ngnAmount: ngn,
+      displayedGrossUsdc: quote.gross,
+      bankCode: selectedRow.bankCode,
+      accountNumber: selectedRow.accountNumber,
+      wallet: address,
+    });
+    if (result) setPayout({ result, status: result.status, ngn, row: selectedRow });
+  }
+
+  // Receipt / status — only after the backend returned a real payout result.
+  if (payout) {
+    const { result, status, ngn: paidNgn, row } = payout;
+    const last4 = row.accountNumber.slice(-4);
+    return (
+      <ReceiptCard
+        status={status}
+        title={status === "success" ? "Paid to your bank" : status === "failed" ? "Payout failed" : "Payout processing"}
+        subtitle={status === "pending" ? "Your bank payout has been accepted and is not confirmed yet." : undefined}
+        rows={[
+          { label: "You received", value: `₦${paidNgn.toLocaleString("en-US", { maximumFractionDigits: 2 })}` },
+          { label: "To", value: row.accountName },
+          { label: "Bank", value: `${row.bankName} ····${last4}` },
+          { label: "USDC paid", value: `${result.usdcPaid.toLocaleString("en-US", { maximumFractionDigits: 6 })} USDC` },
+          { label: "Reference", value: result.reference, mono: true },
+        ]}
+        explorerUrl={`https://testnet.arcscan.app/tx/${result.hash}`}
+        footerNote={
+          status === "failed"
+            ? `The provider did not complete this payout. Your USDC is held at the vLitePay treasury — contact support with tx ${result.hash} and reference ${result.reference}.`
+            : undefined
+        }
+        onDone={() => {
+          setPayout(null);
+          setNgnAmount("");
+        }}
+        doneLabel="Done"
+      />
+    );
+  }
+
   // Same card treatment and gap as the Swap screen: no inset top-edge line.
   const cardClass =
     "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
@@ -146,7 +234,7 @@ export function BankPanel() {
         <span className="text-xs text-ink-muted">· USDC on Arc</span>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-4">
       {/* Card 1 — Bank account */}
       <div className={clsx(cardClass, "space-y-4")}>
       {!configLoading && !live && (
@@ -283,8 +371,17 @@ export function BankPanel() {
       </div>
       </div>
 
-      <button disabled className="btn-vlite-primary w-full">
-        Withdraw to bank
+      {cashoutError && <p className="text-sm text-danger">{cashoutError}</p>}
+
+      <button onClick={handleWithdraw} disabled={!canWithdraw} className="btn-vlite-primary w-full">
+        {cashingOut ? (
+          <>
+            <Loader2 size={16} className="animate-spin" />
+            {cashoutStep === "paying" ? "Sending USDC…" : cashoutStep === "confirming" ? "Confirming payout…" : "Getting quote…"}
+          </>
+        ) : (
+          "Withdraw to bank"
+        )}
       </button>
     </div>
   );

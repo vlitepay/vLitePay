@@ -259,7 +259,7 @@ export function SendPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-4">
         {/* Card 1 — Send to */}
         <div className={clsx(cardClass, "z-30")}>
           <RecipientInput value={recipientInput} onChange={setRecipientInput} onResolvedAddress={setResolvedAddress} />

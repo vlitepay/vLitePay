@@ -188,7 +188,7 @@ export function AppKitSwapPanel() {
     const ref = side === "from" ? fromPickerRef : toPickerRef;
     return (
       <div ref={ref} className="relative shrink-0">
-        <div className="flex items-center gap-2 rounded-2xl border border-black/10 dark:border-white/15 pl-2.5 pr-1.5 py-2">
+        <div className="flex items-center gap-2 rounded-2xl border border-black/10 dark:border-white/15 bg-surface-light-glass dark:bg-transparent backdrop-blur-lg dark:backdrop-blur-none pl-2.5 pr-1.5 py-2">
           <TokenIcon symbol={token} size={28} />
           <span className="font-semibold">{token}</span>
           <button
@@ -270,8 +270,8 @@ export function AppKitSwapPanel() {
                 reset();
               }}
               disabled={!available}
-              placeholder="0"
-              className="min-w-0 flex-1 stat-mono text-4xl font-bold bg-transparent outline-none disabled:opacity-50"
+              placeholder="0.00"
+              className="min-w-0 flex-1 stat-mono text-3xl font-bold bg-transparent outline-none disabled:opacity-50"
             />
             {renderTokenPill("from")}
           </div>
@@ -293,7 +293,7 @@ export function AppKitSwapPanel() {
         <div className={cardClass + (picker === "to" ? " z-20" : "")}>
           <span className="text-sm text-ink-muted">You receive</span>
           <div className="flex items-center justify-between gap-3 mt-4">
-            <span className="min-w-0 flex-1 truncate stat-mono text-4xl font-bold">
+            <span className="min-w-0 flex-1 truncate stat-mono text-3xl font-bold">
               {quotedToAmount !== null ? formatTokenAmount(quotedToAmount, toToken) : "—"}
             </span>
             {renderTokenPill("to")}

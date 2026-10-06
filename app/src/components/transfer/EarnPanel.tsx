@@ -185,7 +185,7 @@ export function EarnPanel() {
         </div>
       )}
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-4">
       {/* Card 1 — Vault (rows + risk line) */}
       <div className={cardClass}>
         <label className="text-xs text-ink-muted mb-1.5 block">Vault</label>

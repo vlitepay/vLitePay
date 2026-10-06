@@ -43,7 +43,7 @@ export function DepositPanel() {
     "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
 
   return (
-    <div className="flex flex-col gap-2 text-center">
+    <div className="flex flex-col gap-4 text-center">
       {/* Card 1 — Receive */}
       <div className={clsx(cardClass, "z-20 space-y-4")}>
       <div ref={pickerRef} className="relative flex justify-center">
