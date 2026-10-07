@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAccount, useReadContract, useReadContracts } from "wagmi";
 import { CONTRACTS, OFFER_SCAN_LIMIT, TOKENS, TokenSymbol } from "@/lib/constants";
 import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
@@ -13,7 +13,33 @@ const symbolByAddress: Record<string, TokenSymbol> = Object.fromEntries(
 
 export function useMyOffers() {
   const { address } = useAccount();
-  const deletedIds = useDeletedOffersStore((s) => s.ids);
+  const localDeletedIds = useDeletedOffersStore((s) => s.ids);
+
+  // The merchant's deleted ids from Supabase, so a Delete made on another device hides here too.
+  // Best-effort: on any failure the local list alone still applies, exactly as before.
+  const [remoteDeletedIds, setRemoteDeletedIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!address) {
+      setRemoteDeletedIds([]);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/merchant/deleted-offers?merchant=${address}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!cancelled && Array.isArray(json?.ids)) setRemoteDeletedIds(json.ids);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [address]);
+
+  const deletedIds = useMemo(() => {
+    const merged: Record<string, true> = { ...localDeletedIds };
+    for (const id of remoteDeletedIds) merged[id] = true;
+    return merged;
+  }, [localDeletedIds, remoteDeletedIds]);
 
   const { data: nextIdData } = useReadContract({
     address: CONTRACTS.p2pEscrow,

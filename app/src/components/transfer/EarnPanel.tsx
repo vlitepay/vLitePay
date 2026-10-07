@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAccount, useDisconnect } from "wagmi";
 import clsx from "clsx";
 import { Info, Loader2, ShieldCheck } from "lucide-react";
 import { TOKENS, TokenSymbol } from "@/lib/constants";
 import { TokenIcon } from "@/components/TokenIcon";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
-import { useEarnVaults, useAppKitEarn } from "@/hooks/useAppKitEarn";
-import { formatEarnShares, formatEarnVaultLabel, formatEarnApy } from "@/lib/appKitEarn";
+import { useEarnVaults, useAppKitEarn, useEarnPositions } from "@/hooks/useAppKitEarn";
+import { formatEarnShares, formatEarnApy, pickVaultPerAsset } from "@/lib/appKitEarn";
 import type { EarnVault } from "@/lib/appKitEarn";
 import { formatTokenAmount } from "@/lib/utils";
 import { notify } from "@/lib/notify";
@@ -51,7 +51,14 @@ export function EarnPanel() {
   }
 
   const { balances, refetch: refetchBalances } = useTokenBalances();
-  const { vaults, loading: vaultsLoading, error: vaultsError } = useEarnVaults();
+  const { vaults: allVaults, loading: vaultsLoading, error: vaultsError } = useEarnVaults();
+  // Read-only: which explored vaults the user already holds, so the one-row-per-asset list keeps the vault they can withdraw from.
+  const { positions: heldPositions } = useEarnPositions(allVaults);
+  const vaults = useMemo(() => {
+    const supplied: Record<string, number> = {};
+    for (const [addr, pos] of Object.entries(heldPositions)) supplied[addr] = pos?.currentBalance ? Number(pos.currentBalance) || 0 : 0;
+    return pickVaultPerAsset(allVaults, supplied);
+  }, [allVaults, heldPositions]);
   const { deposit, withdraw, busy, error, result, position, loadPosition, reset } = useAppKitEarn();
   const markFirstActionComplete = useVLiteStore((s) => s.markFirstActionComplete);
 
@@ -212,7 +219,7 @@ export function EarnPanel() {
                 <span className="flex items-center gap-2 text-sm font-medium min-w-0">
                   <TokenIcon symbol={v.asset as TokenSymbol} size={20} />
                   <span className="flex flex-col items-start min-w-0">
-                    <span className="truncate">{formatEarnVaultLabel(v)}</span>
+                    <span className="truncate">{v.asset}</span>
                     {v.guarded && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold opacity-90">
                         <ShieldCheck size={10} /> Circle Guarded
@@ -224,6 +231,12 @@ export function EarnPanel() {
               </button>
             ))}
           </div>
+        )}
+
+        {selectedVault && positionBalance !== null && positionBalance > 0 && (
+          <p className="text-xs text-ink-muted mt-2 stat-mono">
+            Supplied: {formatTokenAmount(positionBalance, selectedVault.asset as TokenSymbol)} {selectedVault.asset}
+          </p>
         )}
 
         <p className="text-[11px] text-ink-muted mt-2">Yield is not guaranteed. Vault and market risk apply.</p>

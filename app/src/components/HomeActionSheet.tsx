@@ -19,6 +19,8 @@ export interface SheetTile {
   onSelect?: () => void;
   /** Small caption under the label, e.g. "Coming". */
   caption?: string;
+  /** Span both columns (a second row on its own). */
+  fullWidth?: boolean;
 }
 
 /**
@@ -97,13 +99,13 @@ export function HomeActionSheet({
                         t.gradient ? "bg-vlite-gradient text-white" : "glass-panel-flush"
                       )}
                     >
-                      <t.icon size={26} className={t.gradient ? undefined : t.tint} />
+                      <t.icon size={28} className={t.gradient ? undefined : t.tint} />
                     </div>
                     <span className="text-sm font-semibold">{t.label}</span>
                     {t.caption && <span className="text-[11px] text-ink-muted -mt-2">{t.caption}</span>}
                   </>
                 );
-                const base = "glass-panel flex flex-col items-center gap-3 py-6 text-center";
+                const base = clsx("glass-panel flex flex-col items-center gap-3 py-6 text-center", t.fullWidth && "col-span-2");
                 return t.href ? (
                   <Link
                     key={t.label}

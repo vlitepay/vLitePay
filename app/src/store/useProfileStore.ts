@@ -14,6 +14,8 @@ export interface BankAccount {
   bankName: string;
   accountName: string;
   accountNumber: string;
+  /** Set by the Bank screen's picker (e.g. OPay -> 100004); older/manual entries have none. Never shown to the user. */
+  bankCode?: string;
 }
 
 export interface ProfileData {

@@ -53,12 +53,12 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
       // Land on the Buy side of the existing P2P list.
       onSelect: () => useP2PStore.getState().setTab("buy"),
     },
-    { label: "On-ramp", icon: CreditCard, tint: "text-ink-muted", caption: "Coming" },
+    { label: "On-ramp", icon: CreditCard, tint: "text-ink-muted", caption: "Coming", fullWidth: true },
   ];
   const transferTiles: SheetTile[] = [
     { label: "Send", icon: Send, tint: "text-vlite-purple", href: "/transfer?tab=send" },
-    { label: "Bank", icon: Landmark, tint: "text-vlite-cyan", href: "/transfer?tab=bank" },
     { label: "Swap", icon: ArrowDownUp, tint: "text-vlite-purple", href: "/transfer?tab=swap" },
+    { label: "Bank", icon: Landmark, tint: "text-vlite-cyan", href: "/transfer?tab=bank", fullWidth: true },
   ];
 
   const allocation = useMemo(() => {

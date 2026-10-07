@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useAccount } from "wagmi";
 import { formatUnits } from "viem";
 import { AnimatePresence, motion } from "framer-motion";
 import { Eye, Repeat, TrendingUp, ShieldAlert, Trash2 } from "lucide-react";
@@ -16,6 +17,18 @@ import { useDeletedOffersStore } from "@/store/useDeletedOffersStore";
 export function MyOfferCard({ offer, onChanged }: { offer: Offer; onChanged?: () => void }) {
   const { pauseOffer, resumeOffer, busy, error: actionError } = useMerchantActions();
   const markDeleted = useDeletedOffersStore((s) => s.markDeleted);
+  const { address } = useAccount();
+
+  // Also record the hide in Supabase so it follows the merchant to other devices. Fire-and-forget:
+  // the local hide above already applied, so a failure here never affects Delete.
+  function persistDeleted(offerId: bigint) {
+    if (!address) return;
+    fetch("/api/merchant/deleted-offers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ merchant: address, offerId: offerId.toString() }),
+    }).catch(() => {});
+  }
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const token = TOKENS[offer.tokenSymbol];
@@ -47,6 +60,7 @@ export function MyOfferCard({ offer, onChanged }: { offer: Offer; onChanged?: ()
       // offer book too (useOffers.ts already filters on active && !paused).
       if (offer.paused || !offer.active) {
         markDeleted(offer.id);
+        persistDeleted(offer.id);
         setConfirmingDelete(false);
         onChanged?.();
         return;
@@ -54,6 +68,7 @@ export function MyOfferCard({ offer, onChanged }: { offer: Offer; onChanged?: ()
       const hash = await pauseOffer(offer.id);
       if (hash) {
         markDeleted(offer.id);
+        persistDeleted(offer.id);
         setConfirmingDelete(false);
         onChanged?.();
       }

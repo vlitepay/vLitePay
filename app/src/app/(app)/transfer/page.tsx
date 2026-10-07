@@ -28,11 +28,6 @@ function TransferTabs() {
 
   return (
     <div className="space-y-4 animate-slide-up pb-6">
-<<<<<<< HEAD
-      <h1 className="font-display text-xl font-semibold"> </h1>
-
-=======
->>>>>>> 4578990 (Add bank cash-out placeholder and split Top Up cards)
       <button
         onClick={() => setTab("bank")}
         className={clsx(

@@ -77,6 +77,28 @@ export function formatEarnVaultLabel(v: Pick<EarnVault, "asset" | "protocol">): 
   return v.protocol ? `${v.asset} · ${v.protocol.toUpperCase()}` : v.asset;
 }
 
+/**
+ * One Earn row per asset (USDC, then EURC), never one per vault. If explore
+ * returned several vaults for an asset, the row is the vault the user already
+ * holds a supplied balance in (so funds are never stranded without a
+ * withdraw path), otherwise the one with the highest APY. An asset explore
+ * returned no vault for gets no row — nothing is invented.
+ */
+export function pickVaultPerAsset(vaults: EarnVault[] | null, suppliedByVault: Record<string, number>): EarnVault[] | null {
+  if (!vaults) return null;
+  const rows: EarnVault[] = [];
+  for (const asset of ["USDC", "EURC"]) {
+    const candidates = vaults.filter((v) => v.asset === asset);
+    if (candidates.length === 0) continue;
+    const held = candidates
+      .filter((v) => (suppliedByVault[v.vaultAddress] ?? 0) > 0)
+      .sort((a, b) => (suppliedByVault[b.vaultAddress] ?? 0) - (suppliedByVault[a.vaultAddress] ?? 0));
+    const byApy = [...candidates].sort((a, b) => (b.apy ?? -1) - (a.apy ?? -1));
+    rows.push(held[0] ?? byApy[0]);
+  }
+  return rows;
+}
+
 /** 4.2 -> "4.2%"; undefined (kit returned no APY) -> "—". */
 export function formatEarnApy(apy: number | undefined): string {
   return apy === undefined ? "—" : `${apy.toFixed(1)}%`;
@@ -88,9 +110,15 @@ function toNumber(v: unknown): number | undefined {
   return undefined;
 }
 
+/** The vault's asset as the kit returned it — a plain symbol, or an object that carries one. */
+function readVaultAsset(v: any): unknown {
+  const assetRaw = v?.asset ?? v?.token ?? v?.underlyingAsset ?? v?.assetSymbol;
+  return assetRaw && typeof assetRaw === "object" ? assetRaw.symbol ?? assetRaw.name : assetRaw;
+}
+
 function normalizeVault(v: any): EarnVault | null {
   const vaultAddress = v?.vaultAddress ?? v?.address ?? v?.vault?.address;
-  const asset = v?.asset ?? v?.token ?? v?.underlyingAsset ?? v?.assetSymbol;
+  const asset = readVaultAsset(v);
   // Without an address we can't drive deposit/withdraw for this row; without
   // an asset symbol we can't label or filter it — either way, drop the row
   // rather than render something unusable.
@@ -123,6 +151,21 @@ export async function exploreEarnVaults(): Promise<EarnVault[]> {
     sortBy: "apy",
   });
   const vaults: any[] = result?.vaults ?? [];
+
+  // Diagnostic: exactly what exploreVaults returned, per vault — asset
+  // symbol, raw APY, vault address — and nothing else. Logged BEFORE any
+  // filtering so a vault the list would drop still shows up here.
+  for (const v of vaults) {
+    console.log("[earn] explore vault", {
+      asset: readVaultAsset(v),
+      apy: v?.currentApy ?? v?.apy ?? v?.netApy ?? v?.apr,
+      vaultAddress: v?.vaultAddress ?? v?.address ?? v?.vault?.address,
+    });
+  }
+  if (vaults.length > 0 && vaults.every((v) => String(readVaultAsset(v)).toUpperCase() === "USDC")) {
+    console.log("[earn] explore: every vault is USDC — no EURC vault was returned");
+  }
+
   return vaults.map(normalizeVault).filter((v): v is EarnVault => v !== null);
 }
 
