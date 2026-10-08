@@ -28,11 +28,15 @@ export default function MyShopPage() {
     );
   }
 
-  if (isLoading) {
+  // A merchant who was approved, posted offers, and is now not approved (and not re-applying): MyShop used to show
+  // them the "Become a merchant" screen and hide their offers. Only a former approved merchant can have offers.
+  const restricted = !isApproved && !isPending && offers.length > 0;
+
+  if (isLoading || (!isApproved && !isPending && offersLoading)) {
     return <div className="glass-panel h-48 animate-pulse bg-white/40 dark:bg-white/5 mt-4" />;
   }
 
-  if (!isApproved) {
+  if (!isApproved && !restricted) {
     return (
       <div className="glass-panel p-8 text-center space-y-3 mt-4">
         {isPending ? (
@@ -87,11 +91,17 @@ export default function MyShopPage() {
           <h1 className="font-display text-xl font-semibold flex items-center gap-2">
             <Store size={20} className="text-vlite-purple" /> MyShop
           </h1>
-          <p className="text-xs text-ink-muted flex items-center gap-1 mt-0.5">
-            <ShieldCheck size={12} className="text-success" /> Approved merchant
-          </p>
+          {restricted ? (
+            <p className="text-xs text-danger flex items-center gap-1 mt-0.5">
+              <ShieldCheck size={12} /> Restricted
+            </p>
+          ) : (
+            <p className="text-xs text-ink-muted flex items-center gap-1 mt-0.5">
+              <ShieldCheck size={12} className="text-success" /> Approved merchant
+            </p>
+          )}
         </div>
-        <button onClick={() => setShowForm((v) => !v)} className="btn-vlite-primary !py-2 !px-4 text-sm">
+        <button onClick={() => setShowForm((v) => !v)} disabled={restricted} className="btn-vlite-primary !py-2 !px-4 text-sm">
           {showForm ? "Close" : "New offer"}
         </button>
       </div>
@@ -114,7 +124,7 @@ export default function MyShopPage() {
         ) : (
           <div className="space-y-2.5">
             {offers.map((o) => (
-              <MyOfferCard key={o.id.toString()} offer={o} onChanged={refetchOffers} />
+              <MyOfferCard key={o.id.toString()} offer={o} onChanged={refetchOffers} restricted={restricted} />
             ))}
           </div>
         )}

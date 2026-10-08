@@ -60,6 +60,42 @@
   }
 }
 
+/* Marketing hero: rotating word under the headline (Send / Trade / Top up). Three words share one grid cell and
+   fade in turn, ~3.5s each. Under prefers-reduced-motion nothing animates: the words sit side by side, still. */
+@keyframes marketing-word-cycle {
+  0% { opacity: 0; transform: translateY(6px); }
+  4%, 29% { opacity: 1; transform: translateY(0); }
+  33%, 100% { opacity: 0; transform: translateY(-6px); }
+}
+.marketing-words {
+  display: grid;
+  justify-items: center;
+}
+.marketing-word {
+  grid-area: 1 / 1;
+  opacity: 0;
+  animation: marketing-word-cycle 10.5s ease-in-out infinite;
+}
+.marketing-word:nth-child(2) { animation-delay: 3.5s; }
+.marketing-word:nth-child(3) { animation-delay: 7s; }
+@media (prefers-reduced-motion: reduce) {
+  .marketing-words {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .marketing-word {
+    grid-area: auto;
+    opacity: 1;
+    animation: none;
+  }
+  .marketing-word + .marketing-word::before {
+    content: "·";
+    margin: 0 0.6em;
+    opacity: 0.6;
+  }
+}
+
 @layer components {
   /* Glassmorphism surface used for card-level panels app-wide (Transfer/
      Swap/Send, Top Up, P2P offer/rate, Profile, receipts, trade panels,

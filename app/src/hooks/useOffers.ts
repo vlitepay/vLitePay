@@ -6,6 +6,7 @@ import { CONTRACTS, OFFER_SCAN_LIMIT, TOKENS, TokenSymbol } from "@/lib/constant
 import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
 import { Offer, OfferSide } from "@/lib/types/p2p";
 import { useOffersCacheStore } from "@/store/useOffersCacheStore";
+import { useMerchantApprovals } from "@/hooks/useMerchantApprovals";
 
 const symbolByAddress: Record<string, TokenSymbol> = Object.fromEntries(
   (Object.keys(TOKENS) as TokenSymbol[]).map((s) => [TOKENS[s].address.toLowerCase(), s])
@@ -141,7 +142,13 @@ export function useOffers(tokenSymbol: TokenSymbol, fiatCode: string, side: Offe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cacheKey, freshOffers]);
 
-  const offers = freshOffers ?? cached?.offers ?? [];
+  const listed = freshOffers ?? cached?.offers ?? [];
+
+  // An offer whose merchant is not CURRENTLY approved is hidden from the market (never deleted — it stays on-chain and
+  // returns if they're re-approved). Only a successful read of `false` hides; an unknown/in-flight read leaves it listed.
+  const approvals = useMerchantApprovals(listed.map((o) => o.merchant));
+  const offers = listed.filter((o) => approvals[o.merchant.toLowerCase()] !== false);
+
   const isStale = freshOffers === null && !!cached;
 
   return {

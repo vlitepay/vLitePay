@@ -12,9 +12,9 @@ import { EscrowIcon, VaultIcon } from "./MarketingIcons";
  * server component now, smaller client bundle than before).
  *
  * Photos live at public/marketing/*.webp (uploaded as-is, no conversion,
- * no rename). Order/pairing given explicitly, not inferred from
- * filenames: send.webp->Send, p2p.webp->P2P, merchant.webp->Top Up,
- * bills.webp->Swap, move.webp->Earn.
+ * no rename). Only Send, P2P and Top Up carry a photo (one crop each):
+ * send.webp->Send, p2p.webp->P2P, merchant.webp->Top Up. Swap and Earn are
+ * text-only rows. (move.webp is the hero photo on the page itself.)
  */
 const ROWS = [
   {
@@ -22,7 +22,7 @@ const ROWS = [
     src: "/marketing/send.webp",
     alt: "Sending stablecoins in the vLitePay app",
     title: "Send",
-    blurb: "Pay @name or a wallet. Same chain, or move USDC across chains with CCTP. If they have a username, it lands in the app, so you do not need the long address.",
+    blurb: "Pay @name or a wallet. Same chain, or move USDC across chains with CCTP. If they have a username, they get it in the app — no long address.",
     Icon: Send,
   },
   {
@@ -43,18 +43,14 @@ const ROWS = [
   },
   {
     id: "swap",
-    src: "/marketing/bills.webp",
-    alt: "Swapping stablecoins in the vLitePay app",
     title: "Swap",
     blurb: "Trade USDC, EURC, and cirBTC in one place. See the quote, check what you pay and receive, then confirm.",
     Icon: ArrowLeftRight,
   },
   {
     id: "earn",
-    src: "/marketing/move.webp",
-    alt: "Earning yield with vLitePay",
     title: "Earn",
-    blurb: "Optional USDC vaults. Withdraw back to the same wallet whenever you want. The yield can move, and it is not guaranteed.",
+    blurb: "Optional USDC vaults. Withdraw to the same wallet when you want. Yield can move — it is not guaranteed.",
     Icon: VaultIcon,
   },
 ] as const;
@@ -66,16 +62,18 @@ export function MarketingPhotoCarousel() {
         const imageFirst = i % 2 === 0;
         return (
           <div key={row.id} className={clsx("flex flex-col md:flex-row items-center gap-6", !imageFirst && "md:flex-row-reverse")}>
-            <div className="glass-panel relative overflow-hidden rounded-2xl w-full md:w-1/2 aspect-[4/3]">
-              <Image
-                src={row.src}
-                alt={row.alt}
-                fill
-                sizes="(min-width: 768px) 384px, 100vw"
-                className="rounded-2xl object-cover"
-              />
-            </div>
-            <div className="w-full md:w-1/2 space-y-2">
+            {"src" in row && (
+              <div className="glass-panel relative overflow-hidden rounded-2xl w-full md:w-1/2 aspect-[4/3]">
+                <Image
+                  src={row.src}
+                  alt={row.alt}
+                  fill
+                  sizes="(min-width: 768px) 384px, 100vw"
+                  className="rounded-2xl object-cover"
+                />
+              </div>
+            )}
+            <div className={clsx("w-full space-y-2", "src" in row && "md:w-1/2")}>
               <row.Icon size={24} className="text-vlite-cyan" />
               <h3 className="font-display text-xl font-semibold">{row.title}</h3>
               <p className="text-sm text-ink-muted">{row.blurb}</p>

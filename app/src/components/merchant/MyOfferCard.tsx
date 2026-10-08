@@ -14,7 +14,7 @@ import { useAllowance } from "@/hooks/useAllowance";
 import { useEscrowActions } from "@/hooks/useEscrowActions";
 import { useDeletedOffersStore } from "@/store/useDeletedOffersStore";
 
-export function MyOfferCard({ offer, onChanged }: { offer: Offer; onChanged?: () => void }) {
+export function MyOfferCard({ offer, onChanged, restricted = false }: { offer: Offer; onChanged?: () => void; restricted?: boolean }) {
   const { pauseOffer, resumeOffer, busy, error: actionError } = useMerchantActions();
   const markDeleted = useDeletedOffersStore((s) => s.markDeleted);
   const { address } = useAccount();
@@ -90,8 +90,13 @@ export function MyOfferCard({ offer, onChanged }: { offer: Offer; onChanged?: ()
             <span className="font-semibold text-sm">
               {offer.side === OfferSide.MerchantSells ? "Selling" : "Buying"} {offer.tokenSymbol}
             </span>
-            <span className={clsx("pill", offer.paused ? "bg-warning/15 text-warning" : "bg-success/15 text-success")}>
-              {offer.paused ? "Paused" : "Active"}
+            <span
+              className={clsx(
+                "pill",
+                restricted ? "bg-danger/15 text-danger" : offer.paused ? "bg-warning/15 text-warning" : "bg-success/15 text-success"
+              )}
+            >
+              {restricted ? "Restricted" : offer.paused ? "Paused" : "Active"}
             </span>
           </div>
           <p className="text-xs text-ink-muted mt-0.5">

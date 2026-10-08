@@ -8,6 +8,8 @@ import { NextRequest, NextResponse } from "next/server";
  *                       internally-served page changes.
  *       "/marketing" → the landing route itself, served as-is (no
  *                       rewrite, no redirect).
+ *       "/terms", "/privacy" → the two static legal pages, served as-is
+ *                       on this host too (bare (marketing) layout, no app).
  *       anything else → 308 permanent redirect to
  *                       https://app.vlitepay.com<same path><same query>.
  *                       These hostnames only ever serve the landing; any
@@ -41,7 +43,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.rewrite(url);
   }
 
-  if (pathname === "/marketing") {
+  if (pathname === "/marketing" || pathname === "/terms" || pathname === "/privacy") {
     return NextResponse.next();
   }
 

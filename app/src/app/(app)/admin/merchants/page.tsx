@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { isAddress } from "viem";
 import { ArrowLeft, Ban } from "lucide-react";
@@ -8,7 +8,6 @@ import { AdminGate } from "@/components/admin/AdminGate";
 import { useMerchantApplications } from "@/hooks/useMerchantApplications";
 import { useAdminActions } from "@/hooks/useAdminActions";
 import { useUsernameOf } from "@/hooks/useUsernameRegistry";
-import { useAdminCacheStore } from "@/store/useAdminCacheStore";
 
 function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
@@ -34,18 +33,7 @@ export default function AdminMerchantsPage() {
   const { approveMerchant, rejectMerchant, restrictMerchant, busy, error } = useAdminActions();
   const [manualAddr, setManualAddr] = useState("");
 
-  // What this device has already seen as approved — the only record of "was approved" the app keeps (see useAdminCacheStore).
-  const everApproved = useAdminCacheStore((s) => s.everApprovedMerchants);
-  const rememberApproved = useAdminCacheStore((s) => s.rememberApprovedMerchants);
-
   const approved = applications.filter((a) => a.isApproved);
-  const restricted = applications.filter((a) => !a.isApproved && !a.isPending && everApproved.includes(a.address.toLowerCase()));
-
-  useEffect(() => {
-    const newlySeen = approved.map((a) => a.address).filter((a) => !everApproved.includes(a.toLowerCase()));
-    if (newlySeen.length > 0) rememberApproved(newlySeen);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [applications]);
 
   async function act(fn: (a: `0x${string}`) => Promise<string | null>, addr: string) {
     if (!isAddress(addr)) return;
@@ -90,26 +78,11 @@ export default function AdminMerchantsPage() {
           {isLoading ? (
             <div className="glass-panel h-24 animate-pulse bg-white/40 dark:bg-white/5" />
           ) : approved.length === 0 ? (
-            <div className="glass-panel p-6 text-center text-sm text-ink-muted">No approved merchants yet.</div>
+            <div className="glass-panel p-6 text-center text-sm text-ink-muted">No approved merchants found.</div>
           ) : (
             <div className="space-y-2">
               {approved.map((a) => (
                 <MerchantRow key={a.address} address={a.address} onRestrict={() => act(restrictMerchant, a.address)} />
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div>
-          <h2 className="text-sm font-semibold text-ink-muted mb-2 px-1">Restricted</h2>
-          {isLoading ? (
-            <div className="glass-panel h-24 animate-pulse bg-white/40 dark:bg-white/5" />
-          ) : restricted.length === 0 ? (
-            <div className="glass-panel p-6 text-center text-sm text-ink-muted">No restricted merchants recorded on this device.</div>
-          ) : (
-            <div className="space-y-2">
-              {restricted.map((a) => (
-                <MerchantRow key={a.address} address={a.address} />
               ))}
             </div>
           )}

@@ -18,6 +18,7 @@ import { useAllowance } from "@/hooks/useAllowance";
 import { useEscrowActions } from "@/hooks/useEscrowActions";
 import { useProtocolFee } from "@/hooks/useProtocolFee";
 import { useMerchantAvatars } from "@/hooks/useMerchantAvatars";
+import { useMerchantApprovals } from "@/hooks/useMerchantApprovals";
 import { useUsernameOf } from "@/hooks/useUsernameRegistry";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { notify } from "@/lib/notify";
@@ -66,6 +67,9 @@ export default function OfferDetailPage() {
   // maker fee on top of the trade amount. The buyer (taker) never pays anything extra.
   const isDepositor = offer?.side === OfferSide.MerchantBuys;
   const isOwnOffer = !!offer && !!address && offer.merchant.toLowerCase() === address.toLowerCase();
+  // Buy and Sell (Accept) are off while the merchant is not currently approved. Unknown read = not restricted.
+  const merchantApprovals = useMerchantApprovals([offer?.merchant]);
+  const merchantRestricted = !!offer && merchantApprovals[offer.merchant.toLowerCase()] === false;
   const decimals = offer ? TOKENS[offer.tokenSymbol].decimals : 6;
   const numericAmount = Number(amount) || 0;
   const amountUnits = offer && amount ? (() => {
@@ -97,7 +101,7 @@ export default function OfferDetailPage() {
     (!isDepositor || totalDebitIfDepositor <= (balances[offer.tokenSymbol] ?? 0));
 
   async function handleAccept() {
-    if (!offer || !valid || isOwnOffer) return;
+    if (!offer || !valid || isOwnOffer || merchantRestricted) return;
 
     if (needsApproval) {
       const approved = await approveToken(offer.tokenSymbol, depositTotalUnits);
@@ -200,9 +204,11 @@ export default function OfferDetailPage() {
 
       {error && <p className="text-sm text-danger text-center">{error}</p>}
 
-      <button onClick={handleAccept} disabled={isOwnOffer || !valid || busy || !address} className="btn-vlite-primary w-full">
+      <button onClick={handleAccept} disabled={isOwnOffer || merchantRestricted || !valid || busy || !address} className="btn-vlite-primary w-full">
         {isOwnOffer
           ? "This is your offer"
+          : merchantRestricted
+          ? "Merchant restricted"
           : !address
           ? "Connect wallet to trade"
           : busy
