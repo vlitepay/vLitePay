@@ -22,7 +22,7 @@ const ROWS = [
     src: "/marketing/send.webp",
     alt: "Sending stablecoins in the vLitePay app",
     title: "Send",
-    blurb: "Pay @name or a wallet. Same chain, or move USDC across chains with CCTP. If they have a username, they get it in the app — no long address.",
+    blurb: "Pay @name or a wallet. Same chain, or USDC to another chain. A username lands in the app. You do not paste the long address.",
     Icon: Send,
   },
   {
@@ -30,7 +30,7 @@ const ROWS = [
     src: "/marketing/p2p.webp",
     alt: "P2P trading in the vLitePay app",
     title: "P2P",
-    blurb: "Buy and sell local cash with merchants. Crypto sits in escrow until you release. Every trade has a ref, a timer, ratings, and a dispute path if something goes wrong.",
+    blurb: "Buy and sell local cash with merchants. Crypto stays locked until you release. Each trade has a ref, a timer, and ratings. Open a dispute if it goes wrong.",
     Icon: EscrowIcon,
   },
   {
@@ -38,7 +38,7 @@ const ROWS = [
     src: "/marketing/merchant.webp",
     alt: "Topping up airtime and bills in the vLitePay app",
     title: "Top Up",
-    blurb: "Airtime, data, TV, and electricity from your existing USDC or EURC balance. You pick the country and the biller; the bill is paid in local currency.",
+    blurb: "Airtime and data from the USDC or EURC you already hold. Pick the country and the network.",
     Icon: Smartphone,
   },
   {
@@ -50,7 +50,7 @@ const ROWS = [
   {
     id: "earn",
     title: "Earn",
-    blurb: "Optional USDC vaults. Withdraw to the same wallet when you want. Yield can move — it is not guaranteed.",
+    blurb: "Optional USDC vaults. Withdraw back to the same wallet. The rate can change. It is not guaranteed.",
     Icon: VaultIcon,
   },
 ] as const;
