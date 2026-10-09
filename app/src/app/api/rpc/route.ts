@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { arcRpcUrlServer } from "@/lib/arc-rpc";
 
 /**
  * POST /api/rpc
@@ -7,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
  * that RPC doesn't reliably send CORS headers for direct browser requests
  * (see the comment on `arcTestnet` in lib/constants.ts — it's already known
  * to rate-limit/misbehave under browser-side polling). Rather than have
- * every client in the app hit https://rpc.testnet.arc.network directly and
+ * every client in the app hit the public RPC directly (ARC_RPC_URL) and
  * risk a CORS failure, wagmi's transport (see lib/constants.ts) points at
  * this same-origin route instead — the actual request happens server-side,
  * where CORS doesn't apply, and we just forward the response verbatim.
@@ -16,7 +17,7 @@ import { NextRequest, NextResponse } from "next/server";
  * payload. Safe to expose publicly — it's exactly as sensitive as calling
  * the public RPC directly (which is already unauthenticated).
  */
-const ARC_RPC_URL = process.env.ARC_RPC_URL || process.env.NEXT_PUBLIC_ARC_RPC_URL || "https://rpc.testnet.arc.network";
+const ARC_RPC_URL = arcRpcUrlServer();
 
 export async function POST(req: NextRequest) {
   const body = await req.text();

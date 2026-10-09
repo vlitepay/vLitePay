@@ -1,5 +1,6 @@
 import "server-only";
 import { createPublicClient, http } from "viem";
+import { arcRpcUrlServer } from "@/lib/arc-rpc";
 import { arcTestnet, CONTRACTS } from "@/lib/constants";
 import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
 
@@ -21,8 +22,7 @@ import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
  * and "couldn't verify" the same way: deny access.
  */
 
-const ARC_RPC_URL =
-  process.env.ARC_RPC_URL || process.env.NEXT_PUBLIC_ARC_RPC_URL || "https://rpc.testnet.arc.network";
+const ARC_RPC_URL = arcRpcUrlServer();
 
 const publicClient = createPublicClient({
   chain: arcTestnet,

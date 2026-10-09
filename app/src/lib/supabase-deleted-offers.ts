@@ -1,5 +1,6 @@
 import "server-only";
 import { createPublicClient, http, isAddress } from "viem";
+import { arcRpcUrlServer } from "@/lib/arc-rpc";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { arcTestnet, CONTRACTS } from "@/lib/constants";
@@ -14,8 +15,7 @@ import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
  * untyped escape hatch as lib/supabase-indexer.ts.
  */
 
-const ARC_RPC_URL =
-  process.env.ARC_RPC_URL || process.env.NEXT_PUBLIC_ARC_RPC_URL || "https://rpc.testnet.arc.network";
+const ARC_RPC_URL = arcRpcUrlServer();
 
 const publicClient = createPublicClient({
   chain: arcTestnet,

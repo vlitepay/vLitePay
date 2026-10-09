@@ -14,6 +14,7 @@ import {
 import { buildAppKitViemAdapter as buildViemAdapter } from "@/lib/appKitSwap";
 import { getCircleSession } from "@/lib/circleSession";
 import { runCircleSdkChallenge } from "@/lib/circleConnector";
+import { ARC_BUSY_MESSAGE, isArcRpcFailure } from "@/lib/arc-rpc";
 import { describeCircleWriteError } from "@/lib/circleErrors";
 
 export interface EarnActionResult {
@@ -46,6 +47,8 @@ function looksLikeRawKitError(message: string): boolean {
 function describeAppKitEarnError(err: unknown, action: "deposit" | "withdraw"): string {
   const fallback = action === "deposit" ? "Deposit couldn't be completed." : "Withdrawal couldn't be completed.";
   const message = err instanceof Error ? err.message : String(err ?? "");
+  // An RPC failure (incl. a failed decimals() read, even on Arc USDC's own address) is never a token problem — show the friendly line only.
+  if (isArcRpcFailure(message)) return ARC_BUSY_MESSAGE;
   if (looksLikeRawKitError(message)) return fallback;
   return describeCircleWriteError(err, fallback);
 }

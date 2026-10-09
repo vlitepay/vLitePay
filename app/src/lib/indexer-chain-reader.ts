@@ -1,5 +1,6 @@
 import "server-only";
 import { createPublicClient, http } from "viem";
+import { arcRpcUrlServer } from "@/lib/arc-rpc";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { arcTestnet, CONTRACTS, TOKENS, TokenSymbol, OFFER_SCAN_LIMIT, TRADE_SCAN_LIMIT } from "@/lib/constants";
 import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
@@ -28,8 +29,7 @@ import type { OfferRowInput, TradeRowInput, DisputeRowInput, DepositRowInput } f
  * an already-working file for an unrelated feature.
  */
 
-const ARC_RPC_URL =
-  process.env.ARC_RPC_URL || process.env.NEXT_PUBLIC_ARC_RPC_URL || "https://rpc.testnet.arc.network";
+const ARC_RPC_URL = arcRpcUrlServer();
 
 const publicClient = createPublicClient({
   chain: arcTestnet,
@@ -179,7 +179,7 @@ export async function readDisputesFromChain(): Promise<DisputeRowInput[]> {
 const DEFAULT_LOG_SCAN_BLOCKS = 50_000n;
 
 /**
- * Arc's public testnet RPC (rpc.testnet.arc.network) is strict: wide
+ * Arc's public testnet RPC is strict: wide
  * eth_getLogs ranges are rejected and it rate-limits hard. So the log scan
  * walks FIXED 10-block windows (also Alchemy's free-tier eth_getLogs cap),
  * one event per request (never an OR'd multi-event topics[0] filter). There

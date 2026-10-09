@@ -2,6 +2,8 @@
 
 import { AppKit } from "@circle-fin/app-kit";
 import { createViemAdapterFromProvider } from "@circle-fin/adapter-viem-v2";
+import { createPublicClient, http } from "viem";
+import { ARC_RPC_URL_CLIENT } from "@/lib/arc-rpc";
 import type { AppKitSwapToken } from "@/lib/constants";
 
 /**
@@ -81,7 +83,13 @@ export interface AppKitSwapResult {
  * methods, not the full surface App Kit's viem adapter needs.
  */
 export async function buildAppKitViemAdapter(provider: unknown) {
-  return createViemAdapterFromProvider({ provider: provider as any });
+  // The kit's own reads (decimals(), allowances, quotes' on-chain checks) go through this public client, so they use
+  // NEXT_PUBLIC_ARC_RPC_URL instead of whatever endpoint the SDK ships with.
+  const options: any = {
+    provider,
+    getPublicClient: ({ chain }: { chain: any }) => createPublicClient({ chain, transport: http(ARC_RPC_URL_CLIENT) }),
+  };
+  return createViemAdapterFromProvider(options);
 }
 
 type AppKitAdapter = Awaited<ReturnType<typeof buildAppKitViemAdapter>>;

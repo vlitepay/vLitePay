@@ -1,5 +1,6 @@
 import "server-only";
 import { createPublicClient, http } from "viem";
+import { arcRpcUrlServer } from "@/lib/arc-rpc";
 import type { Address, Hex } from "viem";
 import { arcTestnet } from "@/lib/constants";
 
@@ -40,8 +41,7 @@ export interface VerifyWalletSignatureResult {
   error?: string;
 }
 
-const ARC_RPC_URL =
-  process.env.ARC_RPC_URL || process.env.NEXT_PUBLIC_ARC_RPC_URL || "https://rpc.testnet.arc.network";
+const ARC_RPC_URL = arcRpcUrlServer();
 
 const publicClient = createPublicClient({
   chain: arcTestnet,

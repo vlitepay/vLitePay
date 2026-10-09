@@ -13,6 +13,7 @@ import {
 } from "@/lib/appKitSwap";
 import { getCircleSession } from "@/lib/circleSession";
 import { runCircleSdkChallenge } from "@/lib/circleConnector";
+import { ARC_BUSY_MESSAGE, isArcRpcFailure } from "@/lib/arc-rpc";
 import { describeCircleWriteError } from "@/lib/circleErrors";
 
 /**
@@ -31,6 +32,8 @@ export function useAppKitSwapAvailability() {
 }
 
 function describeAppKitSwapError(err: unknown): string {
+  // An RPC failure (incl. a failed decimals() read, even on Arc USDC's own address) is never a token problem — show the friendly line only.
+  if (isArcRpcFailure(err instanceof Error ? err.message : String(err ?? ""))) return ARC_BUSY_MESSAGE;
   const base = describeCircleWriteError(err, "Swap couldn't be completed.");
   const lower = base.toLowerCase();
   if (lower.includes("no route") || lower.includes("liquidity") || lower.includes("insufficient")) {

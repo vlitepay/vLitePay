@@ -49,7 +49,7 @@ export const EVIDENCE_UPLOAD_LIMITS = {
  * request, which avoids that failure mode entirely.
  *
  * The RPC URL below points at our own /api/rpc proxy rather than
- * https://rpc.testnet.arc.network directly — that public endpoint doesn't
+ * the public Arc RPC directly — that public endpoint doesn't
  * reliably send CORS headers for browser requests, which surfaced as
  * intermittent "unknown RPC error" failures specifically on longer-running
  * flows (Circle's PIN-confirm-then-broadcast round trip takes much longer

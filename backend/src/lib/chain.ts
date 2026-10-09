@@ -11,7 +11,7 @@ const arcTestnet = {
   name: "Arc Testnet",
   nativeCurrency: { name: "USD Coin", symbol: "USDC", decimals: 6 },
   rpcUrls: {
-    default: { http: [process.env.ARC_RPC_URL || "https://rpc.testnet.arc.network"] },
+    default: { http: [process.env.ARC_RPC_URL || "https://rpc.testnet.arc.io"] },
   },
 } as const;
 
