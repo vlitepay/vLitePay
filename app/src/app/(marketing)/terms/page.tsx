@@ -14,7 +14,7 @@ const PARAGRAPHS = [
   "Earn is optional. You can withdraw back to the same wallet. The yield can move and is not guaranteed.",
   "The fee shown before you confirm is the fee that applies. A confirmed on-chain transfer cannot be cancelled. A wrong address or wrong username is your loss.",
   "vLitePay can pause an action if a dispute or the law requires it. vLitePay is not liable for merchant fiat that never arrives, a chain halt, or a yield change.",
-  "Contact support@vlitepay.com. Governing law is Nigeria until counsel says otherwise.",
+  "Contact support@vlitepay.com. Governing law is Nigeria.",
 ] as const;
 
 export default function TermsPage() {
