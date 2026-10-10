@@ -96,6 +96,49 @@
   }
 }
 
+/* Marketing feature cards: fade in and rise ~14px once as they enter the viewport (RevealGroup.tsx), then stay put.
+   If scripting is off or motion is reduced, cards are simply shown. */
+.marketing-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.7s ease-out, transform 0.7s ease-out;
+}
+.marketing-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+@media (scripting: none) {
+  .marketing-reveal { opacity: 1; transform: none; transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marketing-reveal { opacity: 1; transform: none; transition: none; }
+}
+
+/* Marketing page only: the same cyan→lilac wash the body carries, as its own fixed layer so it can drift slowly
+   (26s, one smooth eased pass back and forth — no bounce, no colour change) without touching the shared body
+   background. Same stops per theme as body / .dark body, so at rest it looks exactly as before. */
+@keyframes marketing-wash-drift {
+  from { transform: translate3d(-4%, -3%, 0); }
+  to { transform: translate3d(4%, 3%, 0); }
+}
+
+@layer components {
+  .marketing-wash-drift {
+    @apply bg-surface-light dark:bg-surface-dark;
+    background-image: radial-gradient(at 20% 0%, rgba(34, 211, 238, 0.28) 0px, transparent 50%),
+      radial-gradient(at 80% 100%, rgba(124, 58, 237, 0.32) 0px, transparent 50%);
+    animation: marketing-wash-drift 26s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  .dark .marketing-wash-drift {
+    background-image: radial-gradient(at 20% 0%, rgba(34, 211, 238, 0.18) 0px, transparent 50%),
+      radial-gradient(at 80% 100%, rgba(124, 58, 237, 0.2) 0px, transparent 50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marketing-wash-drift { animation: none; will-change: auto; }
+}
+
 @layer components {
   /* Glassmorphism surface used for card-level panels app-wide (Transfer/
      Swap/Send, Top Up, P2P offer/rate, Profile, receipts, trade panels,

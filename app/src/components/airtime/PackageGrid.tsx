@@ -71,10 +71,33 @@ export function PackageGrid({
     return localAmount != null ? formatLocalAmount(localAmount, localCode as string) : `$${usdAmount}`;
   }
 
+  // RANGE operators with local pricing: the user types LOCAL currency (naira). The parent still works in USD (the
+  // purchase is sent as USD, unchanged), so the typed amount is converted here with the operator's own rate.
+  const localPerUsd =
+    operator.fx?.rate ?? (operator.localMaxAmount && operator.maxAmount ? operator.localMaxAmount / operator.maxAmount : null);
+  const localEntry = supportsCustomAmount && hasLocalPricing && !!localPerUsd && localPerUsd > 0;
+  const localMin = operator.localMinAmount ?? (operator.minAmount != null && localPerUsd ? operator.minAmount * localPerUsd : null);
+  const localMax = operator.localMaxAmount ?? (operator.maxAmount != null && localPerUsd ? operator.maxAmount * localPerUsd : null);
+  const typedLocal = Number(customValue);
+  const outOfLimits =
+    localEntry && typedLocal > 0 && ((localMin != null && typedLocal < localMin) || (localMax != null && typedLocal > localMax));
+
   function handleCustomChange(v: string) {
     setCustomValue(v);
     const num = Number(v);
-    onSelect(num > 0 ? num : null);
+    if (!localEntry) {
+      onSelect(num > 0 ? num : null);
+      return;
+    }
+    // Outside the operator's local limits there is no valid amount yet.
+    if (!(num > 0) || (localMin != null && num < localMin) || (localMax != null && num > localMax)) {
+      onSelect(null);
+      return;
+    }
+    let usd = Math.round((num / (localPerUsd as number)) * 100) / 100;
+    if (operator?.minAmount != null) usd = Math.max(usd, operator.minAmount);
+    if (operator?.maxAmount != null) usd = Math.min(usd, operator.maxAmount);
+    onSelect(usd > 0 ? usd : null);
   }
 
   return (
@@ -126,7 +149,15 @@ export function PackageGrid({
             type="number"
             value={customValue}
             onChange={(e) => handleCustomChange(e.target.value)}
-            placeholder={operator.minAmount && operator.maxAmount ? `${operator.minAmount} – ${operator.maxAmount}` : "Enter amount"}
+            placeholder={
+              localEntry
+                ? localMin != null && localMax != null
+                  ? `${formatLocalAmount(localMin, localCode)} – ${formatLocalAmount(localMax, localCode)}`
+                  : "Enter amount"
+                : operator.minAmount && operator.maxAmount
+                  ? `${operator.minAmount} – ${operator.maxAmount}`
+                  : "Enter amount"
+            }
             className="w-full stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
           />
           {(operator.minAmount || operator.maxAmount) && (
@@ -134,6 +165,18 @@ export function PackageGrid({
               Limits: {localPriceFor(operator.minAmount ?? 0, operator.localMinAmount)}
               {" – "}
               {operator.maxAmount != null ? localPriceFor(operator.maxAmount, operator.localMaxAmount) : "—"}
+            </p>
+          )}
+          {outOfLimits && (
+            <p className="text-[11px] text-danger mt-1">
+              Enter an amount between {localMin != null ? formatLocalAmount(localMin, localCode) : "—"} and{" "}
+              {localMax != null ? formatLocalAmount(localMax, localCode) : "—"}.
+            </p>
+          )}
+          {/* The USDC (or EURC) the purchase will debit, fee included — shown under the field, never inside it. */}
+          {localEntry && selectedAmount != null && selectedAmount > 0 && (
+            <p className="text-[11px] text-ink-muted mt-1 stat-mono">
+              You pay about {formatTokenAmount(tokenTotalFor(selectedAmount, tokenPrice, feeBps), token)} {token}
             </p>
           )}
         </div>

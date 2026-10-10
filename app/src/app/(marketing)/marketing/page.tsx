@@ -30,7 +30,7 @@ import type { TokenSymbol } from "@/lib/constants";
  */
 export const metadata: Metadata = {
   title: "vLitePay — Your money. Local rails. One wallet.",
-  description: "Pay a username. Trade USDC for local cash in escrow. Top up airtime and bills from the same balance.",
+  description: "Pay a username. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.",
 };
 
 // Same defaults as store/useSupportConfigStore.ts (support@vlitepay.com,
@@ -61,7 +61,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What does a top-up need?",
-    a: "The phone number and the network. vLitePay does not keep a bank account.",
+    a: "The phone number and the network. A gift card will need the product and where it should be delivered. vLitePay does not keep a bank account.",
   },
   {
     q: "Can the rate on Earn change?",
@@ -98,6 +98,9 @@ const SOCIAL_LINKS = [
 export default function MarketingLandingPage() {
   return (
     <>
+      {/* Page-wide cyan→lilac wash, drifting slowly (static under reduced motion) — see .marketing-wash-drift in globals.css */}
+      <div aria-hidden className="marketing-wash-drift pointer-events-none fixed inset-[-20%] -z-10" />
+
       {/* 1. Hero — full-bleed photo, dark veil so the type reads. Token row stays below, outside this photo. */}
       <section className="relative w-full h-[75vh] min-h-[520px] overflow-hidden">
         <Image src="/marketing/move.webp" alt="" fill priority sizes="100vw" className="object-cover" />
@@ -120,7 +123,7 @@ export default function MarketingLandingPage() {
               ))}
             </p>
             <p className="text-base md:text-lg text-white/80">
-              Pay a username. Trade USDC for local cash in escrow. Top up airtime and bills from the same balance.
+              Pay a username. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.
             </p>
           </div>
 
@@ -150,10 +153,11 @@ export default function MarketingLandingPage() {
         <section className="glass-panel p-6 flex items-center gap-4">
           <LocalCashIcon size={28} className="text-vlite-cyan shrink-0" />
           <p className="text-sm md:text-base text-ink-muted">
-            Bank payout and Onramp{" "}
+            Bank cash-out —{" "}
             <span className="ml-1 inline-flex items-center rounded-full bg-white/40 dark:bg-white/5 px-2 py-0.5 align-middle text-xs font-semibold text-ink-muted">
               Coming
             </span>
+            .
           </p>
         </section>
 
@@ -161,7 +165,9 @@ export default function MarketingLandingPage() {
         <section id="about" className="scroll-mt-8 space-y-3">
           <h2 className="font-display text-2xl font-semibold">About</h2>
           <p className="text-sm md:text-base text-ink-muted">
-            vLitePay is a non-custodial wallet for USDC, EURC, and cirBTC. Pay a username, trade local cash in escrow, and buy airtime and data from the same balance. Bank payout and on-ramp are not live. vLitePay does not hold the funds and is not a bank.
+            vLitePay is a non-custodial wallet for USDC, EURC, and cirBTC. Pay a username, trade local cash in escrow,
+            and buy airtime, data, and bills from the same balance. Gift cards are next. Bank payout and on-ramp are
+            not live. vLitePay does not hold the funds and is not a bank.
           </p>
         </section>
 
@@ -186,7 +192,8 @@ export default function MarketingLandingPage() {
         {/* 7. Trust */}
         <section className="text-center max-w-lg mx-auto">
           <p className="text-sm text-ink-muted">
-            vLitePay is a technology platform, not a bank. You hold the wallet.
+            vLitePay is a technology platform, not a bank. Funds move on public stablecoin rails. You stay in control
+            of your wallet.
           </p>
         </section>
       </main>
