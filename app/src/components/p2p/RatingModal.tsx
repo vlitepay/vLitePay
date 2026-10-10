@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Star, PartyPopper } from "lucide-react";
 import confetti from "canvas-confetti";
 import { useEscrowActions } from "@/hooks/useEscrowActions";
-import { VLiteLogo } from "@/components/VLiteLogo";
+import { BrandMark } from "@/components/BrandMark";
 import { VLiteWordmark } from "@/components/VLiteWordmark";
 import { notify } from "@/lib/notify";
 
@@ -77,7 +77,7 @@ export function RatingModal({
           <div className="vlite-halo -top-16 left-1/2 -translate-x-1/2 h-40 w-40 rounded-full" aria-hidden />
 
           <div className="relative flex flex-col items-center gap-2">
-            <VLiteLogo size={48} withHalo />
+            <BrandMark size={48} withHalo />
             <VLiteWordmark size="text-lg" />
             <div className="flex items-center gap-1.5 text-success font-semibold mt-1">
               <PartyPopper size={18} />

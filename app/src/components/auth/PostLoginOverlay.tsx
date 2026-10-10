@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { BrandMark } from "@/components/BrandMark";
 
 /**
  * True while the post-login "Loading…" + 2FA overlay is up. Read by the
@@ -47,7 +47,7 @@ export function PostLoginOverlay({ ready, onDone }: { ready: boolean; onDone: ()
       aria-live="polite"
       className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 px-8 text-center bg-surface-light dark:bg-surface-dark"
     >
-      <Loader2 size={28} className="animate-spin text-vlite-purple dark:text-vlite-cyan" />
+      <BrandMark size={64} withHalo />
       <p className="select-text text-sm font-semibold text-vlite-purple dark:text-vlite-cyan">Loading…</p>
       <p className="select-text text-xs text-vlite-purple dark:text-vlite-cyan max-w-[240px]">
         We recommend turning on 2FA for your email to keep your account secure.

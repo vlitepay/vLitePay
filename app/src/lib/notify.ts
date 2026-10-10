@@ -1,10 +1,11 @@
-import { useNotificationStore, NotificationCategory } from "@/store/useNotificationStore";
+import { useNotificationStore, NotificationCategory, StoredReceipt } from "@/store/useNotificationStore";
 
 export interface NotifyInput {
   category: NotificationCategory;
   title: string;
   message: string;
   href?: string;
+  receipt?: StoredReceipt;
 }
 
 /**
@@ -13,8 +14,8 @@ export interface NotifyInput {
  * Always records the notification in-app; additionally fires a native
  * browser push notification if the user has granted permission.
  */
-export function notify({ category, title, message, href }: NotifyInput) {
-  useNotificationStore.getState().add({ category, title, message, href });
+export function notify({ category, title, message, href, receipt }: NotifyInput) {
+  useNotificationStore.getState().add({ category, title, message, href, receipt });
 
   if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
     try {

@@ -94,6 +94,8 @@ export default function OfferDetailPage() {
   const max = offer ? Number(offer.maxAmount) / 10 ** decimals : 0;
   const makerFeeAmount = numericAmount * (makerFeeBps / 10_000);
   const totalDebitIfDepositor = numericAmount + makerFeeAmount;
+  // Over the offer's max: named explicitly, and the button is already off (it requires numericAmount <= max).
+  const aboveMax = !!offer && numericAmount > max;
   const valid =
     offer &&
     numericAmount >= min &&
@@ -202,6 +204,7 @@ export default function OfferDetailPage() {
         </div>
       </div>
 
+      {aboveMax && <p className="text-sm text-danger text-center">Above this offer&apos;s max.</p>}
       {error && <p className="text-sm text-danger text-center">{error}</p>}
 
       <button onClick={handleAccept} disabled={isOwnOffer || merchantRestricted || !valid || busy || !address} className="btn-vlite-primary w-full">

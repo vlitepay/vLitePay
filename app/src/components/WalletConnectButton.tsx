@@ -7,7 +7,7 @@ import { ChevronDown, Copy, Check, ExternalLink, LogOut } from "lucide-react";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { useProfileStore } from "@/store/useProfileStore";
 import { useUsernameOf } from "@/hooks/useUsernameRegistry";
-import { VLiteLogo } from "./VLiteLogo";
+import { BrandMark } from "./BrandMark";
 
 function shortAddress(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
@@ -62,7 +62,7 @@ export function WalletConnectButton() {
             <img src={avatarDataUrl} alt="Avatar" className="h-full w-full object-cover" />
           ) : (
             <span className="h-full w-full bg-vlite-gradient flex items-center justify-center">
-              <VLiteLogo size={16} />
+              <BrandMark size={16} />
             </span>
           )}
         </span>

@@ -6,40 +6,76 @@ import { decodeEventLog } from "viem";
 import { CONTRACTS, TOKENS, TokenSymbol } from "@/lib/constants";
 import { p2pEscrowAbi, erc20AllowanceAbi } from "@/lib/abi/p2pEscrow";
 import { waitForReceiptRobust, ReceiptRevertedError, ReceiptTimeoutError } from "@/lib/waitForReceipt";
-import { describeCircleWriteError } from "@/lib/circleErrors";
+import { CircleSessionExpiredError, looksLikeStaleCircleSessionError } from "@/lib/circleErrors";
 
 /**
- * P2P-specific error cleanup for offer accept / fiat sent / release /
- * cancel / dispute. Runs before falling through to the shared
- * describeCircleWriteError, which only rewrites its own known stale-
- * session/RPC-noise patterns and otherwise returns the underlying
- * message verbatim — for a rejected-in-wallet or reverted contract call,
- * that message is viem's full formatted error (Request Arguments,
- * Contract Call, Docs link, Version), which is exactly what was leaking
- * onto the P2P screens as a raw blob. Scoped to this hook only —
- * circleErrors.ts itself (shared with Send/Swap/Earn) is untouched.
+ * P2P-specific error text for offer accept / fiat sent / release / cancel /
+ * dispute. It decides every message itself and no longer falls through to
+ * the shared describeCircleWriteError (which treats a bare "unauthorized"
+ * or viem's generic "unknown RPC error" as a dead session). For a reverted
+ * contract call the underlying message is viem's full formatted blob
+ * (Request Arguments, Contract Call, Docs link, Version), which is what
+ * used to leak onto the P2P screens — the cases below turn the known ones
+ * into one short line. Scoped to this hook only; circleErrors.ts (shared
+ * with Send/Swap/Earn) is untouched.
  *
- * "Own offer / merchant cannot take" isn't handled here: it's already
- * caught client-side before any transaction is attempted (see
- * app/(app)/p2p/offer/[id]/page.tsx's `isOwnOffer` check, which disables
- * the button and shows "This is your offer") — that existing short line
- * is untouched, and no error ever reaches this catch block for that case.
+ * "Own offer / merchant cannot take" isn't handled here: it's caught
+ * client-side before any transaction (the offer page's `isOwnOffer` check
+ * disables the button and shows "This is your offer").
  */
-function describeP2PActionError(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err ?? "");
-  const lower = message.toLowerCase();
+/** The error plus every `.cause` under it (wagmi/viem wrap the real rejection), bounded in case something cycles. */
+function causeChain(err: unknown, depth = 0): unknown[] {
+  if (err === null || err === undefined || depth > 6) return [];
+  return [err, ...causeChain((err as any)?.cause, depth + 1)];
+}
 
-  if (lower.includes("user rejected") || lower.includes("user denied") || lower.includes("cancelled") || lower.includes("canceled")) {
+function messageOf(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (err && typeof err === "object" && typeof (err as any).message === "string") return (err as any).message;
+  return String(err ?? "");
+}
+
+function describeP2PActionError(err: unknown): string {
+  const chain = causeChain(err);
+  const message = messageOf(err);
+  const text = chain.map(messageOf).join(" | ").toLowerCase();
+
+  if (text.includes("user rejected") || text.includes("user denied") || text.includes("cancelled") || text.includes("canceled")) {
     return "Cancelled.";
   }
-  if (lower.includes("device id") || lower.includes("deviceid") || lower.includes("unauthorized") || lower.includes("session expired")) {
-    return "Session expired. Sign in again.";
-  }
-  if (lower.includes("insufficient funds") || lower.includes("insufficient balance") || lower.includes("transfer amount exceeds")) {
+
+  // "Session expired" only when the Circle session or deviceId is actually dead: the connector's own CircleSessionExpiredError
+  // (thrown only after it already refreshed and retried once), or Circle itself naming the device id / code 155104. A bare
+  // "unauthorized", or viem's generic "unknown RPC error", is NOT proof of that and no longer says so.
+  const sessionDead = chain.some((e) => e instanceof CircleSessionExpiredError) || /device ?id|155104/.test(text);
+  if (sessionDead) return "Session expired. Sign in again.";
+
+  if (text.includes("insufficient funds") || text.includes("insufficient balance") || text.includes("transfer amount exceeds")) {
     return "Not enough balance.";
   }
+  // The contract's own range check (AmountOutOfRange) — above the max or below the min. The offer page names the max case up front.
+  if (text.includes("amountoutofrange")) {
+    return "Amount is outside this offer's limits.";
+  }
+  // A failed token pull on lock. Nobody is asked to re-approve an offer that's already posted — one confirm on the lock is all this
+  // flow asks for — so this stays neutral instead of pointing at an allowance.
+  if (text.includes("allowance")) {
+    return "Couldn't lock this trade. Try again in a moment.";
+  }
+  if (
+    text.includes("unknown rpc error") ||
+    text.includes("internal json-rpc error") ||
+    text.includes("failed to fetch") ||
+    text.includes("networkerror")
+  ) {
+    return "Network busy. Try again.";
+  }
+  // Looks like a stale token but never reached the connector's "session is dead" verdict — don't claim it is.
+  if (looksLikeStaleCircleSessionError(err)) {
+    return "Couldn't complete this step. Try again.";
+  }
 
-  return describeCircleWriteError(err, "Couldn't complete this step.");
+  return message || "Couldn't complete this step.";
 }
 
 /**

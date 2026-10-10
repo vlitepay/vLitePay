@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { ReceiptCardProps } from "@/components/ReceiptCard";
 
 export type NotificationCategory =
   | "p2p_trade"
@@ -10,6 +11,23 @@ export type NotificationCategory =
   | "send"
   | "system";
 
+/** The serializable part of a ReceiptCard — what Profile History needs to reopen the same card later. */
+export type StoredReceipt = Pick<
+  ReceiptCardProps,
+  | "status"
+  | "title"
+  | "subtitle"
+  | "rows"
+  | "explorerUrl"
+  | "explorerLabel"
+  | "secondaryExplorerUrl"
+  | "secondaryExplorerLabel"
+  | "shareTitle"
+  | "shareText"
+  | "shareUrl"
+  | "footerNote"
+>;
+
 export interface VLiteNotification {
   id: string;
   category: NotificationCategory;
@@ -19,6 +37,8 @@ export interface VLiteNotification {
   read: boolean;
   /** Optional in-app route to navigate to when the notification is clicked. */
   href?: string;
+  /** Optional: when present, Profile History can reopen this item's receipt. Absent = no receipt yet. */
+  receipt?: StoredReceipt;
 }
 
 interface NotificationState {

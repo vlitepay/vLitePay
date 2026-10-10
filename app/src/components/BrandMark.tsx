@@ -2,14 +2,10 @@ import Image from "next/image";
 import clsx from "clsx";
 
 /**
- * The new circular premium brand mark (white disc, V + gold star) at
- * public/brand/vlitepay-mark.png. Circle only — no rounded-square frame.
- *
- * Deliberately separate from VLiteLogo.tsx (the old rounded-square /logo.png
- * mark), which stays untouched and keeps serving every other screen that
- * still renders it (AvatarUpload, WalletConnectButton, SplashScreen,
- * RatingModal, DepositPanel) — this component is used only by Header and
- * ConnectScreen for the current brand-refresh scope.
+ * The one vLitePay mark everywhere: the circular premium brand mark (white
+ * disc, V + gold star) at public/brand/vlitepay-mark.png. Circle only — no
+ * rounded-square frame. Header, splash, post-login loading, Deposit QR,
+ * Profile and the rating modal all render this.
  */
 export function BrandMark({
   size = 34,

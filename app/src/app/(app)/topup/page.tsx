@@ -154,6 +154,21 @@ export default function TopUpPage() {
         title: `${purchasedLabel?.mode === "data" ? "Data" : "Airtime"} sent`,
         message: `${purchasedLabel?.operator ?? "Your provider"} confirmed delivery to ${purchasedLabel?.phone ?? "the recipient"}.`,
         href: "/topup",
+        // The success receipt, saved for Profile History (only now that the provider confirmed — never for pending).
+        receipt: purchasedLabel
+          ? {
+              status: "success",
+              title: `${purchasedLabel.mode === "data" ? "Data" : "Airtime"} sent`,
+              subtitle: `${purchasedLabel.operator} confirmed delivery to ${purchasedLabel.phone}.`,
+              rows: [
+                { label: "Phone", value: purchasedLabel.phone, mono: true },
+                { label: "Operator", value: purchasedLabel.operator },
+                { label: purchasedLabel.mode === "data" ? "Package amount" : "Amount", value: `$${purchasedLabel.amount.toFixed(2)}` },
+                ...(purchaseResult.transactionId ? [{ label: "Reloadly transaction", value: purchaseResult.transactionId, mono: true }] : []),
+                { label: "Chain transaction", value: purchaseResult.hash, mono: true },
+              ],
+            }
+          : undefined,
       });
     } else if (receiptStatus === "failed") {
       notify({
@@ -278,6 +293,20 @@ export default function TopUpPage() {
         title: "TV bill paid",
         message: `${tvPurchasedLabel?.biller ?? "Your biller"} confirmed the payment.`,
         href: "/topup",
+        receipt: tvPurchasedLabel
+          ? {
+              status: "success",
+              title: "TV bill paid",
+              subtitle: `${tvPurchasedLabel.biller} confirmed the payment.`,
+              rows: [
+                { label: "Biller", value: tvPurchasedLabel.biller },
+                { label: "Account", value: maskAccountNumber(tvPurchasedLabel.account), mono: true },
+                { label: "Amount", value: formatLocalAmount(tvPurchasedLabel.localAmount, tvPurchasedLabel.localCode) },
+                ...(tvPurchaseResult.transactionId ? [{ label: "Reloadly transaction", value: tvPurchaseResult.transactionId, mono: true }] : []),
+                { label: "Chain transaction", value: tvPurchaseResult.hash, mono: true },
+              ],
+            }
+          : undefined,
       });
     } else if (tvReceiptStatus === "failed") {
       notify({
@@ -403,6 +432,22 @@ export default function TopUpPage() {
         title: "Electricity bill paid",
         message: `${electricityPurchasedLabel?.biller ?? "Your biller"} confirmed the payment.`,
         href: "/topup",
+        receipt: electricityPurchasedLabel
+          ? {
+              status: "success",
+              title: "Electricity bill paid",
+              subtitle: `${electricityPurchasedLabel.biller} confirmed the payment.`,
+              rows: [
+                { label: "Biller", value: electricityPurchasedLabel.biller },
+                { label: "Meter / account", value: maskAccountNumber(electricityPurchasedLabel.account), mono: true },
+                { label: "Amount", value: formatLocalAmount(electricityPurchasedLabel.localAmount, electricityPurchasedLabel.localCode) },
+                ...(electricityPurchaseResult.transactionId
+                  ? [{ label: "Reloadly transaction", value: electricityPurchaseResult.transactionId, mono: true }]
+                  : []),
+                { label: "Chain transaction", value: electricityPurchaseResult.hash, mono: true },
+              ],
+            }
+          : undefined,
       });
     } else if (electricityReceiptStatus === "failed") {
       notify({

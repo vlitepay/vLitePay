@@ -8,7 +8,7 @@ import clsx from "clsx";
 import { TOKENS, TokenSymbol } from "@/lib/constants";
 import { TokenIcon } from "@/components/TokenIcon";
 import { useMyUsername } from "@/hooks/useUsernameRegistry";
-import { VLiteLogo } from "@/components/VLiteLogo";
+import { BrandMark } from "@/components/BrandMark";
 
 export function DepositPanel() {
   const { address } = useAccount();
@@ -87,7 +87,7 @@ export function DepositPanel() {
         <QRCodeSVG value={address} size={200} fgColor="#0B0E1A" bgColor="#FFFFFF" level="M" />
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="bg-white rounded-xl p-1 shadow-lg">
-            <VLiteLogo size={32} />
+            <BrandMark size={32} />
           </div>
         </div>
       </div>

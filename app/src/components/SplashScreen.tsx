@@ -1,12 +1,10 @@
-import { VLiteLogo } from "./VLiteLogo";
-import { VLiteWordmark } from "./VLiteWordmark";
+import { BrandMark } from "./BrandMark";
 
 export function SplashScreen() {
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="flex flex-col items-center gap-4">
-        <VLiteLogo size={72} withHalo />
-        <VLiteWordmark size="text-2xl" />
+        <BrandMark size={72} withHalo />
         <div className="flex gap-1.5 mt-1" aria-label="Loading">
           {[0, 1, 2].map((i) => (
             <span

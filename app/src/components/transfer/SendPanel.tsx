@@ -131,6 +131,23 @@ export function SendPanel() {
           title: `Cross-chain send submitted (CCTP)`,
           message: `${formatTokenAmount(netAmount, token)} ${token} burned on Arc for minting to ${shortRecipient} on ${chainConfig.label}.`,
           href: "/transfer",
+          // The receipt the green card shows, saved for Profile History. It records only what is confirmed at this moment — the
+          // burn on Arc — so there is no "Minting…" text and no mint link (the mint is tracked on the live card, untouched). No fee line.
+          receipt: {
+            status: "success",
+            title: "Sent!",
+            rows: [
+              { label: "To", value: recipientLabel },
+              { label: "Amount", value: `${formatTokenAmount(netAmount, token)} ${token}` },
+              { label: "Destination", value: chainConfig.label },
+              { label: "Status", value: "Confirmed on Arc" },
+            ],
+            explorerUrl: `https://testnet.arcscan.app/tx/${result.hash}`,
+            explorerLabel: "View burn transaction (Arc)",
+            shareTitle: "vLitePay transfer",
+            shareText: `Sent ${formatTokenAmount(netAmount, token)} ${token} to ${recipientLabel} on ${chainConfig.label} via vLitePay`,
+            shareUrl: `https://testnet.arcscan.app/tx/${result.hash}`,
+          },
         });
       }
     } else {
@@ -143,6 +160,21 @@ export function SendPanel() {
           title: "Transfer sent",
           message: `${formatTokenAmount(netAmount, token)} ${token} sent to ${shortRecipient} on Arc.`,
           href: "/transfer",
+          // The receipt this success screen shows, saved so Profile History can reopen it. No fee line.
+          receipt: {
+            status: "success",
+            title: "Sent!",
+            rows: [
+              { label: "To", value: recipientLabel },
+              { label: "Amount", value: `${formatTokenAmount(netAmount, token)} ${token}` },
+              { label: "Status", value: "Confirmed" },
+            ],
+            explorerUrl: `https://testnet.arcscan.app/tx/${hash}`,
+            explorerLabel: "View on Arc Explorer",
+            shareTitle: "vLitePay transfer",
+            shareText: `Sent ${formatTokenAmount(netAmount, token)} ${token} to ${recipientLabel} via vLitePay`,
+            shareUrl: `https://testnet.arcscan.app/tx/${hash}`,
+          },
         });
       }
     }

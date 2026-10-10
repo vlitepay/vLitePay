@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { Camera } from "lucide-react";
 import { useAccount } from "wagmi";
 import { useProfileStore } from "@/store/useProfileStore";
-import { VLiteLogo } from "@/components/VLiteLogo";
+import { BrandMark } from "@/components/BrandMark";
 
 /**
  * Stores the avatar as a data URL in the local profile store for now. Swap
@@ -39,7 +39,7 @@ export function AvatarUpload() {
           <img src={profile.avatarDataUrl} alt="Avatar" className="h-full w-full object-cover" />
         ) : (
           <div className="h-full w-full bg-vlite-gradient flex items-center justify-center">
-            <VLiteLogo size={40} />
+            <BrandMark size={40} />
           </div>
         )}
         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
