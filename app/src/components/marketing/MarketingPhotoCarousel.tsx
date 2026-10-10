@@ -54,8 +54,7 @@ const ROWS = [
   {
     id: "earn",
     title: "Earn",
-    blurb: "Optional USDC vaults. Withdraw back to the same wallet.
-The rate can change. It is not guaranteed.",
+    blurb: "Optional USDC vaults. Withdraw back to the same wallet. The rate can change. It is not guaranteed.",
     Icon: VaultIcon,
   },
 ] as const;
