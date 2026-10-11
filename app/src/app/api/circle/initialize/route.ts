@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { CIRCLE_ALL_BLOCKCHAINS } from "@/lib/constants";
 
 /**
  * POST /api/circle/initialize
@@ -32,8 +33,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  try {
-    const circleRes = await fetch("https://api.circle.com/v1/w3s/user/initialize", {
+  const callInitialize = (blockchains: string[]) =>
+    fetch("https://api.circle.com/v1/w3s/user/initialize", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -43,11 +44,22 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         idempotencyKey: crypto.randomUUID(),
         accountType: "SCA",
-        blockchains: ["ARC-TESTNET"],
+        blockchains,
       }),
     });
 
-    const payload = await circleRes.json().catch(() => null);
+  try {
+    // New users get ARC-TESTNET plus the four added chains (same SCA address) in this one call. If Circle rejects that
+    // set for any reason other than "already initialized" (155106), fall back to the original Arc-only call so a new
+    // user's login can never be blocked by the extra chains.
+    let circleRes = await callInitialize(CIRCLE_ALL_BLOCKCHAINS);
+    let payload = await circleRes.json().catch(() => null);
+
+    if (!circleRes.ok && payload?.code !== 155106) {
+      console.warn("[circle/initialize] multi-chain initialize rejected; retrying Arc-only:", payload?.code, payload?.message);
+      circleRes = await callInitialize(["ARC-TESTNET"]);
+      payload = await circleRes.json().catch(() => null);
+    }
 
     if (!circleRes.ok) {
       // Pass through Circle's error payload as-is (including `code`, e.g.

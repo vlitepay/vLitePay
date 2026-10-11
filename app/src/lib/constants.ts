@@ -176,6 +176,70 @@ export const CCTP_CHAINS = [
 ] as const;
 
 /**
+ * The four chains the Circle SCA wallet is created on in addition to ARC-TESTNET (same address as Arc). Keys match
+ * CCTP_CHAINS above. `usdc` is Circle's published testnet USDC for that chain; RPC defaults are the chains' public
+ * endpoints and can be overridden per chain with the NEXT_PUBLIC_*_RPC_URL vars (see .env.example). Verify both
+ * against Circle's / each chain's docs before relying on them for anything but reads.
+ */
+export const CIRCLE_WALLET_CHAINS = [
+  {
+    key: "base_sepolia",
+    circleBlockchain: "BASE-SEPOLIA",
+    label: "Base Sepolia",
+    chainId: 84532,
+    rpcUrl: process.env.NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL || "https://sepolia.base.org",
+    usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  },
+  {
+    key: "ethereum_sepolia",
+    circleBlockchain: "ETH-SEPOLIA",
+    label: "Ethereum Sepolia",
+    chainId: 11155111,
+    rpcUrl: process.env.NEXT_PUBLIC_ETH_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com",
+    usdc: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+  },
+  {
+    key: "arbitrum_sepolia",
+    circleBlockchain: "ARB-SEPOLIA",
+    label: "Arbitrum Sepolia",
+    chainId: 421614,
+    rpcUrl: process.env.NEXT_PUBLIC_ARB_SEPOLIA_RPC_URL || "https://sepolia-rollup.arbitrum.io/rpc",
+    usdc: "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d",
+  },
+  {
+    key: "avalanche_fuji",
+    circleBlockchain: "AVAX-FUJI",
+    label: "Avalanche Fuji",
+    chainId: 43113,
+    rpcUrl: process.env.NEXT_PUBLIC_AVAX_FUJI_RPC_URL || "https://api.avax-test.network/ext/bc/C/rpc",
+    usdc: "0x5425890298aed601595a70AB815c96711a31Bc65",
+  },
+] as const;
+
+export type CircleWalletChain = (typeof CIRCLE_WALLET_CHAINS)[number];
+
+/** Circle codes for the added chains, in the order they're requested. */
+export const CIRCLE_ADDED_BLOCKCHAINS: string[] = CIRCLE_WALLET_CHAINS.map((c) => c.circleBlockchain);
+
+/** Everything a new user's wallet is created on: Arc first, then the four above. */
+export const CIRCLE_ALL_BLOCKCHAINS: string[] = ["ARC-TESTNET", ...CIRCLE_ADDED_BLOCKCHAINS];
+
+/**
+ * Gas Station policies live in the Circle console, not in this repo, so which chains have one is configuration:
+ * NEXT_PUBLIC_GAS_STATION_CHAINS = comma-separated Circle codes that DO have a policy (e.g. "BASE-SEPOLIA"). Unset =
+ * none known, so every added chain gets the note.
+ */
+export const GAS_NOT_SPONSORED_NOTE = "Gas not sponsored on this chain yet.";
+
+export function gasNoteFor(circleBlockchain: string): string | null {
+  const sponsored = (process.env.NEXT_PUBLIC_GAS_STATION_CHAINS || "")
+    .split(",")
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+  return sponsored.includes(circleBlockchain.toUpperCase()) ? null : GAS_NOT_SPONSORED_NOTE;
+}
+
+/**
  * Fiat currencies enabled at deploy time (see contracts/script/Deploy.s.sol).
  * The contract's `supportedFiatCurrencies` mapping is the source of truth on-chain —
  * this list mirrors it for the UI and can be extended by the owner via the admin

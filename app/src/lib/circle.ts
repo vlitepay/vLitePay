@@ -336,7 +336,9 @@ async function initializeAndCreateWallet(loginResult: EmailLoginResult): Promise
   }
 
   const { wallets } = await walletsRes.json();
-  const wallet = wallets?.[0];
+  // The list can now hold wallets on several chains (same address). The session is the ARC-TESTNET wallet — pick it
+  // explicitly instead of trusting list order; fall back to the first entry as before (single-wallet users).
+  const wallet = wallets?.find((w: any) => w?.blockchain === "ARC-TESTNET") ?? wallets?.[0];
 
   if (!wallet?.address || !wallet?.id) {
     throw new Error("No wallet found for this Circle account yet");

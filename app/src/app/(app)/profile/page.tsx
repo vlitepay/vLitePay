@@ -7,6 +7,7 @@ import { ShieldCheck, ChevronRight, LogIn, LifeBuoy, Save, Loader2, CheckCircle2
 import { motion } from "framer-motion";
 import clsx from "clsx";
 import { useAdminRole } from "@/hooks/useAdminRole";
+import { registerCircleChainTools } from "@/lib/circleAddChains";
 import { useMyUsername } from "@/hooks/useUsernameRegistry";
 import { useProfileStore } from "@/store/useProfileStore";
 import { AvatarUpload } from "@/components/profile/AvatarUpload";
@@ -24,6 +25,11 @@ function shortAddr(addr: string) {
 type ProfileTab = "history" | "settings";
 
 export default function ProfilePage() {
+  // Console-only helper for the one-time multi-chain wallet upgrade (vlitepayChainWallets.check / .add). No UI, nothing automatic.
+  useEffect(() => {
+    registerCircleChainTools();
+  }, []);
+
   const { address, isConnected } = useAccount();
   const { canAccessAdmin } = useAdminRole();
   const { data: username } = useMyUsername();
