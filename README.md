@@ -1,8 +1,7 @@
 # vLitePay
 
-**Borderless P2P Finance, Built for Speed and Trust**
-
-Premium P2P stablecoin dApp on **Arc Testnet**.  
+**Your money. Local rails. One wallet.**
+  
 Send USDC/EURC/cirBTC, trade P2P for local fiat with merchants, top up airtime/data, and move USDC cross-chain via Circle CCTP.
 
 🔗 **Live Demo**: [https://vlitepay.com](https://vlitepay.com)
