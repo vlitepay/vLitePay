@@ -189,6 +189,7 @@ export const CIRCLE_WALLET_CHAINS = [
     chainId: 84532,
     rpcUrl: process.env.NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL || "https://sepolia.base.org",
     usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    explorerTxUrl: "https://sepolia.basescan.org/tx/",
   },
   {
     key: "ethereum_sepolia",
@@ -197,6 +198,7 @@ export const CIRCLE_WALLET_CHAINS = [
     chainId: 11155111,
     rpcUrl: process.env.NEXT_PUBLIC_ETH_SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com",
     usdc: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    explorerTxUrl: "https://sepolia.etherscan.io/tx/",
   },
   {
     key: "arbitrum_sepolia",
@@ -205,6 +207,7 @@ export const CIRCLE_WALLET_CHAINS = [
     chainId: 421614,
     rpcUrl: process.env.NEXT_PUBLIC_ARB_SEPOLIA_RPC_URL || "https://sepolia-rollup.arbitrum.io/rpc",
     usdc: "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d",
+    explorerTxUrl: "https://sepolia.arbiscan.io/tx/",
   },
   {
     key: "avalanche_fuji",
@@ -213,11 +216,16 @@ export const CIRCLE_WALLET_CHAINS = [
     chainId: 43113,
     rpcUrl: process.env.NEXT_PUBLIC_AVAX_FUJI_RPC_URL || "https://api.avax-test.network/ext/bc/C/rpc",
     usdc: "0x5425890298aed601595a70AB815c96711a31Bc65",
+    explorerTxUrl: "https://testnet.snowtrace.io/tx/",
   },
 ] as const;
 
 export type CircleWalletChain = (typeof CIRCLE_WALLET_CHAINS)[number];
 
+/**
+ * IMPORTANT: the wallets on these four chains do NOT share the Arc address — Circle created them as separate SCAs, so
+ * each chain's address comes from the user's Circle wallet list (see hooks/useChainWallets.ts), never from the Arc address.
+ */
 /** Circle codes for the added chains, in the order they're requested. */
 export const CIRCLE_ADDED_BLOCKCHAINS: string[] = CIRCLE_WALLET_CHAINS.map((c) => c.circleBlockchain);
 

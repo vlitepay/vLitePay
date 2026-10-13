@@ -1,0 +1,98 @@
+"use client";
+
+import { encodeFunctionData } from "viem";
+import { runCircleSdkChallenge } from "./circleConnector";
+import { getCircleSession } from "./circleSession";
+import { refreshCircleSessionIfStale } from "./circleTokenRefresh";
+
+const transferAbi = [
+  {
+    type: "function",
+    name: "transfer",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "to", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [{ name: "", type: "bool" }],
+  },
+] as const;
+
+const POLL_MS = 2000;
+const POLL_TIMEOUT_MS = 90_000;
+const SUCCESS = new Set(["COMPLETE", "CONFIRMED"]);
+const FAILURE = new Set(["FAILED", "CANCELLED", "DENIED"]);
+
+async function findLatestTransactionId(userToken: string, walletId: string, submittedAt: number): Promise<string | null> {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    const res = await fetch("/api/circle/transactions", { headers: { "x-user-token": userToken } }).catch(() => null);
+    if (res?.ok) {
+      const body = await res.json().catch(() => null);
+      const match = (body?.transactions ?? []).find((t: any) => {
+        const created = t.createDate ? new Date(t.createDate).getTime() : 0;
+        return (!t.walletId || t.walletId === walletId) && created >= submittedAt - 5_000;
+      });
+      if (match?.id) return match.id;
+    }
+    await new Promise((r) => setTimeout(r, POLL_MS));
+  }
+  return null;
+}
+
+async function pollTxHash(transactionId: string, userToken: string): Promise<`0x${string}`> {
+  const deadline = Date.now() + POLL_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const res = await fetch(`/api/circle/transactions/${transactionId}`, { headers: { "x-user-token": userToken } }).catch(() => null);
+    if (res?.ok) {
+      const body = await res.json().catch(() => null);
+      const state: string | undefined = body?.state;
+      if (state && FAILURE.has(state)) throw new Error(body?.errorReason || `Circle transaction ${state.toLowerCase()}`);
+      if (state && SUCCESS.has(state) && body?.txHash) return body.txHash as `0x${string}`;
+    }
+    await new Promise((r) => setTimeout(r, POLL_MS));
+  }
+  throw new Error("Timed out waiting for the transaction to confirm.");
+}
+
+/**
+ * One USDC transfer from the user's Circle wallet ON A SPECIFIC CHAIN (`walletId` is that chain's wallet — Circle
+ * wallets are chain-bound), via the existing /api/circle/challenge route and the SDK's confirmation step, then waits for
+ * the real tx hash. Standalone copy of the confirm-and-poll steps the Arc connector uses — that connector and Arc Send are
+ * not touched. Throws with Circle's own reason on failure (e.g. INSUFFICIENT_NATIVE_TOKEN when there is no gas).
+ */
+export async function sendUsdcFromChainWallet(args: {
+  walletId: string;
+  usdc: `0x${string}`;
+  to: `0x${string}`;
+  amountUnits: bigint;
+}): Promise<`0x${string}`> {
+  await refreshCircleSessionIfStale();
+  const session = getCircleSession();
+  if (!session) throw new Error("Not signed in with a Circle wallet.");
+
+  const data = encodeFunctionData({ abi: transferAbi, functionName: "transfer", args: [args.to, args.amountUnits] });
+  const submittedAt = Date.now();
+
+  const res = await fetch("/api/circle/challenge", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      method: "eth_sendTransaction",
+      params: [{ to: args.usdc, data, value: "0x0" }],
+      userToken: session.userToken,
+      walletId: args.walletId,
+    }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body?.challengeId) {
+    throw new Error(body?.message || body?.error || "Could not start the transfer.");
+  }
+
+  const result: any = await runCircleSdkChallenge(body.challengeId);
+  const direct = result?.data?.id ?? result?.id ?? result?.data?.transactionId ?? result?.transactionId;
+  const transactionId = direct ?? (await findLatestTransactionId(session.userToken, args.walletId, submittedAt));
+  if (!transactionId) throw new Error("Could not determine which transaction to track.");
+
+  return pollTxHash(transactionId, session.userToken);
+}

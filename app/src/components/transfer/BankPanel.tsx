@@ -3,16 +3,20 @@
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
 import clsx from "clsx";
-import { Info, Landmark, X } from "lucide-react";
+import Image from "next/image";
+import { Info, Loader2, X } from "lucide-react";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
 import { useProfileStore } from "@/store/useProfileStore";
 import { NG_BANKS } from "@/lib/nigerianBanks";
 import { formatTokenAmount } from "@/lib/utils";
+import { BankChainsSection } from "@/components/transfer/BankChainsSection";
+import { ReceiptCard } from "@/components/ReceiptCard";
+import { useBankCashout, type BankCashoutResult } from "@/hooks/useBankCashout";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000";
 
-type BankConfig = { feeBps: number };
+type BankConfig = { feeBps: number; live: boolean };
 
 const inputClass =
   "w-full rounded-xl px-3 py-2 bg-white/60 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan";
@@ -20,20 +24,23 @@ const inputClass =
 /**
  * Bank screen — NGN only, Arc USDC, no chain picker.
  *
- * Right now this is setup + preview only: pick a bank from the list (its
- * code is stored with the account, never shown or typed), type the account
- * number and account name, and Save puts the account on the profile. There
- * is no name enquiry and no bank is called. "Withdraw to bank" is always
- * disabled and the panel always says cash-out is not live — no USDC moves
- * and no payout is created from here.
+ * Pick a saved bank account (its code was stored behind the form when it was saved), enter the NGN amount, and the
+ * screen shows the USDC needed (existing rate + BANK_FEE_BPS). "Withdraw to bank" is the confirm: it runs
+ * useBankCashout — USDC from the user's Arc wallet to the treasury, then the backend verifies that credit on-chain and
+ * only then calls Nomba. The button stays off, and the panel says cash-out is not live, until the backend reports
+ * the Nomba credentials are set (GET /bank/config -> live). The receipt appears only after Nomba accepted the payout.
  *
- * Fee shown comes from the backend's BANK_FEE_BPS (GET /bank/config,
- * default 25; display only — the "live" flag is ignored here). Rate is the
- * app's existing useExchangeRates (NGN per USD x USDC price); when it is
- * only the static fallback, no quote is shown rather than a made-up one.
+ * Fee comes from the backend's BANK_FEE_BPS (default 25); it is off-chain and not the Send fee. Rate is the app's
+ * existing useExchangeRates (NGN per USD x USDC price); when it is only the static fallback, no quote is shown.
  */
 export function BankPanel() {
-  const { address } = useAccount();
+  const { address, connector } = useAccount();
+
+  // Arc = the cash-out card below (default). Other chains = the Circle wallets' per-chain rows. Only Circle sessions
+  // have those wallets, so everyone else just sees the Arc card with no switch.
+  const isCircle = connector?.id === "circle-email";
+  const [view, setView] = useState<"arc" | "chains">("arc");
+  const activeView = isCircle ? view : "arc";
   const { balances } = useTokenBalances();
   const { rates } = useExchangeRates();
 
@@ -44,6 +51,16 @@ export function BankPanel() {
 
   const [config, setConfig] = useState<BankConfig | null>(null);
 
+  const { cashout, busy: cashingOut, error: cashoutError, step: cashoutStep } = useBankCashout();
+  const [payout, setPayout] = useState<{
+    result: BankCashoutResult;
+    ngn: number;
+    bankName: string;
+    accountName: string;
+    accountNumber: string;
+  } | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [bankCode, setBankCode] = useState("");
@@ -53,7 +70,7 @@ export function BankPanel() {
 
   const [ngnAmount, setNgnAmount] = useState("");
 
-  // Fee display only. The backend's "live" flag is deliberately ignored.
+  // Fee for the quote, and whether the backend has the Nomba credentials (live).
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -61,7 +78,7 @@ export function BankPanel() {
         const res = await fetch(`${BACKEND_URL}/bank/config`);
         const data = await res.json().catch(() => null);
         if (cancelled) return;
-        setConfig(res.ok && typeof data?.feeBps === "number" ? { feeBps: data.feeBps } : null);
+        setConfig(res.ok && typeof data?.feeBps === "number" ? { feeBps: data.feeBps, live: data?.live === true } : null);
       } catch {
         if (!cancelled) setConfig(null);
       }
@@ -112,25 +129,111 @@ export function BankPanel() {
   const usdcBalance = balances.USDC ?? 0;
   const insufficient = quote !== null && quote.gross > usdcBalance;
 
+  const live = config?.live === true;
+  // The crypto leg must be a real price too — the server refuses a payout without both legs.
+  const canWithdraw =
+    live && !!address && !!selectedRow && quote !== null && !insufficient && rates.cryptoSource !== "fallback" && !cashingOut;
+
+  async function handleWithdraw() {
+    if (!canWithdraw || !address || !selectedRow || !quote) return;
+    setLocalError(null);
+    if (!selectedRow.bankCode) {
+      setLocalError("This saved account has no bank selected. Remove it and add it again, choosing the bank from the list.");
+      return;
+    }
+    const result = await cashout({
+      ngnAmount: ngn,
+      displayedGrossUsdc: quote.gross,
+      bankCode: selectedRow.bankCode,
+      bankName: selectedRow.bankName,
+      accountNumber: selectedRow.accountNumber,
+      accountName: selectedRow.accountName,
+      wallet: address,
+    });
+    if (result) {
+      setPayout({
+        result,
+        ngn,
+        bankName: selectedRow.bankName,
+        accountName: selectedRow.accountName,
+        accountNumber: selectedRow.accountNumber,
+      });
+    }
+  }
+
+  // Receipt — only after the backend returned Nomba's answer. NGN amount, bank, status, tx hash. No fee line.
+  if (payout) {
+    const { result, ngn: paidNgn, bankName, accountName, accountNumber } = payout;
+    const nombaStatus = (result.nomba as any)?.data?.status;
+    return (
+      <ReceiptCard
+        status={result.status}
+        title={result.status === "success" ? "Paid to your bank" : "Payout processing"}
+        subtitle={result.status === "pending" ? "Nomba accepted the payout and hasn't marked it complete yet." : undefined}
+        rows={[
+          { label: "You received", value: `₦${paidNgn.toLocaleString("en-US", { maximumFractionDigits: 2 })}` },
+          { label: "To", value: accountName },
+          { label: "Bank", value: `${bankName} ····${accountNumber.slice(-4)}` },
+          { label: "Status", value: typeof nombaStatus === "string" ? nombaStatus : result.status === "success" ? "Success" : "Pending" },
+          { label: "Transaction", value: result.hash, mono: true },
+          { label: "Reference", value: result.reference, mono: true },
+        ]}
+        explorerUrl={`https://testnet.arcscan.app/tx/${result.hash}`}
+        explorerLabel="View on Arc Explorer"
+        onDone={() => {
+          setPayout(null);
+          setNgnAmount("");
+        }}
+        doneLabel="Done"
+      />
+    );
+  }
+
   // Same card treatment and gap as the Swap screen: no inset top-edge line.
   const cardClass =
     "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 px-1">
-        <Landmark size={16} className="text-vlite-purple dark:text-vlite-cyan" />
-        <h2 className="text-sm font-semibold">Cash out to bank</h2>
-        <span className="text-xs text-ink-muted">· USDC on Arc</span>
-      </div>
+      {isCircle && (
+        <div className="flex justify-end">
+          <div className="glass-panel-flush rounded-full p-1 flex" role="tablist" aria-label="Bank view">
+            {(
+              [
+                ["arc", "Arc"],
+                ["chains", "Other chains"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={activeView === key}
+                onClick={() => setView(key)}
+                className={clsx(
+                  "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors flex items-center gap-1.5",
+                  activeView === key ? "bg-vlite-navy-light text-white" : "text-ink-muted"
+                )}
+              >
+                {key === "arc" && <Image src="/chains/arc.svg" alt="" width={14} height={14} className="object-contain" />}
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
+      {activeView === "arc" ? (
+      <>
       <div className="flex flex-col gap-4">
       {/* Card 1 — Bank account */}
       <div className={clsx(cardClass, "space-y-4")}>
-      <div className="text-sm flex gap-2 items-start">
-        <Info size={16} className="shrink-0 mt-0.5 text-ink-muted" />
-        <p className="text-ink-muted">Bank cash-out is not live yet.</p>
-      </div>
+      {!live && (
+        <div className="text-sm flex gap-2 items-start">
+          <Info size={16} className="shrink-0 mt-0.5 text-ink-muted" />
+          <p className="text-ink-muted">Bank cash-out is not live yet.</p>
+        </div>
+      )}
 
       {!address && (
         <div className="text-sm flex gap-2 items-start">
@@ -259,9 +362,23 @@ export function BankPanel() {
       </div>
       </div>
 
-      <button disabled className="btn-vlite-primary w-full">
-        Withdraw to bank
+      {(cashoutError || localError) && <p className="text-sm text-danger">{cashoutError || localError}</p>}
+
+      <button onClick={handleWithdraw} disabled={!canWithdraw} className="btn-vlite-primary w-full">
+        {cashingOut ? (
+          <>
+            <Loader2 size={16} className="animate-spin" />
+            {cashoutStep === "paying" ? "Sending USDC…" : cashoutStep === "confirming" ? "Confirming payout…" : "Getting quote…"}
+          </>
+        ) : (
+          "Withdraw to bank"
+        )}
       </button>
+
+      </>
+      ) : (
+        <BankChainsSection bankFeeBps={config?.feeBps} />
+      )}
     </div>
   );
 }

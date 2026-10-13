@@ -1,13 +1,12 @@
 import { Router } from "express";
 import axios from "axios";
 import { isAddress } from "viem";
-import { verifyTopupPayment, TopupVerificationError } from "../lib/chain.js";
+import { verifyTopupPayment, getTreasuryAddress, TopupVerificationError } from "../lib/chain.js";
 import { claimTxHash, redeemTxHash, releaseTxHash } from "../lib/topupGuard.js";
 import {
   getProviderConfig,
-  nameEnquiry,
-  createPayout,
-  getPayoutStatus,
+  getSenderName,
+  createBankTransfer,
   ProviderRejectedError,
 } from "../services/bankProviderClient.js";
 
@@ -25,9 +24,12 @@ export const bankRouter = Router();
  *   Nothing is reported as paid unless the provider says so.
  *
  * Env (backend/.env only — never sent to the browser):
- *   BANK_PROVIDER_BASE_URL, BANK_PROVIDER_API_KEY — both required for "live".
+ *   NOMBA_CLIENT_ID, NOMBA_CLIENT_SECRET, NOMBA_ACCOUNT_ID — all three required for "live" (see services/bankProviderClient.ts).
  *   BANK_FEE_BPS — off-chain bank fee in basis points, default 25. Not the Send fee.
  *   Treasury: TREASURY_ADDRESS, or P2P_ESCROW_ADDRESS's treasury() — the same one airtime uses.
+ *
+ * Failure rules: if USDC has already reached the treasury and the payout can't proceed, it is LOGGED (logPayoutIssue) —
+ * there is no automatic refund. A Nomba failure is shown to the user with Nomba's own reason; it is never reversed here.
  */
 
 const DEFAULT_BANK_FEE_BPS = 25;
@@ -94,24 +96,6 @@ bankRouter.get("/config", (_req, res) => {
   res.json({ feeBps: readFeeBps(), live: getProviderConfig() !== null });
 });
 
-/** POST /bank/enquire { bankCode, accountNumber } -> { enquiryOk, accountName?, error? } */
-bankRouter.post("/enquire", async (req, res) => {
-  if (!getProviderConfig()) {
-    return res.status(503).json({ enquiryOk: false, error: NOT_LIVE });
-  }
-  const bankCode = typeof req.body?.bankCode === "string" ? req.body.bankCode.trim() : "";
-  const accountNumber = typeof req.body?.accountNumber === "string" ? req.body.accountNumber.trim() : "";
-  if (!BANK_CODE_RE.test(bankCode)) {
-    return res.status(400).json({ enquiryOk: false, error: "A valid bank code is required." });
-  }
-  if (!ACCOUNT_RE.test(accountNumber)) {
-    return res.status(400).json({ enquiryOk: false, error: "Account number must be 10 digits." });
-  }
-  const accountName = await nameEnquiry(bankCode, accountNumber);
-  if (accountName) return res.json({ enquiryOk: true, accountName });
-  return res.json({ enquiryOk: false, error: "Account name could not be verified." });
-});
-
 /**
  * POST /bank/quote { ngnAmount } -> { ngnPerUsdc, feeBps, requiredTokenAmount, tokenSymbol }
  * Called BEFORE the user's USDC moves, so a missing rate or a not-live
@@ -130,39 +114,57 @@ bankRouter.post("/quote", async (req, res) => {
   const required = requiredUsdcUnits(ngn, ngnPerUsdc, feeBps);
   if (required === null) return res.status(400).json({ error: "That amount can't be quoted." });
 
-  res.json({ ngnPerUsdc, feeBps, requiredTokenAmount: required.toString(), tokenSymbol: "USDC" });
+  // Where the client must send the USDC — the same treasury the on-chain check below verifies against, so the two can't disagree.
+  let treasury: string;
+  try {
+    treasury = await getTreasuryAddress();
+  } catch {
+    return res.status(503).json({ error: "The treasury address isn't configured, so cash-out can't start." });
+  }
+
+  res.json({ ngnPerUsdc, feeBps, requiredTokenAmount: required.toString(), tokenSymbol: "USDC", treasury });
 });
+
+/** Structured log for "USDC reached the treasury but the payout didn't go through" — the trail for a manual refund/retry. */
+function logPayoutIssue(stage: string, details: Record<string, unknown>) {
+  console.error("[bank/cashout] USDC received, payout not completed", JSON.stringify({ stage, ...details }));
+}
 
 /**
  * POST /bank/cashout
- * Body: { ngnAmount, bankCode, bankName, accountNumber, wallet, vlitePayTxHash }
+ * Body: { ngnAmount, bankCode, bankName, accountNumber, accountName, wallet, vlitePayTxHash }
  *
- * The account name is NOT taken from the request — it is re-read from the
- * provider's name enquiry here and that is what gets paid.
+ * accountName is the one the user saved on the account (typed — there is no name enquiry).
  *
- * Responses: 200 { status: "success" | "pending", reference } — anything
+ * Responses: 200 { status: "success" | "pending", reference, nomba } where `nomba` is Nomba's full response. Anything
  * else is an error and nothing is reported as paid.
  */
 bankRouter.post("/cashout", async (req, res) => {
   if (!getProviderConfig()) return res.status(503).json({ error: NOT_LIVE });
 
-  const { bankCode, accountNumber, wallet, vlitePayTxHash } = req.body ?? {};
+  const { bankCode, bankName, accountNumber, accountName, wallet, vlitePayTxHash } = req.body ?? {};
   const ngn = parseNgn(req.body?.ngnAmount);
   if (
     ngn === null ||
     typeof bankCode !== "string" || !BANK_CODE_RE.test(bankCode.trim()) ||
     typeof accountNumber !== "string" || !ACCOUNT_RE.test(accountNumber.trim()) ||
+    typeof accountName !== "string" || accountName.trim() === "" || accountName.length > 120 ||
     typeof wallet !== "string" || !isAddress(wallet) ||
     typeof vlitePayTxHash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(vlitePayTxHash)
   ) {
-    return res.status(400).json({ error: "ngnAmount, bankCode, accountNumber, wallet and vlitePayTxHash are required and must be valid" });
+    return res.status(400).json({ error: "ngnAmount, bankCode, accountNumber, accountName, wallet and vlitePayTxHash are required and must be valid" });
   }
   const code = bankCode.trim();
   const account = accountNumber.trim();
+  const name = accountName.trim();
+  const logBase = { txHash: vlitePayTxHash, wallet, ngn, bankCode: code, bankName: typeof bankName === "string" ? bankName : undefined };
 
   // 1. What the on-chain transfer must cover, from the SERVER's own rate (never the client's).
   const ngnPerUsdc = await getNgnPerUsdc();
-  if (ngnPerUsdc === null) return res.status(503).json({ error: "The NGN rate is unavailable right now, so this payout can't be processed yet." });
+  if (ngnPerUsdc === null) {
+    logPayoutIssue("rate-unavailable", logBase);
+    return res.status(503).json({ error: "The NGN rate is unavailable right now, so this payout can't be processed yet." });
+  }
   const required = requiredUsdcUnits(ngn, ngnPerUsdc, readFeeBps());
   if (required === null) return res.status(400).json({ error: "That amount can't be processed." });
   const minimum = (required * BigInt(10_000 - RATE_TOLERANCE_BPS)) / 10_000n;
@@ -178,57 +180,55 @@ bankRouter.post("/cashout", async (req, res) => {
     payer = verified.payer;
   } catch (err: any) {
     const message = err instanceof TopupVerificationError ? err.message : "Could not verify payment on-chain";
+    logPayoutIssue("verify-failed", { ...logBase, reason: message });
     return res.status(402).json({ error: message });
   }
   if (payer.toLowerCase() !== wallet.toLowerCase()) {
+    logPayoutIssue("wrong-wallet", { ...logBase, payer });
     return res.status(403).json({ error: "This payment was made from a different wallet." });
   }
 
-  // 3. Account name straight from name enquiry, not from the client.
-  const accountName = await nameEnquiry(code, account);
-  if (!accountName) {
-    return res.status(502).json({ error: "The bank account could not be verified. Nothing has been paid out." });
-  }
-
-  // 4. Reserve the hash before calling the provider so a retried/concurrent request can't pay twice.
+  // 3. Reserve the hash before calling Nomba so a retried/concurrent request can't pay twice.
   if (!claimTxHash(vlitePayTxHash)) {
     return res.status(409).json({ error: "This payment has already been used for a bank cash-out" });
   }
 
-  // Short, traceable id the provider can also use to de-duplicate: "bk" + last 16 hex of the tx hash.
+  // Unique per payout and traceable to the on-chain tx: "bk" + last 16 hex of the tx hash.
   const reference = `bk${vlitePayTxHash.slice(-16)}`;
 
   try {
-    const status = await createPayout({ reference, ngnAmount: ngn, bankCode: code, accountNumber: account, accountName });
+    const { status, response } = await createBankTransfer({
+      amount: ngn,
+      accountNumber: account,
+      accountName: name,
+      bankCode: code,
+      merchantTxRef: reference,
+      senderName: getSenderName(),
+    });
+    // Store the Nomba response: logged here in full, and returned to the app, which keeps it with the receipt.
+    console.info("[bank/cashout] Nomba response", JSON.stringify({ reference, txHash: vlitePayTxHash, status, response }));
+
     if (status === "success" || status === "pending") {
       redeemTxHash(vlitePayTxHash);
-      return res.json({ status, reference });
+      return res.json({ status, reference, nomba: response });
     }
     if (status === "failed") {
-      // Provider says it did not pay — free the claim so the same verified transfer isn't stuck.
+      // Nomba says it did not pay. The USDC stays at the treasury — no automatic reversal. Free the claim so support can retry.
       releaseTxHash(vlitePayTxHash);
-      return res.status(502).json({ error: "The payout provider declined this payout" });
+      logPayoutIssue("nomba-failed", { ...logBase, reference, response });
+      return res.status(502).json({ error: "Nomba did not complete this payout", reference, nomba: response });
     }
     // "unknown": we can't tell whether money moved — keep the claim (no double payout) and surface it.
-    return res.status(502).json({ error: "The payout provider returned an unrecognised status", reference });
+    logPayoutIssue("nomba-unknown-status", { ...logBase, reference, response });
+    return res.status(502).json({ error: "The payout provider returned an unrecognised status", reference, nomba: response });
   } catch (err: any) {
     if (err instanceof ProviderRejectedError) {
       releaseTxHash(vlitePayTxHash);
-      return res.status(502).json({ error: "The payout provider rejected this payout" });
+      logPayoutIssue("nomba-rejected", { ...logBase, reference, reason: err.message, response: err.response });
+      return res.status(502).json({ error: err.message || "Nomba rejected this payout", reference, nomba: err.response });
     }
     // Timeout / 5xx / network: it may have gone through. Keep the claim; never guess.
-    return res.status(502).json({ error: "The payout provider did not confirm this payout", reference });
-  }
-});
-
-/** GET /bank/cashout/status?reference=bk... -> { status } — the provider's own status, for payouts that came back "pending". */
-bankRouter.get("/cashout/status", async (req, res) => {
-  if (!getProviderConfig()) return res.status(503).json({ error: NOT_LIVE });
-  const reference = typeof req.query.reference === "string" ? req.query.reference : "";
-  if (!/^bk[0-9a-fA-F]{16}$/.test(reference)) return res.status(400).json({ error: "A valid reference is required." });
-  try {
-    res.json({ status: await getPayoutStatus(reference) });
-  } catch {
-    res.status(502).json({ error: "Could not fetch the payout status" });
+    logPayoutIssue("nomba-ambiguous", { ...logBase, reference });
+    return res.status(502).json({ error: "Nomba did not confirm this payout", reference });
   }
 });

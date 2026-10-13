@@ -55,7 +55,7 @@ let cachedTreasury: { address: Address; fetchedAt: number } | null = null;
 const TREASURY_CACHE_MS = 60_000;
 
 /** Reads the current treasury payout address straight from the P2PEscrow contract (with a short cache). */
-async function getTreasuryAddress(): Promise<Address> {
+export async function getTreasuryAddress(): Promise<Address> {
   if (process.env.TREASURY_ADDRESS) {
     return getAddress(process.env.TREASURY_ADDRESS);
   }

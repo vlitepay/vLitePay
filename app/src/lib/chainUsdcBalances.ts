@@ -15,15 +15,22 @@ export interface ChainUsdcBalance {
   key: string;
   label: string;
   circleBlockchain: string;
-  /** Formatted USDC (6 decimals), or null when this chain's read failed — a failed read is never shown as 0. */
+  /** This chain's own Circle wallet address (NOT the Arc address), or null if the user has no wallet here. */
+  address: string | null;
+  /** Formatted USDC (6 decimals), or null when the read failed or there is no wallet — a failed read is never shown as 0. */
   balance: string | null;
 }
 
-/** USDC balance of `address` on each added chain, read straight from that chain's RPC. Chains fail independently. */
-export async function readChainUsdcBalances(address: `0x${string}`): Promise<ChainUsdcBalance[]> {
+/**
+ * USDC balance on each added chain, read from that chain's RPC at THAT chain's wallet address (`addressByBlockchain`,
+ * keyed by Circle code, e.g. "BASE-SEPOLIA"). Chains fail independently.
+ */
+export async function readChainUsdcBalances(addressByBlockchain: Record<string, string | undefined>): Promise<ChainUsdcBalance[]> {
   return Promise.all(
     CIRCLE_WALLET_CHAINS.map(async (c): Promise<ChainUsdcBalance> => {
-      const base = { key: c.key, label: c.label, circleBlockchain: c.circleBlockchain };
+      const address = addressByBlockchain[c.circleBlockchain] ?? null;
+      const base = { key: c.key, label: c.label, circleBlockchain: c.circleBlockchain, address };
+      if (!address) return { ...base, balance: null };
       try {
         const client = createPublicClient({
           chain: defineChain({
@@ -34,7 +41,12 @@ export async function readChainUsdcBalances(address: `0x${string}`): Promise<Cha
           }),
           transport: http(c.rpcUrl),
         });
-        const raw = await client.readContract({ address: c.usdc, abi: balanceOfAbi, functionName: "balanceOf", args: [address] });
+        const raw = await client.readContract({
+          address: c.usdc,
+          abi: balanceOfAbi,
+          functionName: "balanceOf",
+          args: [address as `0x${string}`],
+        });
         return { ...base, balance: formatUnits(raw as bigint, 6) };
       } catch {
         return { ...base, balance: null };
