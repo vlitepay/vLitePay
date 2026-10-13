@@ -18,8 +18,8 @@ import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "vLitePay — Borderless P2P Finance",
-  description: "Send stablecoins, trade P2P for local fiat, and top up your phone — powered by USDC.",
+  title: "Your money. Local rails. One wallet.",
+  description: "Pay a username. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.",
   icons: { icon: "/brand/vlitepay-mark.png", apple: "/brand/vlitepay-mark.png" },
   appleWebApp: {
     capable: true,
