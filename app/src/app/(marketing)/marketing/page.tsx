@@ -153,7 +153,7 @@ export default function MarketingLandingPage() {
         <section className="glass-panel p-6 flex items-center gap-4">
           <LocalCashIcon size={28} className="text-vlite-cyan shrink-0" />
           <p className="text-sm md:text-base text-ink-muted">
-            Bank cash-out —{" "}
+            Bank cash-out {" "}
             <span className="ml-1 inline-flex items-center rounded-full bg-white/40 dark:bg-white/5 px-2 py-0.5 align-middle text-xs font-semibold text-ink-muted">
               Coming
             </span>
