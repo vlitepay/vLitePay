@@ -24,7 +24,7 @@ const ROWS = [
     src: "/marketing/send.webp",
     alt: "Sending stablecoins in the vLitePay app",
     title: "Send",
-    blurb: "Pay @name or a wallet. Same chain, or USDC to another chain. A username lands in the app. You do not paste the long address.",
+    blurb: "Pay anyone with just an @username or a wallet address: same chain, or send USDC across chains. Usernames resolve instantly inside the app, so you never have to copy and paste long addresses.",
     Icon: Send,
   },
   {
