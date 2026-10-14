@@ -156,7 +156,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
           <AreaChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
             <defs>
               <linearGradient id="vlitePayAreaFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#22D3EE" stopOpacity={0.45} />
+                <stop offset="0%" stopColor="#22D3EE" stopOpacity={0.3} />
                 <stop offset="100%" stopColor="#7C3AED" stopOpacity={0.02} />
               </linearGradient>
             </defs>
@@ -166,7 +166,9 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
               type="monotone"
               dataKey="valueUsd"
               stroke="#6366F1"
-              strokeWidth={2.5}
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
               fill="url(#vlitePayAreaFill)"
               animationDuration={700}
             />

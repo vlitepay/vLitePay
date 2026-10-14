@@ -6,6 +6,11 @@ import { ShieldCheck, Star } from "lucide-react";
 import { useRecentSettledTrades } from "@/hooks/useRecentSettledTrades";
 import { useUsernameOf } from "@/hooks/useUsernameRegistry";
 
+/** date-fns says "about 1 hour ago" — drop the "about" so it reads "1 hour ago". Nothing else about the wording changes. */
+function relativeTime(ms: number): string {
+  return formatDistanceToNow(ms, { addSuffix: true }).replace(/^about\s+/i, "");
+}
+
 function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
@@ -46,7 +51,7 @@ function ActivityFeedRow({ row, delay }: { row: ActivityRow; delay: number }) {
             <Star size={12} fill="currentColor" /> {row.stars.toFixed(1)}
           </span>
         )}
-        <span>{row.activityAt > 0 ? formatDistanceToNow(row.activityAt * 1000, { addSuffix: true }) : ""}</span>
+        <span>{row.activityAt > 0 ? relativeTime(row.activityAt * 1000) : ""}</span>
       </div>
     </motion.div>
   );
@@ -91,7 +96,13 @@ export function ActivityFeed() {
           <ShieldCheck size={15} className="text-success" />
           Live on vLitePay
         </div>
-        <span className="text-xs text-ink-muted">128 trading now</span>
+        <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+          <span className="relative flex h-2 w-2" aria-hidden>
+            <span className="absolute inline-flex h-full w-full rounded-full bg-success opacity-60 animate-ping motion-reduce:animate-none" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+          </span>
+          trading now
+        </span>
       </div>
 
       {isLoading ? (
