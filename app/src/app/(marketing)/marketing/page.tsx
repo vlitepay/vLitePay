@@ -165,7 +165,7 @@ export default function MarketingLandingPage() {
         <section id="about" className="scroll-mt-8 space-y-3">
           <h2 className="font-display text-2xl font-semibold">About</h2>
           <p className="text-sm md:text-base text-ink-muted">
-            vLitePay is a non-custodial wallet for USDC, EURC, and cirBTC. Pay a username, trade local cash in escrow, and buy airtime and data from the same balance. Bank payout and on-ramp are not live. VLitePay does not hold the funds and is not a bank.
+            vLitePay is a non-custodial wallet for USDC, EURC, and cirBTC. Pay a username, trade local cash in escrow, and buy airtime and data from the same balance. Bank payout and on-ramp are not live. vLitePay does not hold the funds and is not a bank.
           </p>
         </section>
 
@@ -190,7 +190,7 @@ export default function MarketingLandingPage() {
         {/* 7. Trust */}
         <section className="text-center max-w-lg mx-auto">
           <p className="text-sm text-ink-muted">
-            VLitePay is a technology platform, not a bank. You hold the wallet.
+            vLitePay is a technology platform, not a bank. You hold the wallet.
           </p>
         </section>
       </main>
