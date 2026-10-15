@@ -13,33 +13,31 @@ export function usePostLoginOverlayActive() {
   return useContext(PostLoginOverlayContext);
 }
 
-/** Never leave the user stuck behind the overlay if "ready" is somehow never reported. */
-const MAX_VISIBLE_MS = 8000;
+/** If "ready" is somehow never reported, Continue unlocks after this anyway so the user is never stuck behind the overlay. */
+const MAX_WAIT_MS = 8000;
 export const POST_LOGIN_MIN_MS = 1200;
 
 /**
  * Full-screen overlay shown once per browser session right after a Circle
- * email or Google login (never WalletConnect — AuthGate decides). Stays up
- * for at least POST_LOGIN_MIN_MS, and until the wallet session is ready,
- * then calls onDone so Home is revealed. No button.
+ * email or Google login (never WalletConnect — AuthGate decides). Home stays
+ * behind it until the user taps Continue; the button unlocks once the
+ * minimum time has passed and the wallet session is ready (or MAX_WAIT_MS,
+ * as a backstop). Continue calls onDone, which is what lets the Home tour start.
  */
 export function PostLoginOverlay({ ready, onDone }: { ready: boolean; onDone: () => void }) {
   const [minElapsed, setMinElapsed] = useState(false);
+  const [waitedTooLong, setWaitedTooLong] = useState(false);
 
   useEffect(() => {
     const min = setTimeout(() => setMinElapsed(true), POST_LOGIN_MIN_MS);
-    const cap = setTimeout(onDone, MAX_VISIBLE_MS);
+    const cap = setTimeout(() => setWaitedTooLong(true), MAX_WAIT_MS);
     return () => {
       clearTimeout(min);
       clearTimeout(cap);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (minElapsed && ready) onDone();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [minElapsed, ready]);
+  const canContinue = minElapsed && (ready || waitedTooLong);
 
   return (
     <div
@@ -49,8 +47,22 @@ export function PostLoginOverlay({ ready, onDone }: { ready: boolean; onDone: ()
     >
       <BrandMark size={64} withHalo />
       <p className="select-text text-sm font-semibold text-vlite-purple dark:text-vlite-cyan">Loading…</p>
-      <p className="select-text text-xs text-vlite-purple dark:text-vlite-cyan max-w-[240px]">
-        We recommend turning on 2FA for your email to keep your account secure.
+      <p className="select-text text-sm text-vlite-purple dark:text-vlite-cyan max-w-[300px]">
+        We recommend turning on 2FA for your email. Your funds stay in your wallet, but access depends on this login.
+      </p>
+      <button onClick={onDone} disabled={!canContinue} className="btn-vlite-primary w-full max-w-[280px] mt-3">
+        Continue
+      </button>
+      <p className="text-xs text-vlite-purple dark:text-vlite-cyan max-w-[280px]">
+        By continuing, you agree to the vLitePay{" "}
+        <a href="/terms" target="_blank" rel="noreferrer" className="underline font-medium">
+          Terms
+        </a>{" "}
+        and{" "}
+        <a href="/privacy" target="_blank" rel="noreferrer" className="underline font-medium">
+          Privacy Policy
+        </a>
+        .
       </p>
     </div>
   );

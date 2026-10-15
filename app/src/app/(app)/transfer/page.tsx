@@ -3,13 +3,12 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import clsx from "clsx";
-import { SendPanel } from "@/components/transfer/SendPanel";
+import { SendTabBody } from "@/components/transfer/SendTabBody";
 import { SwapPanel } from "@/components/transfer/SwapPanel";
 import { DepositPanel } from "@/components/transfer/DepositPanel";
 import { EarnPanel } from "@/components/transfer/EarnPanel";
 import { BankPanel } from "@/components/transfer/BankPanel";
 import { Landmark } from "lucide-react";
-import { UsernameCard } from "@/components/transfer/UsernameCard";
 
 function TransferTabs() {
   const searchParams = useSearchParams();
@@ -54,10 +53,7 @@ function TransferTabs() {
       </div>
 
       {tab === "send" ? (
-        <>
-          <SendPanel />
-          <UsernameCard />
-        </>
+        <SendTabBody />
       ) : tab === "swap" ? (
         <SwapPanel />
       ) : tab === "deposit" ? (
