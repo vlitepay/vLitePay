@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 import clsx from "clsx";
-import { X } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { isAddress, formatUnits, parseUnits } from "viem";
 import { useReadContract } from "wagmi";
 import { CIRCLE_WALLET_CHAINS, CONTRACTS, GAS_NOT_SPONSORED_NOTE, gasNoteFor } from "@/lib/constants";
@@ -65,10 +67,6 @@ function describeChainSendError(err: unknown): string {
   return message || "Couldn't complete this transfer.";
 }
 
-function shortAddress(address: string) {
-  return `${address.slice(0, 6)}…${address.slice(-4)}`;
-}
-
 function shortHash(hash: string) {
   return `${hash.slice(0, 8)}…${hash.slice(-6)}`;
 }
@@ -86,69 +84,126 @@ function ChainLogo({ chainKey, size }: { chainKey: string; size: number }) {
 }
 
 /**
- * Send tab → "Other chains": USDC on Base / Arbitrum / Ethereum Sepolia and Avalanche Fuji, each at that chain's own Circle
- * wallet address (NOT the Arc address). Tapping a chain opens a simple detail card — chain name, balance, and one
- * "Send external" button — one at a time. Same fee as Arc Send; gas is only ever a warning. Balances and sending only:
- * nothing here relates to bank cash-out.
+ * Send tab → "Other chains": a chain dropdown (same style as the Send tab's destination-chain selector) over Base /
+ * Arbitrum / Ethereum Sepolia and Avalanche Fuji, each at that chain's own Circle wallet address (NOT the Arc address).
+ * The selected chain stays in the trigger (logo, name, USDC balance); picking one shows its Address + Amount form right
+ * under it. Same fee as Arc Send; gas is only ever a warning. Balances and sending only.
  */
 export function OtherChainsPanel() {
   const { isCircle, wallets, balances, loading, refresh } = useChainUsdcBalances();
   const sendFeeBps = useSendFeeBps();
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const triggerWrapRef = useRef<HTMLDivElement>(null);
+  const [menuRect, setMenuRect] = useState<{ top: number; left: number; width: number } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function updateRect() {
+      const rect = triggerWrapRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setMenuRect({ top: rect.bottom + 8, left: rect.left, width: rect.width });
+    }
+    updateRect();
+    window.addEventListener("resize", updateRect);
+    window.addEventListener("scroll", updateRect, true);
+    return () => {
+      window.removeEventListener("resize", updateRect);
+      window.removeEventListener("scroll", updateRect, true);
+    };
+  }, [open]);
 
   // Only Circle sessions have these wallets.
   if (!isCircle) return null;
 
-  const openChain = CIRCLE_WALLET_CHAINS.find((c) => c.key === openKey) ?? null;
+  const selected = CIRCLE_WALLET_CHAINS.find((c) => c.key === selectedKey) ?? null;
+
+  function balanceFor(chain: Chain) {
+    const row = balances.find((b) => b.circleBlockchain === chain.circleBlockchain);
+    const balance = row?.balance ?? null;
+    return loading && !row ? "…" : balance === null ? "—" : Number(balance).toLocaleString("en-US", { maximumFractionDigits: 6 });
+  }
 
   return (
     <div className="space-y-3">
-      <div className="space-y-2">
-        {CIRCLE_WALLET_CHAINS.map((chain) => {
-          const row = balances.find((b) => b.circleBlockchain === chain.circleBlockchain);
-          const wallet = wallets[chain.circleBlockchain];
-          const balance = row?.balance ?? null;
-          const open = openKey === chain.key;
-          return (
-            <button
-              key={chain.key}
-              type="button"
-              onClick={() => setOpenKey(open ? null : chain.key)}
-              aria-expanded={open}
-              className={clsx(
-                rowCardClass,
-                "w-full px-3 py-2.5 flex items-center justify-between gap-3 text-left transition-colors",
-                open && "ring-2 ring-vlite-cyan"
-              )}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <ChainLogo chainKey={chain.key} size={28} />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold truncate">{chain.label}</p>
-                  <p className="text-[11px] text-ink-muted stat-mono truncate">{wallet ? shortAddress(wallet.address) : "No wallet yet"}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <TokenIcon symbol="USDC" size={16} />
-                <span className="stat-mono text-sm font-semibold">
-                  {loading && !row ? "…" : balance === null ? "—" : Number(balance).toLocaleString("en-US", { maximumFractionDigits: 6 })}
+      <div ref={triggerWrapRef} className="relative">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="w-full glass-panel-flush rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 hover:bg-white/60 dark:hover:bg-white/10 transition"
+        >
+          {selected ? (
+            <>
+              <span className="flex items-center gap-2 text-sm font-medium min-w-0">
+                <ChainLogo chainKey={selected.key} size={22} />
+                <span className="truncate">{selected.label}</span>
+              </span>
+              <span className="flex items-center gap-3 shrink-0">
+                <span className="flex items-center gap-1.5">
+                  <TokenIcon symbol="USDC" size={16} />
+                  <span className="stat-mono text-sm font-semibold">{balanceFor(selected)}</span>
                 </span>
-              </div>
-            </button>
-          );
-        })}
+                <ChevronDown size={15} className={clsx("text-ink-muted transition-transform", open && "rotate-180")} />
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-sm text-ink-muted">Select a chain</span>
+              <ChevronDown size={15} className={clsx("text-ink-muted transition-transform", open && "rotate-180")} />
+            </>
+          )}
+        </button>
+
+        {open &&
+          menuRect &&
+          createPortal(
+            <AnimatePresence>
+              <div key="other-chains-backdrop" className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+              <motion.div
+                key="other-chains-menu"
+                initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                transition={{ duration: 0.15 }}
+                style={{ position: "fixed", top: menuRect.top, left: menuRect.left, width: menuRect.width }}
+                className="menu-panel z-50 overflow-hidden py-1"
+              >
+                {CIRCLE_WALLET_CHAINS.map((chain) => (
+                  <button
+                    key={chain.key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedKey(chain.key);
+                      setOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm hover:bg-white/40 dark:hover:bg-white/5 transition"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <ChainLogo chainKey={chain.key} size={22} />
+                      <span className="truncate">{chain.label}</span>
+                    </span>
+                    <span className="flex items-center gap-2 shrink-0">
+                      <span className="stat-mono text-xs text-ink-muted">{balanceFor(chain)}</span>
+                      {chain.key === selectedKey && <Check size={15} className="text-vlite-purple shrink-0" />}
+                    </span>
+                  </button>
+                ))}
+              </motion.div>
+            </AnimatePresence>,
+            document.body
+          )}
       </div>
 
-      {openChain && (
+      {selected && (
         <ChainDetail
-          key={openChain.key}
-          chain={openChain}
-          walletId={wallets[openChain.circleBlockchain]?.id ?? null}
-          address={wallets[openChain.circleBlockchain]?.address ?? null}
-          balance={balances.find((b) => b.circleBlockchain === openChain.circleBlockchain)?.balance ?? null}
+          key={selected.key}
+          chain={selected}
+          walletId={wallets[selected.circleBlockchain]?.id ?? null}
+          address={wallets[selected.circleBlockchain]?.address ?? null}
+          balance={balances.find((b) => b.circleBlockchain === selected.circleBlockchain)?.balance ?? null}
           sendFeeBps={sendFeeBps}
           onSent={refresh}
-          onClose={() => setOpenKey(null)}
         />
       )}
     </div>
@@ -162,7 +217,6 @@ function ChainDetail({
   balance,
   sendFeeBps,
   onSent,
-  onClose,
 }: {
   chain: Chain;
   walletId: string | null;
@@ -170,9 +224,7 @@ function ChainDetail({
   balance: string | null;
   sendFeeBps: number;
   onSent: () => void;
-  onClose: () => void;
 }) {
-  const [sending, setSending] = useState(false); // the Send external form is revealed by the primary button
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
@@ -223,32 +275,7 @@ function ChainDetail({
 
   return (
     <div className={clsx(rowCardClass, "p-3.5 space-y-3")}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <ChainLogo chainKey={chain.key} size={22} />
-          <p className="text-sm font-semibold truncate">{chain.label}</p>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="flex items-center gap-1.5">
-            <TokenIcon symbol="USDC" size={16} />
-            <span className="stat-mono text-sm font-semibold">
-              {balance === null ? "—" : Number(balance).toLocaleString("en-US", { maximumFractionDigits: 6 })}
-            </span>
-          </div>
-          <button onClick={onClose} aria-label="Close" className="p-1 text-ink-muted">
-            <X size={16} />
-          </button>
-        </div>
-      </div>
-
-      {!sending && (
-        <button onClick={() => setSending(true)} className="btn-vlite-primary w-full !py-2 text-sm">
-          Send external
-        </button>
-      )}
-
-      {sending && (
-        <div className="space-y-1.5">
+      <div className="space-y-1.5">
           <input
             value={to}
             onChange={(e) => setTo(e.target.value.trim())}
@@ -276,10 +303,9 @@ function ChainDetail({
             </div>
           )}
           <button onClick={handleSend} disabled={busy || !walletId} className="btn-vlite-primary w-full !py-2 text-sm">
-            {busy ? "Confirming…" : "Confirm send"}
+            {busy ? "Confirming…" : "Send"}
           </button>
         </div>
-      )}
 
       {error && <p className="text-sm text-danger">{error}</p>}
 
@@ -310,7 +336,7 @@ function ChainDetail({
       )}
 
       {/* Warning only — never disables a button. */}
-      {sending && <p className={clsx("text-[11px]", gasNote ? "text-warning" : "text-ink-muted")}>{gasNote ?? "Gas is sponsored on this chain."}</p>}
+      <p className={clsx("text-[11px]", gasNote ? "text-warning" : "text-ink-muted")}>{gasNote ?? "Gas is sponsored on this chain."}</p>
     </div>
   );
 }

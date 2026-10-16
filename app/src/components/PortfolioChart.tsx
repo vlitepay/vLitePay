@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AreaChart, Area, ResponsiveContainer, XAxis, Tooltip } from "recharts";
 import { motion } from "framer-motion";
 import clsx from "clsx";
-import { ArrowDownUp, CreditCard, Eye, EyeOff, Landmark, QrCode, Repeat, Send } from "lucide-react";
+import { ArrowDownUp, CreditCard, Eye, EyeOff, QrCode, Repeat, Send } from "lucide-react";
 import { HomeActionSheet, type SheetTile } from "@/components/HomeActionSheet";
 import { useP2PStore } from "@/store/useP2PStore";
 import { TOKENS, TokenSymbol } from "@/lib/constants";
@@ -58,7 +58,6 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
   const transferTiles: SheetTile[] = [
     { label: "Send", icon: Send, tint: "text-vlite-purple", href: "/transfer?tab=send" },
     { label: "Swap", icon: ArrowDownUp, tint: "text-vlite-purple", href: "/transfer?tab=swap" },
-    { label: "Bank", icon: Landmark, tint: "text-vlite-cyan", href: "/transfer?tab=bank", fullWidth: true },
   ];
 
   const allocation = useMemo(() => {

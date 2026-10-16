@@ -4,7 +4,6 @@ import { BrandMark } from "@/components/BrandMark";
 import { BrandWordmark } from "@/components/BrandWordmark";
 import { TokenIcon } from "@/components/TokenIcon";
 import { MarketingPhotoCarousel } from "@/components/marketing/MarketingPhotoCarousel";
-import { LocalCashIcon } from "@/components/marketing/MarketingIcons";
 import { XIcon, TelegramIcon } from "@/components/marketing/MarketingSocialIcons";
 import { Instagram, Mail } from "lucide-react";
 import type { TokenSymbol } from "@/lib/constants";
@@ -61,13 +60,12 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What does a top-up need?",
-    a: "The phone number and the network. vLitePay does not keep a bank account.",
+    a: "The phone number and the network. A gift card will need the product and where it should be delivered. vLitePay does not keep a bank account.",
   },
   {
     q: "Can the rate on Earn change?",
     a: "Yes. It is optional, and the figure on the card is not a promise.",
   },
-  { q: "Is cash-out to a bank open?", a: "Not yet. The page will say when it is." },
 ];
 
 const FOOTER_COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
@@ -149,23 +147,13 @@ export default function MarketingLandingPage() {
           <MarketingPhotoCarousel />
         </section>
 
-        {/* 4. Ramp — P2P already covers on/off-ramp; direct bank payout and card/bank on-ramp are the only things marked "Coming" */}
-        <section className="glass-panel p-6 flex items-center gap-4">
-          <LocalCashIcon size={28} className="text-vlite-cyan shrink-0" />
-          <p className="text-sm md:text-base text-ink-muted">
-            Bank cash-out {" "}
-            <span className="ml-1 inline-flex items-center rounded-full bg-white/40 dark:bg-white/5 px-2 py-0.5 align-middle text-xs font-semibold text-ink-muted">
-              Coming
-            </span>
-            .
-          </p>
-        </section>
-
         {/* 5. About */}
         <section id="about" className="scroll-mt-8 space-y-3">
           <h2 className="font-display text-2xl font-semibold">About</h2>
           <p className="text-sm md:text-base text-ink-muted">
-            vLitePay is a non-custodial wallet for USDC, EURC, and cirBTC. Pay a username, trade local cash in escrow, and buy airtime and data from the same balance. Bank payout and on-ramp are not live. vLitePay does not hold the funds and is not a bank.
+            vLitePay is a non-custodial wallet for USDC, EURC, and cirBTC. Pay a username, trade local cash in escrow,
+            and buy airtime, data, and bills from the same balance. Gift cards are next. Bank payout and on-ramp are
+            not live. vLitePay does not hold the funds and is not a bank.
           </p>
         </section>
 
@@ -190,7 +178,8 @@ export default function MarketingLandingPage() {
         {/* 7. Trust */}
         <section className="text-center max-w-lg mx-auto">
           <p className="text-sm text-ink-muted">
-            vLitePay is a technology platform, not a bank. You hold the wallet.
+            vLitePay is a technology platform, not a bank. Funds move on public stablecoin rails. You stay in control
+            of your wallet.
           </p>
         </section>
       </main>
