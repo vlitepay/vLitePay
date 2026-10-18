@@ -10,12 +10,12 @@ import { tokenMessengerAbi, CCTP_FINALITY_THRESHOLD, FORWARDING_SERVICE_HOOK_DAT
 import { fetchCctpFeeQuotes, pickBestFeeQuote, CCTP_DOMAIN } from "@/lib/cctp";
 import { useTreasuryAddress } from "./useTreasuryAddress";
 import { waitForReceiptRobust, ReceiptRevertedError, ReceiptTimeoutError } from "@/lib/waitForReceipt";
-import { describeCircleWriteError } from "@/lib/circleErrors";
+import { describeWalletWriteError } from "@/lib/circleErrors";
 
 function describeConfirmError(err: unknown, fallback: string): string {
   if (err instanceof ReceiptRevertedError) return "Transaction reverted on-chain — no funds were moved.";
   if (err instanceof ReceiptTimeoutError) return err.message;
-  return describeCircleWriteError(err, fallback);
+  return describeWalletWriteError(err, fallback);
 }
 
 /**

@@ -1,6 +1,9 @@
 import "server-only";
 import { AppKit } from "@circle-fin/app-kit";
 import { createCircleUserWalletAdapter } from "@circle-fin/adapter-circle-wallets/ucw/server";
+import { createPublicClient, http } from "viem";
+import { arcTestnet } from "@/lib/constants";
+import { arcRpcUrlServer } from "@/lib/arc-rpc";
 import type { AppKitSwapToken } from "@/lib/constants";
 
 /**
@@ -17,6 +20,8 @@ import type { AppKitSwapToken } from "@/lib/constants";
  * + onChallenge. `from: { adapter, chain }` omits `address`; the adapter
  * resolves the wallet address from the userToken itself.
  */
+
+type CircleAdapterParams = Parameters<typeof createCircleUserWalletAdapter>[0];
 
 let kitSingleton: AppKit | null = null;
 function getServerKit(): AppKit {
@@ -37,12 +42,31 @@ export async function buildCircleUserWalletAdapter(params: {
   if (!isAppKitCircleAdapterConfigured()) {
     throw new Error("Circle API key not configured on this environment yet.");
   }
-  return createCircleUserWalletAdapter({
+  const base: CircleAdapterParams = {
     apiKey: process.env.CIRCLE_API_KEY as string,
     userToken: params.userToken,
     chain: "Arc_Testnet",
     onChallenge: params.onChallenge,
-  });
+  };
+
+  // The kit's own on-chain reads (calculateFee, decimals(), allowances) go through this public client. Left alone they
+  // use the SDK's built-in Arc endpoint, which is what fails with RPC_ENDPOINT_ERROR — so pin Arc Testnet to the
+  // configured RPC (ARC_RPC_URL, default https://rpc.testnet.arc.io), with retries and a timeout. Other chains keep
+  // the default transport. Shared by Swap and Earn: both build their Circle-wallet adapter here.
+  const arcRpc = arcRpcUrlServer();
+  const getPublicClient = ({ chain }: { chain: any }) =>
+    createPublicClient({
+      chain,
+      transport: chain?.id === arcTestnet.id ? http(arcRpc, { retryCount: 3, timeout: 15_000 }) : http(),
+    });
+
+  try {
+    return await createCircleUserWalletAdapter({ ...base, getPublicClient } as CircleAdapterParams);
+  } catch (err) {
+    // If this adapter version doesn't accept a custom public client, Swap/Earn must still work as they did before.
+    console.warn("[appKit] adapter rejected getPublicClient; using the SDK's default RPC:", err instanceof Error ? err.message : err);
+    return await createCircleUserWalletAdapter(base);
+  }
 }
 
 type CircleUserWalletAdapter = Awaited<ReturnType<typeof buildCircleUserWalletAdapter>>;

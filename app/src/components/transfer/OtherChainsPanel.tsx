@@ -12,6 +12,7 @@ import { CIRCLE_WALLET_CHAINS, CONTRACTS, GAS_NOT_SPONSORED_NOTE, gasNoteFor } f
 import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
 import { useChainUsdcBalances } from "@/hooks/useChainUsdcBalances";
 import { sendUsdcFromChainWallet } from "@/lib/circleChainSend";
+import { describeWalletWriteError } from "@/lib/circleErrors";
 import { TokenIcon } from "@/components/TokenIcon";
 
 // Treasury for the send fee on these chains: configuration, never a hardcoded address. Referenced literally so Next inlines it.
@@ -63,8 +64,8 @@ function describeChainSendError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err ?? "");
   if (/native[\s_-]*token|insufficient funds|\bgas\b/i.test(message)) return GAS_NOT_SPONSORED_NOTE;
   if (/insufficient[\s_-]*token/i.test(message)) return "Not enough USDC on this chain.";
-  if (/cancel|rejected|denied/i.test(message)) return "Cancelled.";
-  return message || "Couldn't complete this transfer.";
+  // Rejection, stale-session wording and viem's debug dump all go through the one shared mapper.
+  return describeWalletWriteError(err, "Couldn't complete this transfer.");
 }
 
 function shortHash(hash: string) {

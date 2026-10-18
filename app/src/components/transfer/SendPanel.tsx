@@ -253,12 +253,12 @@ export function SendPanel() {
         ? destinationExplorerTxUrl(receipt.destinationDomain, mintInfo.destTxHash)
         : null;
     const cctpStatusLabel =
-      mintInfo?.status === "minted" ? "Minted" : mintInfo?.status === "iris_empty" ? "Minting… (Iris empty)" : "Minting…";
+      mintInfo?.status === "minted" ? "Minted" : mintInfo?.status === "iris_empty" ? "Sent — confirming on destination" : "Minting…";
     const cctpSubtitle =
       mintInfo?.status === "minted"
         ? `Minted on ${receipt.chainLabel}.`
         : mintInfo?.status === "iris_empty"
-          ? `Minting on ${receipt.chainLabel} — Circle hasn't reported this burn's status yet.`
+          ? `Your ${receipt.token} left Arc. Confirming on ${receipt.chainLabel} — this can take a few minutes.`
           : `Minting on ${receipt.chainLabel}.`;
 
     return (

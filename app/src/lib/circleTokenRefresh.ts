@@ -30,21 +30,45 @@ export function isCircleSessionStale(): boolean {
 }
 
 /**
+ * Outcome of a refresh attempt:
+ *  - "ok":        a fresh userToken/encryptionKey/refreshToken triple was saved.
+ *  - "dead":      Circle itself rejected the refresh (4xx other than 408/429 — the refresh token is expired, revoked or
+ *                 missing), or there is no session. The session has been cleared; the person must sign in again.
+ *  - "transient": a network error, timeout, rate limit, 5xx, missing server key or an unexpected response. Nothing says
+ *                 the session is dead, so it is left exactly as it was and the next attempt can still succeed.
+ */
+export type CircleRefreshResult = "ok" | "dead" | "transient";
+
+function isDeadRefreshStatus(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+// Refresh tokens are single-use, so two refreshes at once (the guard's timer + a signing challenge) would have the second
+// one rejected for using an already-spent token and wrongly look "dead". Concurrent callers share one in-flight attempt.
+let inFlightRefresh: Promise<CircleRefreshResult> | null = null;
+
+/**
  * Unconditionally refreshes the current Circle session via
  * POST /api/circle/token/refresh, using the persisted refreshToken +
  * deviceId (see lib/circleSession.ts). On success, persists the NEW
  * userToken/encryptionKey/refreshToken triple and re-authenticates the
  * Circle SDK with the new pair (both handled by setCircleSession).
  *
- * On any failure — network error, Circle rejecting the refresh (e.g. the
- * refresh token itself expired/was revoked), or an unexpected response —
- * the session is cleared entirely rather than left in a half-valid state.
- * Callers must treat a `false` return as "the user needs to sign in
- * again", not retry silently.
+ * Only a genuinely dead refresh token ("dead") clears the session. A transient
+ * failure leaves it untouched and returns "transient" so callers can retry later
+ * instead of signing the person out over a network blip.
  */
-export async function refreshCircleSession(): Promise<boolean> {
+export function refreshCircleSessionDetailed(): Promise<CircleRefreshResult> {
+  if (inFlightRefresh) return inFlightRefresh;
+  inFlightRefresh = doRefresh().finally(() => {
+    inFlightRefresh = null;
+  });
+  return inFlightRefresh;
+}
+
+async function doRefresh(): Promise<CircleRefreshResult> {
   const session = getCircleSession();
-  if (!session) return false;
+  if (!session) return "dead";
 
   try {
     const res = await fetch("/api/circle/token/refresh", {
@@ -58,14 +82,19 @@ export async function refreshCircleSession(): Promise<boolean> {
     });
 
     if (!res.ok) {
-      setCircleSession(null);
-      return false;
+      if (isDeadRefreshStatus(res.status)) {
+        // If another tab/flow already saved a newer token while this was in flight, the session is fine.
+        const current = getCircleSession();
+        if (current && current.refreshToken !== session.refreshToken) return "ok";
+        setCircleSession(null);
+        return "dead";
+      }
+      return "transient";
     }
 
     const { userToken, encryptionKey, refreshToken } = await res.json();
     if (!userToken || !encryptionKey || !refreshToken) {
-      setCircleSession(null);
-      return false;
+      return "transient";
     }
 
     setCircleSession({
@@ -75,22 +104,29 @@ export async function refreshCircleSession(): Promise<boolean> {
       refreshToken,
       issuedAt: Date.now(),
     });
-    return true;
+    return "ok";
   } catch {
-    setCircleSession(null);
-    return false;
+    return "transient";
   }
+}
+
+/** Boolean form: true only when the session was refreshed. A transient failure no longer clears the session. */
+export async function refreshCircleSession(): Promise<boolean> {
+  return (await refreshCircleSessionDetailed()) === "ok";
 }
 
 /**
  * Refreshes only if the persisted session looks stale. Shared by both the
  * app-open timer and the pre-challenge guard so neither refreshes more
- * aggressively than necessary. Returns true if the session is fine as-is
- * or was successfully refreshed; false if there's no session, or a needed
- * refresh failed (session has been cleared in that case).
+ * aggressively than necessary. "ok" if the session is fine as-is or was refreshed.
  */
+export async function refreshCircleSessionIfStaleDetailed(): Promise<CircleRefreshResult> {
+  if (!getCircleSession()) return "dead";
+  if (!isCircleSessionStale()) return "ok";
+  return refreshCircleSessionDetailed();
+}
+
+/** Boolean form of the above: true if the session is fine as-is or was refreshed; false otherwise (no session, dead, or a transient failure). */
 export async function refreshCircleSessionIfStale(): Promise<boolean> {
-  if (!getCircleSession()) return false;
-  if (!isCircleSessionStale()) return true;
-  return refreshCircleSession();
+  return (await refreshCircleSessionIfStaleDetailed()) === "ok";
 }

@@ -6,7 +6,7 @@ import { decodeEventLog } from "viem";
 import { CONTRACTS, TOKENS, TokenSymbol } from "@/lib/constants";
 import { p2pEscrowAbi, erc20AllowanceAbi } from "@/lib/abi/p2pEscrow";
 import { waitForReceiptRobust, ReceiptRevertedError, ReceiptTimeoutError } from "@/lib/waitForReceipt";
-import { CircleSessionExpiredError, looksLikeStaleCircleSessionError } from "@/lib/circleErrors";
+import { CircleSessionExpiredError, looksLikeStaleCircleSessionError, isUserRejection, readableErrorMessage, CANCELLED_MESSAGE } from "@/lib/circleErrors";
 
 /**
  * P2P-specific error text for offer accept / fiat sent / release / cancel /
@@ -40,14 +40,14 @@ function describeP2PActionError(err: unknown): string {
   const message = messageOf(err);
   const text = chain.map(messageOf).join(" | ").toLowerCase();
 
-  if (text.includes("user rejected") || text.includes("user denied") || text.includes("cancelled") || text.includes("canceled")) {
-    return "Cancelled.";
+  if (isUserRejection(err)) {
+    return CANCELLED_MESSAGE;
   }
 
-  // "Session expired" only when the Circle session or deviceId is actually dead: the connector's own CircleSessionExpiredError
-  // (thrown only after it already refreshed and retried once), or Circle itself naming the device id / code 155104. A bare
-  // "unauthorized", or viem's generic "unknown RPC error", is NOT proof of that and no longer says so.
-  const sessionDead = chain.some((e) => e instanceof CircleSessionExpiredError) || /device ?id|155104/.test(text);
+  // "Session expired" only when the Circle session is actually dead: the connector's own CircleSessionExpiredError (thrown only
+  // after it already refreshed and retried once). A deviceId / 155104 / "unauthorized" message, or viem's generic "unknown RPC
+  // error", is NOT proof of that — it reads "Couldn't complete this step. Try again." below instead.
+  const sessionDead = chain.some((e) => e instanceof CircleSessionExpiredError);
   if (sessionDead) return "Session expired. Sign in again.";
 
   if (text.includes("insufficient funds") || text.includes("insufficient balance") || text.includes("transfer amount exceeds")) {
@@ -71,11 +71,11 @@ function describeP2PActionError(err: unknown): string {
     return "Network busy. Try again.";
   }
   // Looks like a stale token but never reached the connector's "session is dead" verdict — don't claim it is.
-  if (looksLikeStaleCircleSessionError(err)) {
+  if (looksLikeStaleCircleSessionError(err) || /device ?id|155104/.test(text)) {
     return "Couldn't complete this step. Try again.";
   }
 
-  return message || "Couldn't complete this step.";
+  return readableErrorMessage(err) || message || "Couldn't complete this step.";
 }
 
 /**

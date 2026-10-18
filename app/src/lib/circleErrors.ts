@@ -94,11 +94,70 @@ function looksLikeGenericRpcNoise(err: unknown): boolean {
  * enough balance", etc.) keeps its own specific message unchanged.
  */
 export function describeCircleWriteError(err: unknown, fallback: string): string {
+  if (isUserRejection(err)) {
+    return CANCELLED_MESSAGE;
+  }
   if (looksLikeStaleCircleSessionError(err)) {
     return "Session expired. Sign in again.";
   }
   if (looksLikeGenericRpcNoise(err)) {
     return "Network busy. Try again.";
   }
-  return errorMessage(err) || fallback;
+  return readableErrorMessage(err) || fallback;
+}
+
+export const CANCELLED_MESSAGE = "Transaction cancelled.";
+
+const USER_REJECTION_PATTERN =
+  /user (rejected|denied|cancel{1,2}ed|closed)|rejected the request|request (was )?rejected|denied transaction signature|action_rejected|userrejectedrequest|signing was cancel{1,2}ed|(cancel{1,2}ed|closed|dismissed) by (the )?user/i;
+
+/**
+ * True when the person declined the signature/transaction/PIN prompt (WalletConnect, injected wallets or Circle). Looks at
+ * the whole `.cause` chain — wagmi/viem wrap the wallet's rejection — and at the EIP-1193 rejection code 4001. Deliberately
+ * NOT a bare "cancelled" match, so a contract revert like "TradeAlreadyCancelled" isn't mistaken for the user backing out.
+ */
+export function isUserRejection(err: unknown): boolean {
+  return collectCauseChain(err).some((e) => {
+    const anyErr = e as Record<string, unknown> | null;
+    if (anyErr && typeof anyErr === "object") {
+      if (anyErr.code === 4001 || anyErr.code === "ACTION_REJECTED") return true;
+      if (anyErr.name === "UserRejectedRequestError") return true;
+    }
+    return USER_REJECTION_PATTERN.test(errorMessage(e));
+  });
+}
+
+/**
+ * errorMessage(), minus viem's debug appendix ("Request Arguments: …", "Details: …", "Version: viem@…"). Prefers viem's
+ * own one-line `shortMessage` from the first error in the chain that has one. Real errors (a revert reason, "not enough
+ * balance") keep their wording — only the dump around it is dropped.
+ */
+export function readableErrorMessage(err: unknown): string {
+  for (const e of collectCauseChain(err)) {
+    const short = (e as Record<string, unknown> | null)?.shortMessage;
+    if (typeof short === "string" && short.trim()) return short.trim();
+  }
+  const message = errorMessage(err);
+  const cut = message.search(/\n\s*(Request Arguments|Raw Call Arguments|Contract Call|Details|Docs|Version):/i);
+  return (cut >= 0 ? message.slice(0, cut) : message).trim();
+}
+
+/**
+ * Same as describeCircleWriteError, but never calls a stale-looking token/device error "session expired": a user
+ * cancelling shows "Transaction cancelled."; "Session expired. Sign in again." appears ONLY for CircleSessionExpiredError (lib/
+ * circleConnector.ts throws it after it has already refreshed and retried once, or the refresh itself failed — i.e. the
+ * session really is gone); any other stale-looking error (deviceId, 155104, "unauthorized", …) reads "Couldn't complete.
+ * Try again." and nothing is signed out. Used by Send, Admin, Username/Merchant and Top Up. Swap/Earn keep
+ * describeCircleWriteError exactly as before.
+ */
+export function describeWalletWriteError(err: unknown, fallback: string): string {
+  if (isUserRejection(err)) return CANCELLED_MESSAGE;
+  if (collectCauseChain(err).some((e) => e instanceof CircleSessionExpiredError)) {
+    return "Session expired. Sign in again.";
+  }
+  if (looksLikeGenericRpcNoise(err)) return "Network busy. Try again.";
+  if (looksLikeStaleCircleSessionError(err) || /device ?id/i.test(collectCauseChain(err).map(errorMessage).join(" | "))) {
+    return "Couldn't complete. Try again.";
+  }
+  return readableErrorMessage(err) || fallback;
 }

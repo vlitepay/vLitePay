@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useAccount, useDisconnect } from "wagmi";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { getCircleSession } from "@/lib/circleSession";
-import { refreshCircleSessionIfStale } from "@/lib/circleTokenRefresh";
+import { refreshCircleSessionIfStaleDetailed } from "@/lib/circleTokenRefresh";
 import { notify } from "@/lib/notify";
 
 /** How often to check whether the Circle session needs refreshing while the app stays open. Independent of CIRCLE_TOKEN_STALE_MS in circleTokenRefresh.ts — this just needs to be frequent enough that the staleness window is never missed by more than a few minutes. */
@@ -37,8 +37,10 @@ export function CircleSessionGuard() {
 
     async function tick() {
       if (!getCircleSession()) return;
-      const ok = await refreshCircleSessionIfStale();
-      if (!ok && !cancelled) {
+      // Sign out only when the session is really gone ("dead"). A transient failure (network blip, 5xx, rate limit) keeps the
+      // session and simply tries again on the next tick.
+      const result = await refreshCircleSessionIfStaleDetailed();
+      if (result === "dead" && !cancelled) {
         clearAuth();
         disconnect();
         notify({

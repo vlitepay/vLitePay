@@ -26,28 +26,18 @@ function normalizeStatus(raw: unknown): ReloadlyPollStatus {
  * `initialStatus` seeds this from the original POST /topups response, so a
  * top-up that Reloadly already resolved synchronously doesn't need to poll
  * at all.
- *
- * `kind` (default "topup") selects which backend status route to poll —
- * "tv" points this at GET /airtime/tv/:transactionId/status, "electricity"
- * at GET /airtime/electricity/:transactionId/status (both the Utility
- * Payments API's transaction endpoint, additive alongside the topups one
- * above). Everything else about this hook — interval, attempt cap, status
- * normalization — is identical for all three; only the URL changes.
  */
 export function useReloadlyStatusPoll(
   transactionId: string | null,
-  initialStatus: string | null,
-  kind: "topup" | "tv" | "electricity" = "topup"
+  initialStatus: string | null
 ) {
   const [status, setStatus] = useState<ReloadlyPollStatus>(normalizeStatus(initialStatus));
   const [polling, setPolling] = useState(false);
   const [operatorTransactionId, setOperatorTransactionId] = useState<string | null>(null);
-  // Reloadly's own human-readable explanation for this transaction (field
-  // name confirmed against Reloadly's Utility Payments docs — a
-  // transaction carries `message`, e.g. "The payment is being
-  // processed..." for PROCESSING, or the biller's own failure reason for
-  // FAILED — not `errorMessage`). Shown on a FAILED receipt alongside the
-  // biller/account/ids, never fabricated if Reloadly didn't send one.
+  // Reloadly's own human-readable explanation for this transaction (its
+  // `message` field, e.g. "The payment is being processed..." for PROCESSING
+  // or the failure reason for FAILED). Shown on a FAILED receipt, never
+  // fabricated if Reloadly didn't send one.
   const [providerMessage, setProviderMessage] = useState<string | null>(null);
   const attemptsRef = useRef(0);
 
@@ -67,12 +57,7 @@ export function useReloadlyStatusPoll(
       attemptsRef.current += 1;
 
       try {
-        const path =
-          kind === "tv"
-            ? `/airtime/tv/${transactionId}/status`
-            : kind === "electricity"
-              ? `/airtime/electricity/${transactionId}/status`
-              : `/airtime/topup/${transactionId}/status`;
+        const path = `/airtime/topup/${transactionId}/status`;
         const res = await fetch(`${BACKEND_URL}${path}`);
         const data = await res.json().catch(() => null);
         if (res.ok && data) {

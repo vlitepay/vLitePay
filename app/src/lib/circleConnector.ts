@@ -2,7 +2,7 @@ import { createConnector } from "wagmi";
 import { arcTestnet } from "./constants";
 import { getCircleSdk } from "./circleSdk";
 import { getCircleSession, setCircleSession } from "./circleSession";
-import { refreshCircleSession, refreshCircleSessionIfStale } from "./circleTokenRefresh";
+import { refreshCircleSessionDetailed, refreshCircleSessionIfStale } from "./circleTokenRefresh";
 import { CircleSessionExpiredError, looksLikeStaleCircleSessionError } from "./circleErrors";
 
 const CHAIN_ID_HEX = `0x${arcTestnet.id.toString(16)}`;
@@ -185,12 +185,12 @@ export async function runCircleSdkChallenge(challengeId: string): Promise<unknow
  * stale/expired session (Circle's error 155104, "unauthorized", or the
  * generic-looking RPC failure that a stale session sometimes shows up as —
  * see lib/circleErrors.ts), this refreshes once more and retries the
- * WHOLE flow (fresh challenge + fresh execute) exactly once. If that retry
- * also fails for a session-related reason, or the refresh itself fails,
- * this throws CircleSessionExpiredError rather than hanging, looping, or
- * asking the user to log out first — Send/top-up/P2P's own catch blocks
- * (via lib/circleErrors.ts's describeCircleWriteError) turn that into
- * "Session expired. Sign in again." A genuine unrelated failure (the user
+ * WHOLE flow (fresh challenge + fresh execute) exactly once. If Circle
+ * itself rejects the refresh (dead refresh token) this throws
+ * CircleSessionExpiredError ("Session expired. Sign in again."). If the
+ * refresh fails only transiently, or the retry still fails, the original
+ * error is rethrown and the session is NOT cleared — the UI's catch blocks
+ * (lib/circleErrors.ts) show "Couldn't complete. Try again." A genuine unrelated failure (the user
  * cancelling the PIN prompt, a real contract revert, an actual network
  * hiccup) is never retried and passes through as-is.
  */
@@ -208,14 +208,20 @@ async function executeCircleChallenge(
   }
 
   async function retryOnceOrGiveUp(cause: unknown): Promise<string> {
+    // The session is only ever cleared when Circle itself rejects the refresh ("dead"). If the refresh couldn't be completed
+    // for a transient reason, or a retry with a freshly refreshed token still fails, the original error is rethrown so the UI
+    // says "Couldn't complete. Try again." and the person stays signed in; a genuinely dead session is caught by the next refresh.
+    const asError = cause instanceof Error ? cause : new Error(String(cause ?? "Circle request failed"));
     if (hasRetried) {
-      setCircleSession(null);
+      throw asError;
+    }
+    const refreshResult = await refreshCircleSessionDetailed();
+    if (refreshResult === "dead") {
       throw new CircleSessionExpiredError();
     }
-    const refreshed = await refreshCircleSession();
     const freshSession = getCircleSession();
-    if (!refreshed || !freshSession) {
-      throw new CircleSessionExpiredError();
+    if (refreshResult === "transient" || !freshSession) {
+      throw asError;
     }
     return executeCircleChallenge(method, params, freshSession, true);
   }
