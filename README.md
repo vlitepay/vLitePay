@@ -184,7 +184,7 @@ notification, username registration, and same-chain/CCTP cross-chain sends. Pers
 
 <<<<<<< HEAD
 =======
-• Merchant email notifications are in progress (indexer).
+• Merchant email notifications are in progress (event/indexer).
 >>>>>>> d77f2a3d8305021c578309a4a330326580c239a6
 
 ---
