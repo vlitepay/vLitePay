@@ -3,7 +3,7 @@ import { arcTestnet } from "./constants";
 import { getCircleSdk } from "./circleSdk";
 import { getCircleSession, setCircleSession } from "./circleSession";
 import { refreshCircleSessionDetailed, refreshCircleSessionIfStale } from "./circleTokenRefresh";
-import { CircleSessionExpiredError, looksLikeStaleCircleSessionError } from "./circleErrors";
+import { CircleSessionExpiredError, looksLikeStaleCircleSessionError, hasHardAuthMarker } from "./circleErrors";
 
 const CHAIN_ID_HEX = `0x${arcTestnet.id.toString(16)}`;
 
@@ -213,6 +213,9 @@ async function executeCircleChallenge(
     // says "Couldn't complete. Try again." and the person stays signed in; a genuinely dead session is caught by the next refresh.
     const asError = cause instanceof Error ? cause : new Error(String(cause ?? "Circle request failed"));
     if (hasRetried) {
+      // The retry ran with a freshly refreshed token. Still refused as unauthorized/invalid → auth really is dead ("Session
+      // expired. Sign in again."); anything else (network, RPC, generic) is rethrown as-is and never reads as an expired session.
+      if (hasHardAuthMarker(asError)) throw new CircleSessionExpiredError();
       throw asError;
     }
     const refreshResult = await refreshCircleSessionDetailed();
@@ -220,22 +223,38 @@ async function executeCircleChallenge(
       throw new CircleSessionExpiredError();
     }
     const freshSession = getCircleSession();
-    if (refreshResult === "transient" || !freshSession) {
+    if (refreshResult === "transient") {
+      // Couldn't reach Circle to refresh — a network problem, not a dead session; the session is left untouched.
+      throw new Error("Network request failed — couldn't refresh your session");
+    }
+    if (!freshSession) {
       throw asError;
     }
     return executeCircleChallenge(method, params, freshSession, true);
   }
 
-  const res = await fetch("/api/circle/challenge", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ method, params, userToken: session.userToken, walletId: session.walletId }),
-  }).catch((err) => {
-    throw toError(err, "Could not reach the server to start Circle signing");
-  });
+  // Starting a challenge signs nothing yet, so a failure here is safe to retry once after a silent refresh. (A failure in the
+  // SDK's execute() step below is NOT retried unless it's an explicit stale-session error — a retry there could double-submit.)
+  let res: Response;
+  try {
+    res = await fetch("/api/circle/challenge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ method, params, userToken: session.userToken, walletId: session.walletId }),
+    });
+  } catch (err) {
+    const networkError = toError(err, "Could not reach the server to start Circle signing");
+    if (!hasRetried) return retryOnceOrGiveUp(networkError);
+    throw networkError;
+  }
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
+    if ([408, 425, 429, 500, 502, 503, 504].includes(res.status)) {
+      const transientError = new Error(`Network request failed (HTTP ${res.status}): ${body?.error || "server unavailable"}`);
+      if (!hasRetried) return retryOnceOrGiveUp(transientError);
+      throw transientError;
+    }
     const challengeError = new Error(body?.error || "Could not create Circle signing challenge");
     if (body?.code === 155104 || looksLikeStaleCircleSessionError(challengeError)) {
       return retryOnceOrGiveUp(challengeError);

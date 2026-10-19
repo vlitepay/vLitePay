@@ -114,8 +114,14 @@ export function OtherChainsPanel() {
     };
   }, [open]);
 
-  // Only Circle sessions have these wallets.
-  if (!isCircle) return null;
+  // Only Circle sessions have these per-chain wallets; other wallets get a short pointer instead of a blank view.
+  if (!isCircle) {
+    return (
+      <div className="glass-panel-flush rounded-xl p-4 text-sm text-ink-muted">
+        Other-chain wallets come with email or Google sign-in. To send USDC to another chain from this wallet, use the Arc tab and pick the destination chain.
+      </div>
+    );
+  }
 
   const selected = CIRCLE_WALLET_CHAINS.find((c) => c.key === selectedKey) ?? null;
 

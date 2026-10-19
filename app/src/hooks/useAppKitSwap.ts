@@ -12,9 +12,20 @@ import {
   AppKitSwapResult,
 } from "@/lib/appKitSwap";
 import { getCircleSession } from "@/lib/circleSession";
+import { ensureFreshCircleSession, refreshBeforeRetry } from "@/lib/circleTokenRefresh";
 import { runCircleSdkChallenge } from "@/lib/circleConnector";
-import { ARC_BUSY_MESSAGE, isArcRpcFailure } from "@/lib/arc-rpc";
-import { describeCircleWriteError } from "@/lib/circleErrors";
+import { isArcRpcFailure } from "@/lib/arc-rpc";
+import {
+  CircleSessionExpiredError,
+  describeWalletWriteError,
+  hasHardAuthMarker,
+  isDeadCircleSession,
+  isRetryableBeforeSigning,
+  isUserRejection,
+  CANCELLED_MESSAGE,
+  NETWORK_BUSY_MESSAGE,
+  SESSION_EXPIRED_MESSAGE,
+} from "@/lib/circleErrors";
 
 /**
  * App Kit Swap is available for any connected wallet now — WalletConnect/
@@ -32,9 +43,12 @@ export function useAppKitSwapAvailability() {
 }
 
 function describeAppKitSwapError(err: unknown): string {
+  // Same order as Send (lib/circleErrors.ts): cancel → dead session → real network/RPC → stale auth → anything else.
+  if (isUserRejection(err)) return CANCELLED_MESSAGE;
+  if (isDeadCircleSession(err)) return SESSION_EXPIRED_MESSAGE;
   // An RPC failure (incl. a failed decimals() read, even on Arc USDC's own address) is never a token problem — show the friendly line only.
-  if (isArcRpcFailure(err instanceof Error ? err.message : String(err ?? ""))) return ARC_BUSY_MESSAGE;
-  const base = describeCircleWriteError(err, "Swap couldn't be completed.");
+  if (!hasHardAuthMarker(err) && isArcRpcFailure(err instanceof Error ? err.message : String(err ?? ""))) return NETWORK_BUSY_MESSAGE;
+  const base = describeWalletWriteError(err, "Swap couldn't be completed.");
   const lower = base.toLowerCase();
   if (lower.includes("no route") || lower.includes("liquidity") || lower.includes("insufficient")) {
     return "No swap route available right now — Arc Testnet liquidity can be thin. Try again shortly.";
@@ -42,8 +56,34 @@ function describeAppKitSwapError(err: unknown): string {
   return base;
 }
 
-/** Consumes /api/swap/execute's streamed NDJSON events, solving each Circle signing challenge as it arrives via the existing SDK flow. */
+/**
+ * Pre-sign: silently refresh a stale Circle session, then start the swap. If the START fails (network/5xx or a stale token)
+ * before any signing challenge reached the person, refresh once more and start it once more. Once a challenge has been handed
+ * over (PIN may be entered), a failure is never auto-retried — that could double-submit.
+ */
 async function runCircleDigitalWalletExecute(body: Record<string, unknown>): Promise<AppKitSwapResult> {
+  await ensureFreshCircleSession();
+  let retried = false;
+  while (true) {
+    let challengeSeen = false;
+    try {
+      // Always send the CURRENT token — a refresh may have replaced the one the caller captured.
+      const userToken = getCircleSession()?.userToken ?? body.userToken;
+      return await runCircleDigitalWalletExecuteOnce({ ...body, userToken }, () => {
+        challengeSeen = true;
+      });
+    } catch (err) {
+      // Refreshed, retried, and Circle still refuses the fresh token as unauthorized/invalid → auth really is dead.
+      if (retried && !challengeSeen && hasHardAuthMarker(err)) throw new CircleSessionExpiredError();
+      if (retried || challengeSeen || !isRetryableBeforeSigning(err)) throw err;
+      retried = true;
+      await refreshBeforeRetry();
+    }
+  }
+}
+
+/** Consumes /api/swap/execute's streamed NDJSON events, solving each Circle signing challenge as it arrives via the existing SDK flow. */
+async function runCircleDigitalWalletExecuteOnce(body: Record<string, unknown>, onChallenge: () => void): Promise<AppKitSwapResult> {
   const res = await fetch("/api/swap/execute", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -52,6 +92,9 @@ async function runCircleDigitalWalletExecute(body: Record<string, unknown>): Pro
 
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => ({}));
+    if ([408, 425, 429, 500, 502, 503, 504].includes(res.status)) {
+      throw new Error(`Network request failed (HTTP ${res.status}): ${data?.error || "server unavailable"}`);
+    }
     throw new Error(data?.error || "Swap couldn't be started.");
   }
 
@@ -77,6 +120,7 @@ async function runCircleDigitalWalletExecute(body: Record<string, unknown>): Pro
         // Same Circle SDK PIN/biometric flow Send/P2P use — not a second
         // OTP UI. Solving it lets App Kit's own server-side polling
         // continue and eventually resolve kit.swap().
+        onChallenge();
         await runCircleSdkChallenge(event.challengeId);
       } else if (event.type === "result") {
         finalResult = event;
@@ -148,7 +192,7 @@ export function useAppKitSwap() {
 
         if (isCircleDigitalWallet) {
           const session = getCircleSession();
-          if (!session) throw new Error("No active Circle session — please sign in again.");
+          if (!session) throw new CircleSessionExpiredError();
           swapResult = await runCircleDigitalWalletExecute({
             tokenIn,
             tokenOut,

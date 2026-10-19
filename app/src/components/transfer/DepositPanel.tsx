@@ -3,152 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { QRCodeSVG } from "qrcode.react";
-import { Copy, Check, ChevronDown, CreditCard, Loader2, X } from "lucide-react";
+import { Copy, Check, ChevronDown, CreditCard } from "lucide-react";
 import clsx from "clsx";
-import { createOnrampKit, fetchOnrampSession } from "@circle-fin/onramp-kit";
 import { TOKENS, TokenSymbol } from "@/lib/constants";
 import { TokenIcon } from "@/components/TokenIcon";
 import { useMyUsername } from "@/hooks/useUsernameRegistry";
 import { BrandMark } from "@/components/BrandMark";
-import { ReceiptCard } from "@/components/ReceiptCard";
-import { useTokenBalances } from "@/hooks/useTokenBalances";
-import { getCircleSession } from "@/lib/circleSession";
-
-type OnrampPhase = "idle" | "open" | "success" | "error";
-
-/**
- * Circle Onramp Kit (sandbox/test) — buy USDC/EURC with card or bank, delivered to the user's Arc address. The server
- * mints the session (/api/onramp/sessions, API key stays server-side); this mounts Circle's hosted widget in-panel.
- * No wallet adapter is involved. Lives on the Deposit tab only.
- */
-function OnrampBuy({ address, cardClass }: { address: `0x${string}`; cardClass: string }) {
-  const { connector } = useAccount();
-  const { refetch: refetchBalances } = useTokenBalances();
-  const [phase, setPhase] = useState<OnrampPhase>("idle");
-  const [attempt, setAttempt] = useState(0);
-  const [ready, setReady] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [orderId, setOrderId] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const isCircle = connector?.id === "circle-email";
-
-  useEffect(() => {
-    if (phase !== "open") return;
-    const container = containerRef.current;
-    if (!container) return;
-
-    let cancelled = false;
-    let widget: unknown = null;
-    setReady(false);
-
-    (async () => {
-      try {
-        // Circle email/Google sessions send their userToken so the server can confirm the address is theirs.
-        const userToken = isCircle ? getCircleSession()?.userToken : undefined;
-        if (isCircle && !userToken) throw new Error("Your session isn't available. Please sign in again.");
-
-        const session = await fetchOnrampSession({
-          url: "/api/onramp/sessions",
-          body: { destinationAddress: address, ...(userToken ? { userToken } : {}) },
-        });
-        if (cancelled) return;
-
-        const onramp = createOnrampKit();
-        widget = onramp.mountIframe({
-          session,
-          container,
-          onInitializationSuccess: () => {
-            if (!cancelled) setReady(true);
-          },
-          onDepositSettled: (envelope) => {
-            if (cancelled) return;
-            const payload = (envelope as unknown as { payload?: Record<string, unknown> } | undefined)?.payload;
-            setOrderId(typeof payload?.orderId === "string" ? payload.orderId : null);
-            setPhase("success");
-            refetchBalances();
-          },
-          onSessionExpired: () => {
-            if (cancelled) return;
-            setErrorMsg("This session expired. Start again to continue.");
-            setPhase("error");
-          },
-        });
-      } catch (err) {
-        if (cancelled) return;
-        setErrorMsg(err instanceof Error && err.message ? err.message : "Couldn't start the on-ramp. Try again.");
-        setPhase("error");
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      // The kit's teardown method name isn't relied on; call it if present, then drop whatever it mounted.
-      const w = widget as { destroy?: () => void; unmount?: () => void } | null;
-      try {
-        (w?.destroy ?? w?.unmount)?.call(w);
-      } catch {
-        // ignore — clearing the container below removes the iframe either way.
-      }
-      container.innerHTML = "";
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, attempt, address, isCircle]);
-
-  function start() {
-    setErrorMsg(null);
-    setAttempt((n) => n + 1);
-    setPhase("open");
-  }
-
-  if (phase === "success") {
-    return (
-      <ReceiptCard
-        status="success"
-        title="Deposit received"
-        subtitle="Your purchase settled on Arc Testnet (sandbox). Your balance has been refreshed."
-        rows={[
-          { label: "Network", value: "Arc Testnet" },
-          { label: "Destination", value: `${address.slice(0, 6)}…${address.slice(-4)}`, mono: true },
-          ...(orderId ? [{ label: "Order", value: orderId, mono: true }] : []),
-        ]}
-        onDone={() => setPhase("idle")}
-      />
-    );
-  }
-
-  if (phase === "idle" || phase === "error") {
-    return (
-      <div className={clsx(cardClass, "z-10 space-y-3")}>
-        <button type="button" onClick={start} className="btn-vlite-primary w-full">
-          <CreditCard size={16} />
-          Buy with card or bank
-        </button>
-        {phase === "error" && errorMsg && <p className="text-xs text-danger">{errorMsg}</p>}
-        <p className="text-[11px] text-ink-muted">Sandbox / test mode only — use test payment details, no real funds.</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className={clsx(cardClass, "z-10 space-y-3")}>
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold">Buy with card or bank</p>
-        <button type="button" onClick={() => setPhase("idle")} aria-label="Close" className="text-ink-muted">
-          <X size={18} />
-        </button>
-      </div>
-      <p className="text-[11px] text-ink-muted text-left">
-        Sandbox / test mode only. Funds go to your Arc Testnet address above.
-      </p>
-      {!ready && (
-        <div className="flex items-center justify-center gap-2 py-6 text-sm text-ink-muted">
-          <Loader2 size={16} className="animate-spin" /> Starting…
-        </div>
-      )}
-      <div ref={containerRef} className="w-full h-[600px] overflow-hidden rounded-xl" />
-    </div>
-  );
-}
+import { BuyWithCardSheet } from "@/components/transfer/BuyWithCardSheet";
 
 export function DepositPanel() {
   const { address } = useAccount();
@@ -156,6 +17,7 @@ export function DepositPanel() {
   const [token, setToken] = useState<TokenSymbol>("USDC");
   const [copied, setCopied] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [buyOpen, setBuyOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -243,8 +105,12 @@ export function DepositPanel() {
       </button>
       </div>
 
-      {/* On-ramp (Circle Onramp Kit, sandbox) */}
-      <OnrampBuy address={address} cardClass={cardClass} />
+      {/* Buy with card — opens the shared on-ramp bottom sheet (sandbox) */}
+      <button type="button" onClick={() => setBuyOpen(true)} className="btn-vlite-primary w-full">
+        <CreditCard size={16} />
+        Buy with card
+      </button>
+      <BuyWithCardSheet open={buyOpen} onClose={() => setBuyOpen(false)} />
 
       {/* Card 2 — Warning */}
       <div className={clsx(cardClass, "z-10")}>

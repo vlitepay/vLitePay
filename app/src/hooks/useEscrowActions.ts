@@ -6,7 +6,7 @@ import { decodeEventLog } from "viem";
 import { CONTRACTS, TOKENS, TokenSymbol } from "@/lib/constants";
 import { p2pEscrowAbi, erc20AllowanceAbi } from "@/lib/abi/p2pEscrow";
 import { waitForReceiptRobust, ReceiptRevertedError, ReceiptTimeoutError } from "@/lib/waitForReceipt";
-import { CircleSessionExpiredError, looksLikeStaleCircleSessionError, isUserRejection, readableErrorMessage, CANCELLED_MESSAGE } from "@/lib/circleErrors";
+import { CircleSessionExpiredError, looksLikeRealNetworkError, hasHardAuthMarker, looksLikeBareRpcWrapper, isUserRejection, readableErrorMessage, CANCELLED_MESSAGE } from "@/lib/circleErrors";
 
 /**
  * P2P-specific error text for offer accept / fiat sent / release / cancel /
@@ -62,17 +62,17 @@ function describeP2PActionError(err: unknown): string {
   if (text.includes("allowance")) {
     return "Couldn't lock this trade. Try again in a moment.";
   }
-  if (
-    text.includes("unknown rpc error") ||
-    text.includes("internal json-rpc error") ||
-    text.includes("failed to fetch") ||
-    text.includes("networkerror")
-  ) {
+  // A real network/RPC failure wins first; viem's bare "unknown RPC error" wrapper is checked only AFTER the auth cases below,
+  // because viem puts that text on every provider rejection — including a stale-token one.
+  if (looksLikeRealNetworkError(err)) {
     return "Network busy. Try again.";
   }
   // Looks like a stale token but never reached the connector's "session is dead" verdict — don't claim it is.
-  if (looksLikeStaleCircleSessionError(err) || /device ?id|155104/.test(text)) {
+  if (hasHardAuthMarker(err) || /device ?id/.test(text)) {
     return "Couldn't complete this step. Try again.";
+  }
+  if (looksLikeBareRpcWrapper(err)) {
+    return "Network busy. Try again.";
   }
 
   return readableErrorMessage(err) || message || "Couldn't complete this step.";

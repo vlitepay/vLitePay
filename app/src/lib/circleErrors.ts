@@ -107,6 +107,8 @@ export function describeCircleWriteError(err: unknown, fallback: string): string
 }
 
 export const CANCELLED_MESSAGE = "Transaction cancelled.";
+export const NETWORK_BUSY_MESSAGE = "Network busy. Try again.";
+export const SESSION_EXPIRED_MESSAGE = "Session expired. Sign in again.";
 
 const USER_REJECTION_PATTERN =
   /user (rejected|denied|cancel{1,2}ed|closed)|rejected the request|request (was )?rejected|denied transaction signature|action_rejected|userrejectedrequest|signing was cancel{1,2}ed|(cancel{1,2}ed|closed|dismissed) by (the )?user/i;
@@ -142,22 +144,63 @@ export function readableErrorMessage(err: unknown): string {
   return (cut >= 0 ? message.slice(0, cut) : message).trim();
 }
 
+const REAL_NETWORK_PATTERN =
+  /failed to fetch|networkerror|network request failed|load failed|fetch failed|could not reach|took too long to respond|timed out|timeout|etimedout|econnreset|econnrefused|rate limit|too many requests|http request failed|internal json-rpc error|\b(408|429|502|503|504)\b/i;
+
 /**
- * Same as describeCircleWriteError, but never calls a stale-looking token/device error "session expired": a user
- * cancelling shows "Transaction cancelled."; "Session expired. Sign in again." appears ONLY for CircleSessionExpiredError (lib/
- * circleConnector.ts throws it after it has already refreshed and retried once, or the refresh itself failed — i.e. the
- * session really is gone); any other stale-looking error (deviceId, 155104, "unauthorized", …) reads "Couldn't complete.
- * Try again." and nothing is signed out. Used by Send, Admin, Username/Merchant and Top Up. Swap/Earn keep
+ * A genuine network / RPC failure: offline, fetch failed (Safari says "Load failed"), a timeout, a rate limit, a 5xx from our
+ * own API or the RPC. NOT viem's bare "An unknown RPC error occurred." — viem wraps EVERY provider rejection in that text,
+ * including an auth failure, so on its own it proves nothing (see looksLikeBareRpcWrapper).
+ */
+export function looksLikeRealNetworkError(err: unknown): boolean {
+  return collectCauseChain(err).some((e) => REAL_NETWORK_PATTERN.test(errorMessage(e)));
+}
+
+/** Circle's own explicit "this token is no good" signals — never viem's generic wrapper text. */
+export function hasHardAuthMarker(err: unknown): boolean {
+  return collectCauseChain(err).some((e) => /155104|unauthorized|invalid token|invalid grant|token expired|session expired/i.test(errorMessage(e)));
+}
+
+/** True when the connector (or a pre-sign refresh) already concluded the Circle session is dead. */
+export function isDeadCircleSession(err: unknown): boolean {
+  return collectCauseChain(err).some((e) => e instanceof CircleSessionExpiredError);
+}
+
+/**
+ * True for a failure that happened while STARTING a request (before any signing prompt) and is worth one silent refresh + one
+ * retry: a real network/5xx failure or an explicit stale-token signal. Never viem's bare "unknown RPC error" wrapper.
+ */
+export function isRetryableBeforeSigning(err: unknown): boolean {
+  return !isUserRejection(err) && !isDeadCircleSession(err) && (looksLikeRealNetworkError(err) || hasHardAuthMarker(err));
+}
+
+/** True when the only thing in the chain is viem's generic "unknown RPC error" wrapper (no specific cause to read). */
+export function looksLikeBareRpcWrapper(err: unknown): boolean {
+  return collectCauseChain(err).some((e) => /unknown rpc error/i.test(errorMessage(e)));
+}
+
+/**
+ * Same as describeCircleWriteError, but never calls a stale-looking token/device error "session expired", and never lets
+ * viem's generic "unknown RPC error" wrapper hide the real cause. In order:
+ *  1. the person cancelled → "Transaction cancelled."
+ *  2. CircleSessionExpiredError (lib/circleConnector.ts throws it only when Circle rejected the session refresh, or a retry
+ *     with a freshly refreshed token was still refused as unauthorized — i.e. auth is really dead) → "Session expired. Sign in again."
+ *  3. a real network/RPC failure (offline, timeout, rate limit, 5xx) → "Network busy. Try again."
+ *  4. a stale-looking auth/deviceId error that the connector didn't call dead → "Couldn't complete. Try again."
+ *  5. nothing but viem's generic wrapper → "Network busy. Try again."
+ *  6. anything else keeps its own readable message.
+ * Nothing here signs the person out. Used by Send, Admin, Username/Merchant and Top Up. Swap/Earn keep
  * describeCircleWriteError exactly as before.
  */
 export function describeWalletWriteError(err: unknown, fallback: string): string {
   if (isUserRejection(err)) return CANCELLED_MESSAGE;
-  if (collectCauseChain(err).some((e) => e instanceof CircleSessionExpiredError)) {
-    return "Session expired. Sign in again.";
+  if (isDeadCircleSession(err)) {
+    return SESSION_EXPIRED_MESSAGE;
   }
-  if (looksLikeGenericRpcNoise(err)) return "Network busy. Try again.";
-  if (looksLikeStaleCircleSessionError(err) || /device ?id/i.test(collectCauseChain(err).map(errorMessage).join(" | "))) {
+  if (looksLikeRealNetworkError(err)) return NETWORK_BUSY_MESSAGE;
+  if (hasHardAuthMarker(err) || /device ?id/i.test(collectCauseChain(err).map(errorMessage).join(" | "))) {
     return "Couldn't complete. Try again.";
   }
+  if (looksLikeBareRpcWrapper(err)) return NETWORK_BUSY_MESSAGE;
   return readableErrorMessage(err) || fallback;
 }

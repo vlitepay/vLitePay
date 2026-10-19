@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -14,7 +14,7 @@ export interface SheetTile {
   tint?: string;
   /** Solid cyan→purple icon chip (same look P2P had in the old shortcut row). */
   gradient?: boolean;
-  /** Omit for a non-interactive tile (e.g. "Coming"). */
+  /** Omit both href and onSelect for a non-interactive tile (e.g. "Coming"). An onSelect-only tile is a button. */
   href?: string;
   onSelect?: () => void;
   /** Small caption under the label, e.g. "Coming". */
@@ -32,12 +32,15 @@ export interface SheetTile {
 export function HomeActionSheet({
   open,
   title,
-  tiles,
+  tiles = [],
+  children,
   onClose,
 }: {
   open: boolean;
   title: string;
-  tiles: SheetTile[];
+  tiles?: SheetTile[];
+  /** When given, shown instead of the tile grid (e.g. the Buy with card widget). */
+  children?: ReactNode;
   onClose: () => void;
 }) {
   const [mounted, setMounted] = useState(false);
@@ -89,6 +92,9 @@ export function HomeActionSheet({
               </button>
             </div>
 
+            {children ? (
+              <div className="max-h-[75dvh] overflow-y-auto">{children}</div>
+            ) : (
             <div className="grid grid-cols-2 gap-3">
               {tiles.map((t) => {
                 const inner = (
@@ -118,6 +124,18 @@ export function HomeActionSheet({
                   >
                     {inner}
                   </Link>
+                ) : t.onSelect ? (
+                  <button
+                    key={t.label}
+                    type="button"
+                    onClick={() => {
+                      t.onSelect?.();
+                      onClose();
+                    }}
+                    className={clsx(base, "transition-transform duration-150 active:scale-95")}
+                  >
+                    {inner}
+                  </button>
                 ) : (
                   <div key={t.label} aria-disabled="true" className={clsx(base, "opacity-60")}>
                     {inner}
@@ -125,6 +143,7 @@ export function HomeActionSheet({
                 );
               })}
             </div>
+            )}
           </motion.div>
         </div>
       )}

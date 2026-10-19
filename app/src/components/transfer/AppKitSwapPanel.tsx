@@ -12,12 +12,10 @@ import { notify } from "@/lib/notify";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { ReceiptCard } from "@/components/ReceiptCard";
 
-// Substrings (matched case-insensitively) that mean the Circle session/
-// device-registration expired or was rejected — never shown to the user
-// verbatim (e.g. never "Provided device ID is not found in the system.").
-// Display-only: this doesn't change what error the swap hook actually
-// throws or how quoting/execution behave, just how that one message reads.
-const SESSION_EXPIRED_SUBSTRINGS = ["device id is not found", "deviceid", "401", "unauthorized", "invalid user token", "session expired"];
+// The sign-in prompt shows ONLY for the hook's own dead-session verdict ("Session expired. Sign in again." — see
+// lib/circleErrors.ts). Stale-looking auth text, "401" or a network failure no longer counts: those read "Couldn't complete.
+// Try again." / "Network busy. Try again." and leave the person signed in.
+const SESSION_EXPIRED_SUBSTRINGS = ["session expired"];
 
 function isSessionExpiredError(message: string): boolean {
   const lower = message.toLowerCase();

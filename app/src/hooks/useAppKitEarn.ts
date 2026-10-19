@@ -13,9 +13,20 @@ import {
 } from "@/lib/appKitEarn";
 import { buildAppKitViemAdapter as buildViemAdapter } from "@/lib/appKitSwap";
 import { getCircleSession } from "@/lib/circleSession";
+import { ensureFreshCircleSession, refreshBeforeRetry } from "@/lib/circleTokenRefresh";
 import { runCircleSdkChallenge } from "@/lib/circleConnector";
-import { ARC_BUSY_MESSAGE, isArcRpcFailure } from "@/lib/arc-rpc";
-import { describeCircleWriteError } from "@/lib/circleErrors";
+import { isArcRpcFailure } from "@/lib/arc-rpc";
+import {
+  CircleSessionExpiredError,
+  describeWalletWriteError,
+  hasHardAuthMarker,
+  isDeadCircleSession,
+  isRetryableBeforeSigning,
+  isUserRejection,
+  CANCELLED_MESSAGE,
+  NETWORK_BUSY_MESSAGE,
+  SESSION_EXPIRED_MESSAGE,
+} from "@/lib/circleErrors";
 
 export interface EarnActionResult {
   txHash: string;
@@ -47,10 +58,13 @@ function looksLikeRawKitError(message: string): boolean {
 function describeAppKitEarnError(err: unknown, action: "deposit" | "withdraw"): string {
   const fallback = action === "deposit" ? "Deposit couldn't be completed." : "Withdrawal couldn't be completed.";
   const message = err instanceof Error ? err.message : String(err ?? "");
+  // Same order as Send (lib/circleErrors.ts): cancel → dead session → real network/RPC → raw kit text → stale auth → anything else.
+  if (isUserRejection(err)) return CANCELLED_MESSAGE;
+  if (isDeadCircleSession(err)) return SESSION_EXPIRED_MESSAGE;
   // An RPC failure (incl. a failed decimals() read, even on Arc USDC's own address) is never a token problem — show the friendly line only.
-  if (isArcRpcFailure(message)) return ARC_BUSY_MESSAGE;
-  if (looksLikeRawKitError(message)) return fallback;
-  return describeCircleWriteError(err, fallback);
+  if (!hasHardAuthMarker(err) && isArcRpcFailure(message)) return NETWORK_BUSY_MESSAGE;
+  if (!hasHardAuthMarker(err) && looksLikeRawKitError(message)) return fallback;
+  return describeWalletWriteError(err, fallback);
 }
 
 /**
@@ -86,8 +100,34 @@ export function useEarnVaults() {
   return { vaults, loading, error, reload: load };
 }
 
-/** Consumes /api/earn/{deposit,withdraw}'s streamed NDJSON events, solving each Circle signing challenge via the existing SDK flow — same shape as useAppKitSwap.ts's runCircleDigitalWalletExecute. */
+/**
+ * Pre-sign: silently refresh a stale Circle session, then start the request. If the START fails (network/5xx or a stale token)
+ * before any signing challenge reached the person, refresh once more and start it once more. Once a challenge has been handed
+ * over (PIN may be entered), a failure is never auto-retried — that could double-submit. Same pattern as useAppKitSwap.ts.
+ */
 async function runCircleDigitalWalletEarnRequest(url: string, body: Record<string, unknown>): Promise<EarnActionResult> {
+  await ensureFreshCircleSession();
+  let retried = false;
+  while (true) {
+    let challengeSeen = false;
+    try {
+      // Always send the CURRENT token — a refresh may have replaced the one the caller captured.
+      const userToken = getCircleSession()?.userToken ?? body.userToken;
+      return await runCircleDigitalWalletEarnRequestOnce(url, { ...body, userToken }, () => {
+        challengeSeen = true;
+      });
+    } catch (err) {
+      // Refreshed, retried, and Circle still refuses the fresh token as unauthorized/invalid → auth really is dead.
+      if (retried && !challengeSeen && hasHardAuthMarker(err)) throw new CircleSessionExpiredError();
+      if (retried || challengeSeen || !isRetryableBeforeSigning(err)) throw err;
+      retried = true;
+      await refreshBeforeRetry();
+    }
+  }
+}
+
+/** Consumes /api/earn/{deposit,withdraw}'s streamed NDJSON events, solving each Circle signing challenge via the existing SDK flow — same shape as useAppKitSwap.ts's runCircleDigitalWalletExecute. */
+async function runCircleDigitalWalletEarnRequestOnce(url: string, body: Record<string, unknown>, onChallenge: () => void): Promise<EarnActionResult> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -96,6 +136,9 @@ async function runCircleDigitalWalletEarnRequest(url: string, body: Record<strin
 
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => ({}));
+    if ([408, 425, 429, 500, 502, 503, 504].includes(res.status)) {
+      throw new Error(`Network request failed (HTTP ${res.status}): ${data?.error || "server unavailable"}`);
+    }
     throw new Error(data?.error || "Request couldn't be started.");
   }
 
@@ -118,6 +161,7 @@ async function runCircleDigitalWalletEarnRequest(url: string, body: Record<strin
 
       const event = JSON.parse(line);
       if (event.type === "challenge" && event.challengeId) {
+        onChallenge();
         await runCircleSdkChallenge(event.challengeId);
       } else if (event.type === "result") {
         finalResult = event;
@@ -184,8 +228,8 @@ export function useAppKitEarn() {
         let actionResult: EarnActionResult;
         if (isCircleDigitalWallet) {
           const session = getCircleSession();
-          if (!session) throw new Error("No active Circle session — please sign in again.");
-          if (!address) throw new Error("No active Circle session — please sign in again.");
+          if (!session) throw new CircleSessionExpiredError();
+          if (!address) throw new CircleSessionExpiredError();
           actionResult = await runCircleDigitalWalletEarnRequest("/api/earn/deposit", {
             vaultAddress,
             amount,
@@ -224,8 +268,8 @@ export function useAppKitEarn() {
         let actionResult: EarnActionResult;
         if (isCircleDigitalWallet) {
           const session = getCircleSession();
-          if (!session) throw new Error("No active Circle session — please sign in again.");
-          if (!address) throw new Error("No active Circle session — please sign in again.");
+          if (!session) throw new CircleSessionExpiredError();
+          if (!address) throw new CircleSessionExpiredError();
           actionResult = await runCircleDigitalWalletEarnRequest("/api/earn/withdraw", {
             vaultAddress,
             amount,

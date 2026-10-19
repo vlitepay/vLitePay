@@ -15,10 +15,9 @@ import { notify } from "@/lib/notify";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { ReceiptCard } from "@/components/ReceiptCard";
 
-// Same substrings (and same display-only convention) as AppKitSwapPanel.tsx's
-// SESSION_EXPIRED_SUBSTRINGS — kept as its own copy rather than a shared
-// import so this file doesn't reach into transfer/AppKitSwapPanel.tsx.
-const SESSION_EXPIRED_SUBSTRINGS = ["device id is not found", "deviceid", "401", "unauthorized", "invalid user token", "session expired"];
+// Same rule as AppKitSwapPanel.tsx — kept as its own copy rather than a shared import so this file doesn't reach into
+// transfer/AppKitSwapPanel.tsx. The sign-in prompt shows ONLY for the hook's dead-session verdict ("Session expired. Sign in again.").
+const SESSION_EXPIRED_SUBSTRINGS = ["session expired"];
 function isSessionExpiredError(message: string): boolean {
   const lower = message.toLowerCase();
   return SESSION_EXPIRED_SUBSTRINGS.some((s) => lower.includes(s));

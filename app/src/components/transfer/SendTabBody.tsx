@@ -9,19 +9,17 @@ import { UsernameCard } from "@/components/transfer/UsernameCard";
 import { OtherChainsPanel } from "@/components/transfer/OtherChainsPanel";
 
 /**
- * The Send tab's content: an [ Arc ] [ Other chains ] toggle (Circle wallets only — they're the ones with per-chain
- * wallets) over either the existing Send form (default, untouched) or the per-chain balances. The Send form stays
+ * The Send tab's content: an [ Arc ] [ Other chains ] toggle (shown for any connected wallet) over either the existing Send form (default, untouched) or the per-chain balances. The Send form stays
  * mounted while "Other chains" is showing, so switching back keeps what was typed.
  */
 export function SendTabBody() {
-  const { connector } = useAccount();
-  const isCircle = connector?.id === "circle-email";
+  const { isConnected } = useAccount();
   const [view, setView] = useState<"arc" | "chains">("arc");
-  const activeView = isCircle ? view : "arc";
+  const activeView = isConnected ? view : "arc";
 
   return (
     <>
-      {isCircle && (
+      {isConnected && (
         <div className="flex justify-end">
           <div className="glass-panel-flush rounded-full p-1 flex" role="tablist" aria-label="Send from">
             {(

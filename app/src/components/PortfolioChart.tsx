@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import clsx from "clsx";
 import { ArrowDownUp, CreditCard, Eye, EyeOff, QrCode, Repeat, Send } from "lucide-react";
 import { HomeActionSheet, type SheetTile } from "@/components/HomeActionSheet";
+import { BuyWithCardSheet } from "@/components/transfer/BuyWithCardSheet";
 import { useP2PStore } from "@/store/useP2PStore";
 import { TOKENS, TokenSymbol } from "@/lib/constants";
 
@@ -41,6 +42,7 @@ function CustomTooltip({ active, payload }: any) {
 export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnApy, history, hidden, onToggleHidden }: PortfolioChartProps) {
   const [range, setRange] = useState<"7d" | "30d">("7d");
   const [sheet, setSheet] = useState<"add" | "transfer" | null>(null);
+  const [buyOpen, setBuyOpen] = useState(false);
 
   // Only a tile navigates — the two card buttons just open a sheet.
   const addTiles: SheetTile[] = [
@@ -53,7 +55,8 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
       // Land on the Buy side of the existing P2P list.
       onSelect: () => useP2PStore.getState().setTab("buy"),
     },
-    { label: "On-ramp", icon: CreditCard, tint: "text-ink-muted", caption: "Coming", fullWidth: true },
+    // Same shared on-ramp sheet as Transfer → Deposit (sandbox).
+    { label: "Buy with card", icon: CreditCard, tint: "text-vlite-purple", fullWidth: true, onSelect: () => setBuyOpen(true) },
   ];
   const transferTiles: SheetTile[] = [
     { label: "Send", icon: Send, tint: "text-vlite-purple", href: "/transfer?tab=send" },
@@ -215,6 +218,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
         tiles={addTiles}
         onClose={() => setSheet(null)}
       />
+      <BuyWithCardSheet open={buyOpen} onClose={() => setBuyOpen(false)} />
       <HomeActionSheet
         open={sheet === "transfer"}
         title="Transfer funds"

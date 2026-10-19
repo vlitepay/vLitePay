@@ -53,9 +53,18 @@ export function CircleSessionGuard() {
 
     tick();
     const interval = setInterval(tick, CIRCLE_REFRESH_CHECK_INTERVAL_MS);
+    // Background/mobile tabs throttle timers, so a token can go stale while the tab sleeps — refresh as soon as it wakes
+    // or the connection returns, instead of waiting for the next interval or the person's next action.
+    const onWake = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", onWake);
+    window.addEventListener("online", tick);
     return () => {
       cancelled = true;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onWake);
+      window.removeEventListener("online", tick);
     };
   }, [connector, disconnect, clearAuth]);
 

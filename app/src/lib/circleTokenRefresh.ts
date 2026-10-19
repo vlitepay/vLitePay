@@ -1,6 +1,7 @@
 "use client";
 
 import { getCircleSession, setCircleSession } from "./circleSession";
+import { CircleSessionExpiredError } from "./circleErrors";
 
 /**
  * Circle userTokens go stale well before "log out and back in" should be
@@ -39,6 +40,8 @@ export function isCircleSessionStale(): boolean {
  */
 export type CircleRefreshResult = "ok" | "dead" | "transient";
 
+const REFRESH_RETRY_DELAY_MS = 800;
+
 function isDeadRefreshStatus(status: number): boolean {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
@@ -60,10 +63,19 @@ let inFlightRefresh: Promise<CircleRefreshResult> | null = null;
  */
 export function refreshCircleSessionDetailed(): Promise<CircleRefreshResult> {
   if (inFlightRefresh) return inFlightRefresh;
-  inFlightRefresh = doRefresh().finally(() => {
+  inFlightRefresh = refreshWithOneQuietRetry().finally(() => {
     inFlightRefresh = null;
   });
   return inFlightRefresh;
+}
+
+// A cold serverless start, a dropped mobile connection or a brief 5xx/429 shouldn't cost the person a failed action:
+// one more attempt shortly after, before reporting "transient". A "dead" verdict is never retried.
+async function refreshWithOneQuietRetry(): Promise<CircleRefreshResult> {
+  const first = await doRefresh();
+  if (first !== "transient") return first;
+  await new Promise((resolve) => setTimeout(resolve, REFRESH_RETRY_DELAY_MS));
+  return doRefresh();
 }
 
 async function doRefresh(): Promise<CircleRefreshResult> {
@@ -129,4 +141,22 @@ export async function refreshCircleSessionIfStaleDetailed(): Promise<CircleRefre
 /** Boolean form of the above: true if the session is fine as-is or was refreshed; false otherwise (no session, dead, or a transient failure). */
 export async function refreshCircleSessionIfStale(): Promise<boolean> {
   return (await refreshCircleSessionIfStaleDetailed()) === "ok";
+}
+
+/**
+ * Pre-sign step for Swap/Earn (same pattern as circleConnector's executeCircleChallenge): silently refresh a stale session
+ * before the signing request is started. Throws CircleSessionExpiredError only when the session is actually dead; a transient
+ * refresh failure is NOT fatal here — the request's own one-shot retry (refreshBeforeRetry) deals with it.
+ */
+export async function ensureFreshCircleSession(): Promise<void> {
+  if ((await refreshCircleSessionIfStaleDetailed()) === "dead") {
+    throw new CircleSessionExpiredError();
+  }
+}
+
+/** The refresh run between a failed request start and its single retry. Dead → session expired; transient → a network error. */
+export async function refreshBeforeRetry(): Promise<void> {
+  const result = await refreshCircleSessionDetailed();
+  if (result === "dead") throw new CircleSessionExpiredError();
+  if (result === "transient") throw new Error("Network request failed — couldn't refresh your session");
 }

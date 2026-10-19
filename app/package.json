@@ -10,9 +10,9 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@circle-fin/adapter-circle-wallets": "^1.7.2",
-    "@circle-fin/adapter-viem-v2": "^1.17.1",
-    "@circle-fin/app-kit": "^1.14.0",
+    "@circle-fin/adapter-circle-wallets": "^1.8.2",
+    "@circle-fin/adapter-viem-v2": "^1.19.1",
+    "@circle-fin/app-kit": "^1.17.0",
     "@circle-fin/onramp-kit": "^1.0.4",
     "@circle-fin/w3s-pw-web-sdk": "^1.0.9",
     "@fontsource/ibm-plex-mono": "^5.1.1",
