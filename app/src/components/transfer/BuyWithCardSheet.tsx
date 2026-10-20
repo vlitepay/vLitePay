@@ -8,6 +8,7 @@ import { HomeActionSheet } from "@/components/HomeActionSheet";
 import { ReceiptCard } from "@/components/ReceiptCard";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { getCircleSession } from "@/lib/circleSession";
+import { notify } from "@/lib/notify";
 
 type Phase = "open" | "success" | "error";
 
@@ -25,6 +26,7 @@ function OnrampFlow({ address, onClose }: { address: `0x${string}`; onClose: () 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const savedRef = useRef(false);
   const isCircle = connector?.id === "circle-email";
 
   useEffect(() => {
@@ -58,8 +60,38 @@ function OnrampFlow({ address, onClose }: { address: `0x${string}`; onClose: () 
           onDepositSettled: (envelope) => {
             if (cancelled) return;
             const payload = (envelope as unknown as { payload?: Record<string, unknown> } | undefined)?.payload;
-            setOrderId(typeof payload?.orderId === "string" ? payload.orderId : null);
+            const order = typeof payload?.orderId === "string" ? payload.orderId : null;
+            setOrderId(order);
             setPhase("success");
+            // One store entry per completed purchase (same store Send/Swap write to → Home Recent + Profile History). Amount and
+            // token are included only if the kit's payload exposes them under a recognisable name; otherwise a plain "Completed" row.
+            if (!savedRef.current) {
+              savedRef.current = true;
+              const rawAmount = payload?.amount ?? payload?.cryptoAmount;
+              const rawToken = payload?.asset ?? payload?.token ?? payload?.currency;
+              const amountText =
+                (typeof rawAmount === "string" || typeof rawAmount === "number") && typeof rawToken === "string"
+                  ? `${rawAmount} ${rawToken}`
+                  : null;
+              notify({
+                category: "send",
+                title: "Deposit complete",
+                message: amountText ? `${amountText} added via Buy with card (sandbox).` : "Deposit completed via Buy with card (sandbox).",
+                href: "/transfer?tab=deposit",
+                receipt: {
+                  status: "success",
+                  title: "Deposit received",
+                  subtitle: "Your purchase settled on Arc Testnet (sandbox).",
+                  rows: [
+                    ...(amountText ? [{ label: "Amount", value: amountText }] : []),
+                    { label: "Network", value: "Arc Testnet" },
+                    { label: "Destination", value: `${address.slice(0, 6)}…${address.slice(-4)}`, mono: true },
+                    ...(order ? [{ label: "Order", value: order, mono: true }] : []),
+                    { label: "Status", value: "Completed" },
+                  ],
+                },
+              });
+            }
             refetchBalances();
           },
           onSessionExpired: () => {

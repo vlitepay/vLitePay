@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  buildCircleUserWalletAdapter,
-  getEarnPositionForCircleWallet,
-  isAppKitCircleAdapterConfigured,
-} from "@/lib/appKitEarnServer";
+import { getEarnPositionReadOnly, isAppKitCircleAdapterConfigured } from "@/lib/appKitEarnServer";
+import { addressForRead } from "@/lib/appKitSwapServer";
 
 /**
  * POST /api/earn/position — Circle Digital Wallets only. WalletConnect/
  * injected wallets read their position entirely client-side
- * (lib/appKitEarn.ts's getEarnPosition). A read should never need a
- * signature — if App Kit unexpectedly requests one here, that's logged
- * rather than silently hanging, same posture as /api/swap/estimate.
+ * (lib/appKitEarn.ts's getEarnPosition). A read never uses the signing
+ * (UCW) adapter: it takes the wallet address (sent by the client, or
+ * resolved from the userToken with the server API key) and reads through
+ * a read-only adapter that refuses every signing method, so no Circle
+ * challenge can be created here.
  *
  * Never fakes a position: a missing kit.earn.getPosition, or any error,
  * returns `{ position: null }` rather than a fabricated balance — see
@@ -22,27 +21,16 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null);
-  const { vaultAddress, userToken } = body ?? {};
+  const { vaultAddress, userToken, address } = body ?? {};
 
   if (!vaultAddress || typeof vaultAddress !== "string") {
     return NextResponse.json({ error: "vaultAddress is required." }, { status: 400 });
   }
-  if (!userToken || typeof userToken !== "string") {
-    return NextResponse.json(
-      { error: "No live Circle session — this route is for Circle Digital Wallets only." },
-      { status: 401 }
-    );
-  }
-
   try {
-    const adapter = await buildCircleUserWalletAdapter({
-      userToken,
-      onChallenge: ({ challengeId }) => {
-        console.error("[earn/position] unexpected signing challenge during a read:", challengeId);
-      },
-    });
+    const wallet = await addressForRead(address, userToken);
+    if (!wallet) return NextResponse.json({ position: null });
 
-    const position = await getEarnPositionForCircleWallet({ adapter, vaultAddress });
+    const position = await getEarnPositionReadOnly({ address: wallet, vaultAddress });
     return NextResponse.json({ position });
   } catch (err) {
     // A position read failing isn't a user-facing error — just means the

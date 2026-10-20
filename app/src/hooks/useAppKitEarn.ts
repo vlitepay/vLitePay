@@ -19,6 +19,7 @@ import { isArcRpcFailure } from "@/lib/arc-rpc";
 import {
   CircleSessionExpiredError,
   describeWalletWriteError,
+  hasDeadTokenMarker,
   hasHardAuthMarker,
   isDeadCircleSession,
   isRetryableBeforeSigning,
@@ -61,6 +62,8 @@ function describeAppKitEarnError(err: unknown, action: "deposit" | "withdraw"): 
   // Same order as Send (lib/circleErrors.ts): cancel → dead session → real network/RPC → raw kit text → stale auth → anything else.
   if (isUserRejection(err)) return CANCELLED_MESSAGE;
   if (isDeadCircleSession(err)) return SESSION_EXPIRED_MESSAGE;
+  // Circle's explicit invalid/expired userToken (INPUT-fatal / 1098) is auth — never "Network busy", even if viem wrapped it.
+  if (hasDeadTokenMarker(err)) return SESSION_EXPIRED_MESSAGE;
   // An RPC failure (incl. a failed decimals() read, even on Arc USDC's own address) is never a token problem — show the friendly line only.
   if (!hasHardAuthMarker(err) && isArcRpcFailure(message)) return NETWORK_BUSY_MESSAGE;
   if (!hasHardAuthMarker(err) && looksLikeRawKitError(message)) return fallback;
@@ -118,7 +121,7 @@ async function runCircleDigitalWalletEarnRequest(url: string, body: Record<strin
       });
     } catch (err) {
       // Refreshed, retried, and Circle still refuses the fresh token as unauthorized/invalid → auth really is dead.
-      if (retried && !challengeSeen && hasHardAuthMarker(err)) throw new CircleSessionExpiredError();
+      if (retried && !challengeSeen && (hasHardAuthMarker(err) || hasDeadTokenMarker(err))) throw new CircleSessionExpiredError();
       if (retried || challengeSeen || !isRetryableBeforeSigning(err)) throw err;
       retried = true;
       await refreshBeforeRetry();
@@ -201,7 +204,7 @@ export function useAppKitEarn() {
           const res = await fetch("/api/earn/position", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ vaultAddress, userToken: session.userToken }),
+            body: JSON.stringify({ vaultAddress, userToken: session.userToken, address }),
           });
           const data = await res.json().catch(() => ({}));
           if (reqId === positionReqId.current) setPosition(data?.position ?? null);
@@ -217,7 +220,7 @@ export function useAppKitEarn() {
         if (reqId === positionReqId.current) setPosition(null);
       }
     },
-    [connector, isCircleDigitalWallet]
+    [connector, isCircleDigitalWallet, address]
   );
 
   const deposit = useCallback(
@@ -336,7 +339,7 @@ export function useEarnPositions(vaults: EarnVault[] | null) {
             const res = await fetch("/api/earn/position", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ vaultAddress: v.vaultAddress, userToken: session.userToken }),
+              body: JSON.stringify({ vaultAddress: v.vaultAddress, userToken: session.userToken, address }),
             });
             const data = await res.json().catch(() => ({}));
             return [v.vaultAddress, data?.position ?? null];

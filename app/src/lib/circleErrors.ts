@@ -161,6 +161,17 @@ export function hasHardAuthMarker(err: unknown): boolean {
   return collectCauseChain(err).some((e) => /155104|unauthorized|invalid token|invalid grant|token expired|session expired/i.test(errorMessage(e)));
 }
 
+/**
+ * Circle's explicit "this userToken is no good" signals from the UCW adapter / API — code 1098 (the adapter's INPUT-fatal for an
+ * invalid or expired userToken) or wording that names the user token as invalid/expired. Auth, not network: Swap/Earn map it to
+ * "Session expired. Sign in again." and never to "Network busy".
+ */
+export function hasDeadTokenMarker(err: unknown): boolean {
+  return collectCauseChain(err).some((e) =>
+    /\b1098\b|invalid (or expired )?user ?token|(user ?token|session token).{0,30}(invalid|expired)|(invalid|expired).{0,20}user ?token/i.test(errorMessage(e))
+  );
+}
+
 /** True when the connector (or a pre-sign refresh) already concluded the Circle session is dead. */
 export function isDeadCircleSession(err: unknown): boolean {
   return collectCauseChain(err).some((e) => e instanceof CircleSessionExpiredError);
@@ -171,7 +182,11 @@ export function isDeadCircleSession(err: unknown): boolean {
  * retry: a real network/5xx failure or an explicit stale-token signal. Never viem's bare "unknown RPC error" wrapper.
  */
 export function isRetryableBeforeSigning(err: unknown): boolean {
-  return !isUserRejection(err) && !isDeadCircleSession(err) && (looksLikeRealNetworkError(err) || hasHardAuthMarker(err));
+  return (
+    !isUserRejection(err) &&
+    !isDeadCircleSession(err) &&
+    (looksLikeRealNetworkError(err) || hasHardAuthMarker(err) || hasDeadTokenMarker(err))
+  );
 }
 
 /** True when the only thing in the chain is viem's generic "unknown RPC error" wrapper (no specific cause to read). */

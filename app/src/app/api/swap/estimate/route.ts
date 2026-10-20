@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { APPKIT_SWAP_TOKENS, AppKitSwapToken } from "@/lib/constants";
 import {
-  buildCircleUserWalletAdapter,
+  addressForRead,
+  buildReadOnlyAdapter,
   estimateAppKitSwapForCircleWallet,
   isAppKitCircleAdapterConfigured,
 } from "@/lib/appKitSwapServer";
 
 /**
  * POST /api/swap/estimate
- * Body: { tokenIn, tokenOut, amountIn, userToken }
+ * Body: { tokenIn, tokenOut, amountIn, userToken, address? }
  *
  * Circle Digital Wallets (email/Google) only — the WalletConnect/injected
  * path estimates entirely client-side via the browser's own EIP-1193
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null);
-  const { tokenIn, tokenOut, amountIn, userToken } = body ?? {};
+  const { tokenIn, tokenOut, amountIn, userToken, address } = body ?? {};
 
   if (!APPKIT_SWAP_TOKENS.includes(tokenIn) || !APPKIT_SWAP_TOKENS.includes(tokenOut)) {
     return NextResponse.json({ error: "tokenIn/tokenOut must be USDC, EURC, or cirBTC." }, { status: 400 });
@@ -49,16 +50,13 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const adapter = await buildCircleUserWalletAdapter({
-      userToken,
-      // Estimating a quote should never need a signature — if App Kit
-      // unexpectedly requests one here, surface that clearly rather than
-      // silently hanging (there's no client listening for a challenge
-      // event on the estimate call).
-      onChallenge: ({ challengeId }) => {
-        console.error("[swap/estimate] unexpected signing challenge during estimate:", challengeId);
-      },
-    });
+    // A quote is a read: no UCW/signing adapter and no onChallenge. The read-only adapter answers account/chain queries,
+    // forwards reads to the Arc RPC and refuses every signing method. The estimate's own settings are unchanged.
+    const wallet = await addressForRead(address, userToken);
+    if (!wallet) {
+      return NextResponse.json({ error: "No wallet address for this request." }, { status: 400 });
+    }
+    const adapter = await buildReadOnlyAdapter(wallet);
 
     const estimate = await estimateAppKitSwapForCircleWallet({
       adapter,

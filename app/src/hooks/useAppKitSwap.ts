@@ -18,6 +18,7 @@ import { isArcRpcFailure } from "@/lib/arc-rpc";
 import {
   CircleSessionExpiredError,
   describeWalletWriteError,
+  hasDeadTokenMarker,
   hasHardAuthMarker,
   isDeadCircleSession,
   isRetryableBeforeSigning,
@@ -46,6 +47,8 @@ function describeAppKitSwapError(err: unknown): string {
   // Same order as Send (lib/circleErrors.ts): cancel → dead session → real network/RPC → stale auth → anything else.
   if (isUserRejection(err)) return CANCELLED_MESSAGE;
   if (isDeadCircleSession(err)) return SESSION_EXPIRED_MESSAGE;
+  // Circle's explicit invalid/expired userToken (INPUT-fatal / 1098) is auth — never "Network busy", even if viem wrapped it.
+  if (hasDeadTokenMarker(err)) return SESSION_EXPIRED_MESSAGE;
   // An RPC failure (incl. a failed decimals() read, even on Arc USDC's own address) is never a token problem — show the friendly line only.
   if (!hasHardAuthMarker(err) && isArcRpcFailure(err instanceof Error ? err.message : String(err ?? ""))) return NETWORK_BUSY_MESSAGE;
   const base = describeWalletWriteError(err, "Swap couldn't be completed.");
@@ -74,7 +77,7 @@ async function runCircleDigitalWalletExecute(body: Record<string, unknown>): Pro
       });
     } catch (err) {
       // Refreshed, retried, and Circle still refuses the fresh token as unauthorized/invalid → auth really is dead.
-      if (retried && !challengeSeen && hasHardAuthMarker(err)) throw new CircleSessionExpiredError();
+      if (retried && !challengeSeen && (hasHardAuthMarker(err) || hasDeadTokenMarker(err))) throw new CircleSessionExpiredError();
       if (retried || challengeSeen || !isRetryableBeforeSigning(err)) throw err;
       retried = true;
       await refreshBeforeRetry();
@@ -138,7 +141,7 @@ async function runCircleDigitalWalletExecuteOnce(body: Record<string, unknown>, 
 }
 
 export function useAppKitSwap() {
-  const { connector } = useAccount();
+  const { address, connector } = useAccount();
   const isCircleDigitalWallet = connector?.id === "circle-email";
 
   const [quote, setQuote] = useState<AppKitSwapEstimate | null>(null);
@@ -162,7 +165,7 @@ export function useAppKitSwap() {
           const res = await fetch("/api/swap/estimate", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ tokenIn, tokenOut, amountIn: amountDecimal, userToken: session.userToken }),
+            body: JSON.stringify({ tokenIn, tokenOut, amountIn: amountDecimal, userToken: session.userToken, address }),
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data?.error || "Couldn't get a quote right now.");
@@ -180,7 +183,7 @@ export function useAppKitSwap() {
         setQuoting(false);
       }
     },
-    [connector, isCircleDigitalWallet]
+    [connector, isCircleDigitalWallet, address]
   );
 
   const executeSwap = useCallback(

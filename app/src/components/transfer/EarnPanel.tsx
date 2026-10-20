@@ -98,6 +98,20 @@ export function EarnPanel() {
         selectedVault?.protocol ?? "the vault"
       } via Circle App Kit Earn.`,
       href: "/transfer?tab=earn",
+      // Short receipt (action + amount + token), saved so Home → Recent / Profile History can reopen it. No fee line.
+      receipt: {
+        status: "success",
+        title: mode === "deposit" ? "Deposited!" : "Withdrawn!",
+        rows: [
+          { label: "Action", value: mode === "deposit" ? "Earn deposit" : "Earn withdrawal" },
+          { label: "Amount", value: `${result.amount} ${selectedVault?.asset ?? ""}`.trim() },
+          { label: "Vault", value: selectedVault?.protocol ?? selectedVault?.asset ?? "—" },
+        ],
+        explorerUrl: result.explorerUrl,
+        explorerLabel: "View on Arc Explorer",
+        shareTitle: "vLitePay Earn",
+        shareUrl: result.explorerUrl,
+      },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);

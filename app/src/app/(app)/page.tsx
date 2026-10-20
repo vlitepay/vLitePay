@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import { PortfolioChart } from "@/components/PortfolioChart";
-import { HomePromoCarousel } from "@/components/HomePromoCarousel";
+import { HomeRecentCard } from "@/components/HomeRecentCard";
 import { WelcomeTour } from "@/components/WelcomeTour";
 import { BalanceList } from "@/components/BalanceList";
 import { ActivityFeed } from "@/components/ActivityFeed";
@@ -139,7 +139,7 @@ export default function HomePage() {
           onToggleHidden={togglePortfolioHidden}
         />
 
-        <HomePromoCarousel />
+        <HomeRecentCard />
 
         <WelcomeTour />
 
@@ -157,7 +157,7 @@ export default function HomePage() {
         <ActivityFeed />
 
         <p className="text-[11px] text-ink-muted text-center px-6 pb-2">
-          vLitePay is a technology platform, not a bank. Identity checks and address screening may apply.
+          vLitePay is a technology platform only. Users and merchants handle their own KYC/AML.
         </p>
       </div>
     </PullToRefresh>

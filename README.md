@@ -94,7 +94,6 @@ Open http://localhost:3000.
 cd backend
 npm install
 cp .env.example .env   # Reloadly sandbox client id/secret, webhook signing secret
-npm run dev
 ```
 
 

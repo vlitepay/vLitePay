@@ -4,6 +4,7 @@ import {
   buildCircleUserWalletAdapter,
   executeAppKitSwapForCircleWallet,
   isAppKitCircleAdapterConfigured,
+  serverErrorText,
 } from "@/lib/appKitSwapServer";
 
 // Circle Digital Wallets only. This is a genuinely long-running request —
@@ -98,7 +99,7 @@ export async function POST(req: NextRequest) {
       }
     } catch (err) {
       console.error("[swap/execute] failed:", err);
-      send({ type: "error", error: err instanceof Error ? err.message : "Swap couldn't be completed." });
+      send({ type: "error", error: serverErrorText(err, "Swap couldn't be completed.") });
     } finally {
       try {
         streamController?.close();

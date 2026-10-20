@@ -109,6 +109,21 @@ export function AppKitSwapPanel() {
       title: "Swap complete",
       message: `${result.amountIn} ${result.tokenIn} swapped to ${result.amountOut} ${result.tokenOut} via Circle App Kit.`,
       href: "/transfer",
+      // The receipt the success screen shows, saved so Home → Recent / Profile History can reopen it. No fee line.
+      receipt: {
+        status: "success",
+        title: "Swapped!",
+        rows: [
+          { label: "You paid", value: `${result.amountIn} ${result.tokenIn}` },
+          { label: "You received", value: `${result.amountOut} ${result.tokenOut}` },
+          { label: "Status", value: "Confirmed" },
+        ],
+        explorerUrl: result.explorerUrl,
+        explorerLabel: "View on Arc Explorer",
+        shareTitle: "vLitePay swap",
+        shareText: `Swapped ${result.amountIn} ${result.tokenIn} → ${result.amountOut} ${result.tokenOut} on vLitePay`,
+        shareUrl: result.explorerUrl,
+      },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);

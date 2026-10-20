@@ -4,6 +4,7 @@ import {
   withdrawFromEarnVaultForCircleWallet,
   isAppKitCircleAdapterConfigured,
 } from "@/lib/appKitEarnServer";
+import { serverErrorText } from "@/lib/appKitSwapServer";
 
 /**
  * POST /api/earn/withdraw — Circle Digital Wallets only. WalletConnect/
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest) {
       }
     } catch (err) {
       console.error("[earn/withdraw] failed:", err);
-      send({ type: "error", error: err instanceof Error ? err.message : "Withdrawal couldn't be completed." });
+      send({ type: "error", error: serverErrorText(err, "Withdrawal couldn't be completed.") });
     } finally {
       try {
         streamController?.close();

@@ -1,7 +1,8 @@
 import "server-only";
 import { AppKit } from "@circle-fin/app-kit";
 import { createCircleUserWalletAdapter } from "@circle-fin/adapter-circle-wallets/ucw/server";
-import { createPublicClient, http } from "viem";
+import { createViemAdapterFromProvider } from "@circle-fin/adapter-viem-v2";
+import { createPublicClient, http, isAddress } from "viem";
 import { arcTestnet } from "@/lib/constants";
 import { arcRpcUrlServer } from "@/lib/arc-rpc";
 import type { AppKitSwapToken } from "@/lib/constants";
@@ -69,7 +70,110 @@ export async function buildCircleUserWalletAdapter(params: {
   }
 }
 
-type CircleUserWalletAdapter = Awaited<ReturnType<typeof buildCircleUserWalletAdapter>>;
+// Reads (quotes, positions) use a read-only adapter (see buildReadOnlyAdapter), so the adapter params are not tied to the UCW type.
+type CircleUserWalletAdapter = any;
+
+/**
+ * Server error text for the NDJSON "error" event: the message, plus Circle's numeric code and the underlying cause when the
+ * adapter reports them separately (e.g. an INPUT-fatal whose 1098 lives on `.code`/`.cause`). Lets the client tell an auth
+ * failure from a network one; it never leaves the message empty.
+ */
+export function serverErrorText(err: unknown, fallback: string): string {
+  if (!(err instanceof Error) || !err.message) return fallback;
+  const anyErr = err as any;
+  const parts = [err.message];
+  const code = anyErr.code ?? anyErr.cause?.code;
+  if (code !== undefined && code !== null && !err.message.includes(String(code))) parts.push(`(code ${code})`);
+  const cause = anyErr.cause;
+  if (cause instanceof Error && cause.message && !err.message.includes(cause.message)) parts.push(`— ${cause.message}`);
+  return parts.join(" ");
+}
+
+const walletAddressCache = new Map<string, { address: string; expires: number }>();
+
+/** The user's wallet address from Circle (server API key + userToken). Not a signing path. Cached briefly per token. */
+export async function resolveCircleWalletAddress(userToken: string): Promise<string> {
+  const hit = walletAddressCache.get(userToken);
+  if (hit && hit.expires > Date.now()) return hit.address;
+
+  const res = await fetch("https://api.circle.com/v1/w3s/wallets", {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${process.env.CIRCLE_API_KEY}`,
+      "X-User-Token": userToken,
+    },
+    signal: AbortSignal.timeout(10_000),
+  });
+  const payload = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw Object.assign(new Error(`Circle wallets lookup failed (HTTP ${res.status}): ${payload?.message ?? "no details"}`), {
+      code: payload?.code,
+    });
+  }
+  const wallets: Array<{ address?: string }> = payload?.data?.wallets ?? payload?.wallets ?? [];
+  const address = wallets.map((w) => w?.address).find((a): a is string => typeof a === "string" && isAddress(a));
+  if (!address) throw new Error("No wallet found for this session.");
+  if (walletAddressCache.size > 200) walletAddressCache.clear();
+  walletAddressCache.set(userToken, { address, expires: Date.now() + 5 * 60_000 });
+  return address;
+}
+
+/** The address a read is for: the one the client sent if it is well-formed, otherwise resolved from the userToken. */
+export async function addressForRead(address: unknown, userToken: unknown): Promise<string | null> {
+  if (typeof address === "string" && isAddress(address)) return address;
+  if (typeof userToken === "string" && userToken) return resolveCircleWalletAddress(userToken);
+  return null;
+}
+
+/**
+ * Read-only adapter for quotes and positions. It wraps an EIP-1193 provider that answers account/chain queries and forwards
+ * everything else to the Arc RPC (ARC_RPC_URL) — and REFUSES every signing/sending method. So a read can never create a Circle
+ * challenge or touch the user's userToken; no UCW adapter (and no onChallenge) is involved.
+ */
+export async function buildReadOnlyAdapter(address: string) {
+  const rpc = arcRpcUrlServer();
+  const chainIdHex = `0x${arcTestnet.id.toString(16)}`;
+  const refused = new Set([
+    "eth_sendTransaction",
+    "eth_sendRawTransaction",
+    "eth_signTransaction",
+    "eth_sign",
+    "personal_sign",
+    "eth_signTypedData",
+    "eth_signTypedData_v3",
+    "eth_signTypedData_v4",
+    "wallet_sendCalls",
+  ]);
+  let id = 0;
+  const provider = {
+    async request({ method, params }: { method: string; params?: unknown }) {
+      if (method === "eth_accounts" || method === "eth_requestAccounts") return [address];
+      if (method === "eth_chainId") return chainIdHex;
+      if (method === "net_version") return String(arcTestnet.id);
+      if (method === "wallet_switchEthereumChain" || method === "wallet_addEthereumChain") return null;
+      if (refused.has(method)) throw new Error(`Read-only provider: ${method} is not available.`);
+      const res = await fetch(rpc, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params: params ?? [] }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const json = await res.json();
+      if (json?.error) throw Object.assign(new Error(json.error.message ?? "RPC error"), { code: json.error.code });
+      return json?.result;
+    },
+    on() {},
+    removeListener() {},
+  };
+  const getPublicClient = ({ chain }: { chain: any }) =>
+    createPublicClient({
+      chain,
+      transport: chain?.id === arcTestnet.id ? http(rpc, { retryCount: 3, timeout: 15_000 }) : http(),
+    });
+  const options: any = { provider, getPublicClient };
+  return createViemAdapterFromProvider(options);
+}
 
 export async function estimateAppKitSwapForCircleWallet(params: {
   adapter: CircleUserWalletAdapter;

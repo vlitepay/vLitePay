@@ -1,6 +1,6 @@
 import "server-only";
 import { AppKit } from "@circle-fin/app-kit";
-import { buildCircleUserWalletAdapter, isAppKitCircleAdapterConfigured } from "@/lib/appKitSwapServer";
+import { buildCircleUserWalletAdapter, buildReadOnlyAdapter, isAppKitCircleAdapterConfigured } from "@/lib/appKitSwapServer";
 
 /**
  * Server-side App Kit Earn for Circle Digital Wallets (email/Google
@@ -23,7 +23,7 @@ function getServerKit(): AppKit {
 
 const EARN_ARC_CHAIN = "Arc_Testnet";
 
-type CircleUserWalletAdapter = Awaited<ReturnType<typeof buildCircleUserWalletAdapter>>;
+type CircleUserWalletAdapter = any;
 
 export async function depositToEarnVaultForCircleWallet(params: {
   adapter: CircleUserWalletAdapter;
@@ -62,7 +62,17 @@ export async function withdrawFromEarnVaultForCircleWallet(params: {
   });
 }
 
-/** Read-only — never requires a signature. onChallenge just logs, same posture as swap/estimate's read. */
+/** Position for a wallet address via the read-only adapter — no UCW adapter, no userToken, no signing path. Null on any failure. */
+export async function getEarnPositionReadOnly(params: { address: string; vaultAddress: string }) {
+  try {
+    const adapter = await buildReadOnlyAdapter(params.address);
+    return await getEarnPositionForCircleWallet({ adapter, vaultAddress: params.vaultAddress });
+  } catch {
+    return null;
+  }
+}
+
+/** Read-only — never requires a signature. Called with the read-only adapter (see getEarnPositionReadOnly). */
 export async function getEarnPositionForCircleWallet(params: { adapter: CircleUserWalletAdapter; vaultAddress: string }) {
   const kit = getServerKit();
   if (typeof (kit as any)?.earn?.getPosition !== "function") return null;
