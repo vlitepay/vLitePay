@@ -2,7 +2,7 @@
 
 **Your money. Local rails. One wallet.**
   
-Send USDC/EURC/cirBTC, trade P2P for local fiat with merchants, top up airtime/data, and move USDC cross-chain via Circle CCTP.
+Send USDC/EURC/cirBTC, trade P2P for local fiat with merchants, top up airtime/data, and move USDC cross-chain via CCTP.
 
 🔗 **Live Demo**: [https://vlitepay.com](https://vlitepay.com)
 
@@ -183,7 +183,7 @@ notification, username registration, and same-chain/CCTP cross-chain sends. Pers
 
 <<<<<<< HEAD
 =======
-• Merchant email notifications are in progress (event/indexer).
+• Merchant email notifications are in progress (indexer).
 >>>>>>> d77f2a3d8305021c578309a4a330326580c239a6
 
 ---
