@@ -29,7 +29,7 @@ import type { TokenSymbol } from "@/lib/constants";
  */
 export const metadata: Metadata = {
   title: "vLitePay — Your money. Local rails. One wallet.",
-  description: "Pay a username. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.",
+  description: "Pay a username. Buy USDC with card. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.",
 };
 
 // Same defaults as store/useSupportConfigStore.ts (support@vlitepay.com,
@@ -151,9 +151,7 @@ export default function MarketingLandingPage() {
         <section id="about" className="scroll-mt-8 space-y-3">
           <h2 className="font-display text-2xl font-semibold">About</h2>
           <p className="text-sm md:text-base text-ink-muted">
-            vLitePay is a non-custodial wallet for USDC, EURC, and cirBTC. Pay a username, trade local cash in escrow,
-            and buy airtime, data, and bills from the same balance. Gift cards are next. Bank payout and on-ramp are
-            not live. vLitePay does not hold the funds and is not a bank.
+            vLitePay is a non-custodial wallet for USDC, EURC, and cirBTC. Pay a username, trade local cash in escrow, and buy airtime and data from the same balance. Buy USDC with card. Direct bank cash-out is coming. vLitePay does not hold your funds and is not a bank.
           </p>
         </section>
 
