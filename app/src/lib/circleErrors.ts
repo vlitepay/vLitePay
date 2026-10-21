@@ -109,6 +109,7 @@ export function describeCircleWriteError(err: unknown, fallback: string): string
 export const CANCELLED_MESSAGE = "Transaction cancelled.";
 export const NETWORK_BUSY_MESSAGE = "Network busy. Try again.";
 export const SESSION_EXPIRED_MESSAGE = "Session expired. Sign in again.";
+export const ARC_TOKEN_READ_MESSAGE = "Couldn't read USDC on Arc right now. Try again.";
 
 const USER_REJECTION_PATTERN =
   /user (rejected|denied|cancel{1,2}ed|closed)|rejected the request|request (was )?rejected|denied transaction signature|action_rejected|userrejectedrequest|signing was cancel{1,2}ed|(cancel{1,2}ed|closed|dismissed) by (the )?user/i;
@@ -170,6 +171,19 @@ export function hasDeadTokenMarker(err: unknown): boolean {
   return collectCauseChain(err).some((e) =>
     /\b1098\b|invalid (or expired )?user ?token|(user ?token|session token).{0,30}(invalid|expired)|(invalid|expired).{0,20}user ?token/i.test(errorMessage(e))
   );
+}
+
+/**
+ * The kit's RPC_ENDPOINT_ERROR (it reports code 4001 for this, which is ALSO the EIP-1193 "user rejected" code — so this is
+ * checked by name/text, never by the numeric code alone).
+ */
+export function looksLikeRpcEndpointError(err: unknown): boolean {
+  return collectCauseChain(err).some((e) => /rpc[_ ]endpoint[_ ]error|rpc endpoint/i.test(errorMessage(e)) || (e as { name?: unknown } | null)?.name === "RPC_ENDPOINT_ERROR");
+}
+
+/** The kit's INPUT_UNSUPPORTED_TOKEN (1006) — in practice "Failed to read decimals() from 0x…", i.e. a failed token read, not a bad token. */
+export function looksLikeUnsupportedTokenRead(err: unknown): boolean {
+  return collectCauseChain(err).some((e) => /input_unsupported_token|\b1006\b|failed to read decimals\(\)/i.test(errorMessage(e)));
 }
 
 /** True when the connector (or a pre-sign refresh) already concluded the Circle session is dead. */

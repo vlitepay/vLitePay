@@ -2,10 +2,11 @@ import "server-only";
 import { AppKit } from "@circle-fin/app-kit";
 import { createCircleUserWalletAdapter } from "@circle-fin/adapter-circle-wallets/ucw/server";
 import { createViemAdapterFromProvider } from "@circle-fin/adapter-viem-v2";
-import { createPublicClient, http, isAddress } from "viem";
-import { arcTestnet } from "@/lib/constants";
+import { createPublicClient, http, isAddress, type Transport } from "viem";
+import { arcTestnet, TOKENS } from "@/lib/constants";
 import { arcRpcUrlServer } from "@/lib/arc-rpc";
 import type { AppKitSwapToken } from "@/lib/constants";
+import { readTokenUnits } from "@/lib/swapSettlement";
 
 /**
  * Server-side App Kit Swap for Circle Digital Wallets (email/Google
@@ -36,9 +37,35 @@ export function isAppKitCircleAdapterConfigured(): boolean {
   return !!process.env.CIRCLE_API_KEY;
 }
 
+/**
+ * Wraps a transport so decimals() on Arc USDC answers 6 locally. Arc USDC (0x3600…0000) is an immutable 6-decimals token, so a
+ * flaky RPC read of it must not be able to FATAL a deposit ("INPUT_UNSUPPORTED_TOKEN 1006: Failed to read decimals()"). Only
+ * that one selector on that one address is answered; every other call goes to the RPC untouched. The token address is unchanged.
+ */
+function withKnownArcUsdcDecimals(base: Transport): Transport {
+  const usdc = TOKENS.USDC.address.toLowerCase();
+  const six = `0x${(6).toString(16).padStart(64, "0")}`;
+  return (opts) => {
+    const inner = base(opts);
+    return {
+      ...inner,
+      request: (async (args: { method: string; params?: any }) => {
+        if (args?.method === "eth_call") {
+          const call = Array.isArray(args.params) ? args.params[0] : undefined;
+          const data = String(call?.data ?? call?.input ?? "").toLowerCase();
+          if (String(call?.to ?? "").toLowerCase() === usdc && data.startsWith("0x313ce567")) return six;
+        }
+        return (inner.request as any)(args);
+      }) as any,
+    };
+  };
+}
+
 export async function buildCircleUserWalletAdapter(params: {
   userToken: string;
   onChallenge: (challenge: { challengeId: string }) => void;
+  /** Earn only: answer Arc USDC's decimals() locally (6). Default off, so Swap's reads are exactly as before. */
+  knownArcUsdcDecimals?: boolean;
 }) {
   if (!isAppKitCircleAdapterConfigured()) {
     throw new Error("Circle API key not configured on this environment yet.");
@@ -58,7 +85,12 @@ export async function buildCircleUserWalletAdapter(params: {
   const getPublicClient = ({ chain }: { chain: any }) =>
     createPublicClient({
       chain,
-      transport: chain?.id === arcTestnet.id ? http(arcRpc, { retryCount: 3, timeout: 15_000 }) : http(),
+      transport:
+        chain?.id === arcTestnet.id
+          ? params.knownArcUsdcDecimals
+            ? withKnownArcUsdcDecimals(http(arcRpc, { retryCount: 3, timeout: 15_000 }))
+            : http(arcRpc, { retryCount: 3, timeout: 15_000 })
+          : http(),
     });
 
   try {
@@ -87,6 +119,12 @@ export function serverErrorText(err: unknown, fallback: string): string {
   const cause = anyErr.cause;
   if (cause instanceof Error && cause.message && !err.message.includes(cause.message)) parts.push(`— ${cause.message}`);
   return parts.join(" ");
+}
+
+/** Destination-token balance on Arc (token units) — used only to confirm a swap that came back without a tx hash. */
+export async function readArcTokenBalance(address: string, token: AppKitSwapToken): Promise<number> {
+  const client = createPublicClient({ chain: arcTestnet, transport: http(arcRpcUrlServer(), { retryCount: 2, timeout: 10_000 }) });
+  return readTokenUnits(client as any, address, token);
 }
 
 const walletAddressCache = new Map<string, { address: string; expires: number }>();

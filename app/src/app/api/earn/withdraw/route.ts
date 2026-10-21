@@ -5,6 +5,7 @@ import {
   isAppKitCircleAdapterConfigured,
 } from "@/lib/appKitEarnServer";
 import { serverErrorText } from "@/lib/appKitSwapServer";
+import { pickTxHash } from "@/lib/swapSettlement";
 
 /**
  * POST /api/earn/withdraw — Circle Digital Wallets only. WalletConnect/
@@ -57,16 +58,21 @@ export async function POST(req: NextRequest) {
 
   (async () => {
     try {
+      // Once a challenge has been sent the user may be mid-PIN/approval — from then on nothing is retried server-side.
+      let challengeSent = false;
       const adapter = await buildCircleUserWalletAdapter({
         userToken,
+        knownArcUsdcDecimals: true, // Arc USDC's decimals() is a constant 6 — a flaky RPC read of it must not fail the request
         onChallenge: ({ challengeId }) => {
+          challengeSent = true;
           send({ type: "challenge", challengeId });
         },
       });
 
-      const result = await withdrawFromEarnVaultForCircleWallet({ adapter, vaultAddress, amount, address });
+      const result = await withdrawFromEarnVaultForCircleWallet({ adapter, vaultAddress, amount, address, signingStarted: () => challengeSent });
 
-      const txHash = (result as any)?.txHash;
+      // txHash / transactionHash / hash — the same set Swap accepts.
+      const txHash = pickTxHash(result);
       if (!txHash) {
         send({ type: "error", error: "Withdrawal did not return a transaction hash — treating this as failed." });
       } else {

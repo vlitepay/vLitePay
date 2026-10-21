@@ -20,8 +20,11 @@ import {
   CircleSessionExpiredError,
   describeWalletWriteError,
   hasDeadTokenMarker,
+  ARC_TOKEN_READ_MESSAGE,
   hasHardAuthMarker,
   isDeadCircleSession,
+  looksLikeRpcEndpointError,
+  looksLikeUnsupportedTokenRead,
   isRetryableBeforeSigning,
   isUserRejection,
   CANCELLED_MESSAGE,
@@ -60,12 +63,16 @@ function describeAppKitEarnError(err: unknown, action: "deposit" | "withdraw"): 
   const fallback = action === "deposit" ? "Deposit couldn't be completed." : "Withdrawal couldn't be completed.";
   const message = err instanceof Error ? err.message : String(err ?? "");
   // Same order as Send (lib/circleErrors.ts): cancel → dead session → real network/RPC → raw kit text → stale auth → anything else.
-  if (isUserRejection(err)) return CANCELLED_MESSAGE;
+  // The kit's RPC_ENDPOINT_ERROR reports code 4001 — also the "user rejected" code — so it is never read as a cancel.
+  if (!looksLikeRpcEndpointError(err) && isUserRejection(err)) return CANCELLED_MESSAGE;
   if (isDeadCircleSession(err)) return SESSION_EXPIRED_MESSAGE;
   // Circle's explicit invalid/expired userToken (INPUT-fatal / 1098) is auth — never "Network busy", even if viem wrapped it.
   if (hasDeadTokenMarker(err)) return SESSION_EXPIRED_MESSAGE;
-  // An RPC failure (incl. a failed decimals() read, even on Arc USDC's own address) is never a token problem — show the friendly line only.
-  if (!hasHardAuthMarker(err) && isArcRpcFailure(message)) return NETWORK_BUSY_MESSAGE;
+  // INPUT_UNSUPPORTED_TOKEN (1006) — in practice a failed decimals() read of Arc USDC (0x3600…0000, a real 6-decimals token) —
+  // is a failed token READ, not "network busy" and not a bad token. Checked before the generic RPC line below.
+  if (!hasHardAuthMarker(err) && looksLikeUnsupportedTokenRead(err)) return ARC_TOKEN_READ_MESSAGE;
+  // Any other RPC failure is never a token problem — show the friendly line only.
+  if (!hasHardAuthMarker(err) && (looksLikeRpcEndpointError(err) || isArcRpcFailure(message))) return NETWORK_BUSY_MESSAGE;
   if (!hasHardAuthMarker(err) && looksLikeRawKitError(message)) return fallback;
   return describeWalletWriteError(err, fallback);
 }

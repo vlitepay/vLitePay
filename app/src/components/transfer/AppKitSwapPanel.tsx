@@ -180,7 +180,7 @@ export function AppKitSwapPanel() {
         rows={[
           { label: "You paid", value: `${result.amountIn} ${result.tokenIn}` },
           { label: "You received", value: `${result.amountOut} ${result.tokenOut}` },
-          { label: "Transaction", value: result.txHash, mono: true },
+          ...(result.txHash ? [{ label: "Transaction", value: result.txHash, mono: true }] : [{ label: "Status", value: "Confirmed" }]),
         ]}
         explorerUrl={result.explorerUrl}
         explorerLabel="View on Arc Explorer"

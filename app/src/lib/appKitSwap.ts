@@ -72,6 +72,8 @@ export interface AppKitSwapResult {
   explorerUrl: string;
   fees: AppKitSwapFee[];
   progress?: { status: string; substatus?: string; substatusMessage?: string };
+  /** How success was proven when there is no tx hash: a confirmed batch, or the destination balance rising. */
+  settled?: "tx" | "batch" | "balance";
 }
 
 /**

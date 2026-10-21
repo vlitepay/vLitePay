@@ -2,8 +2,8 @@
 
 import { useCallback, useState } from "react";
 import { useAccount } from "wagmi";
-import type { EIP1193Provider } from "viem";
-import { AppKitSwapToken } from "@/lib/constants";
+import { createPublicClient, http, type EIP1193Provider } from "viem";
+import { AppKitSwapToken, arcTestnet } from "@/lib/constants";
 import {
   buildAppKitViemAdapter,
   estimateAppKitSwap,
@@ -14,7 +14,8 @@ import {
 import { getCircleSession } from "@/lib/circleSession";
 import { ensureFreshCircleSession, refreshBeforeRetry } from "@/lib/circleTokenRefresh";
 import { runCircleSdkChallenge } from "@/lib/circleConnector";
-import { isArcRpcFailure } from "@/lib/arc-rpc";
+import { ARC_RPC_URL_CLIENT, isArcRpcFailure } from "@/lib/arc-rpc";
+import { SWAP_FAILED_MESSAGE, SWAP_UNCONFIRMED_MESSAGE, readTokenUnits, settleAcceptedSwap } from "@/lib/swapSettlement";
 import {
   CircleSessionExpiredError,
   describeWalletWriteError,
@@ -134,7 +135,8 @@ async function runCircleDigitalWalletExecuteOnce(body: Record<string, unknown>, 
   }
 
   if (streamError) throw new Error(streamError);
-  if (!finalResult?.txHash) {
+  // The server has already proven success by a tx hash, a confirmed batch, or the destination balance rising (settled).
+  if (!finalResult?.txHash && !finalResult?.settled) {
     throw new Error("Swap did not return a transaction hash — treating this as failed, not successful.");
   }
   return finalResult;
@@ -201,16 +203,72 @@ export function useAppKitSwap() {
             tokenOut,
             amountIn: amountDecimal,
             userToken: session.userToken,
+            // Only used server-side to verify a credit if the kit returns no tx hash; never part of the swap itself.
+            expectedOut: quote?.estimatedOutput?.amount,
           });
         } else {
           if (!connector) throw new Error("Connect a wallet first.");
           const provider = (await connector.getProvider()) as EIP1193Provider;
           const adapter = await buildAppKitViemAdapter(provider);
-          swapResult = await executeAppKitSwap({ adapter, tokenIn, tokenOut, amountIn: amountDecimal });
+
+          // Destination balance before the swap, to prove a kit-accepted swap that returns no tx hash (best-effort).
+          const readClient = createPublicClient({ chain: arcTestnet, transport: http(ARC_RPC_URL_CLIENT) });
+          let before: number | null = null;
+          if (address) {
+            try {
+              before = await readTokenUnits(readClient, address, tokenOut);
+            } catch {
+              before = null;
+            }
+          }
+
+          let kitResult: AppKitSwapResult | null = null;
+          let kitError: unknown = null;
+          try {
+            kitResult = await executeAppKitSwap({ adapter, tokenIn, tokenOut, amountIn: amountDecimal });
+          } catch (e) {
+            kitError = e;
+          }
+
+          // A result with a tx hash → success as before. A kit-accepted swap with no hash, or code 3002 (batch already
+          // submitted — never re-submitted), is confirmed by its batch status or by the balance rising.
+          const settlement = await settleAcceptedSwap({
+            result: kitResult,
+            error: kitError,
+            before,
+            readAfter: () => readTokenUnits(readClient, address as string, tokenOut),
+            getBatchStatus: (id) => (provider as any).request({ method: "wallet_getCallsStatus", params: [id] }),
+            expectedOut: quote?.estimatedOutput?.amount,
+            stopLimit: quote?.stopLimit?.amount,
+          });
+
+          if (settlement === null) {
+            if (kitError) throw kitError; // a genuine failure — handled exactly as before
+            if (kitResult?.progress?.status === "FAILED") {
+              setError(SWAP_FAILED_MESSAGE);
+              return null;
+            }
+            swapResult = kitResult as AppKitSwapResult;
+          } else if (settlement.ok) {
+            swapResult = {
+              tokenIn,
+              tokenOut,
+              amountIn: amountDecimal,
+              amountOut: kitResult?.amountOut ?? settlement.amountOut ?? quote?.estimatedOutput?.amount ?? "—",
+              txHash: settlement.txHash,
+              explorerUrl: settlement.txHash ? `https://testnet.arcscan.app/tx/${settlement.txHash}` : "",
+              fees: kitResult?.fees ?? [],
+              settled: settlement.via,
+            };
+          } else {
+            // Only a failed status, or a timeout with no credit, is an error.
+            setError(settlement.reason === "failed" ? SWAP_FAILED_MESSAGE : SWAP_UNCONFIRMED_MESSAGE);
+            return null;
+          }
         }
 
-        // Never declare success without a real transaction hash.
-        if (!swapResult?.txHash) {
+        // Never declare success without proof: a tx hash, or a confirmed batch / balance credit (settled).
+        if (!swapResult?.txHash && !swapResult?.settled) {
           setError("Swap did not return a transaction hash — treating this as failed, not successful.");
           return null;
         }
@@ -224,7 +282,7 @@ export function useAppKitSwap() {
         setSwapping(false);
       }
     },
-    [connector, isCircleDigitalWallet]
+    [connector, isCircleDigitalWallet, address, quote]
   );
 
   const reset = useCallback(() => {

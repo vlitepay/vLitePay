@@ -5,13 +5,14 @@ import { useParams, useRouter } from "next/navigation";
 import { useReadContract, useAccount } from "wagmi";
 import { parseUnits } from "viem";
 import { motion } from "framer-motion";
-import { ShieldCheck, Clock, ArrowLeft } from "lucide-react";
+import { ShieldCheck, Clock } from "lucide-react";
 import clsx from "clsx";
 import { CONTRACTS, TOKENS } from "@/lib/constants";
 import { formatTokenAmount } from "@/lib/utils";
 import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
 import { Offer, OfferSide } from "@/lib/types/p2p";
 import { AmountEntryPanel } from "@/components/p2p/AmountEntryPanel";
+import { OfferAcceptSheet } from "@/components/p2p/OfferAcceptSheet";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
 import { useAllowance } from "@/hooks/useAllowance";
@@ -127,15 +128,16 @@ export default function OfferDetailPage() {
   }
 
   if (isLoading || !offer) {
-    return <div key={params.id} className="glass-panel h-64 animate-pulse bg-white/40 dark:bg-white/5 mt-4" />;
+    return (
+      <OfferAcceptSheet>
+        <div key={params.id} className="glass-panel h-64 animate-pulse bg-white/40 dark:bg-white/5" />
+      </OfferAcceptSheet>
+    );
   }
 
   return (
-    <div key={params.id} className="space-y-4 animate-slide-up pb-6">
-      <button onClick={() => router.back()} className="flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink-light dark:hover:text-ink-dark">
-        <ArrowLeft size={15} /> Back to offers
-      </button>
-
+    <OfferAcceptSheet>
+    <div key={params.id} className="space-y-4 pb-6">
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-panel p-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -225,5 +227,6 @@ export default function OfferDetailPage() {
         All amounts above are shown before you confirm — nothing is locked in escrow until you accept.
       </p>
     </div>
+    </OfferAcceptSheet>
   );
 }
