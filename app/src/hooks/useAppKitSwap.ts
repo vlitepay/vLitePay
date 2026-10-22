@@ -15,7 +15,16 @@ import { getCircleSession } from "@/lib/circleSession";
 import { ensureFreshCircleSession, refreshBeforeRetry } from "@/lib/circleTokenRefresh";
 import { runCircleSdkChallenge } from "@/lib/circleConnector";
 import { ARC_RPC_URL_CLIENT, isArcRpcFailure } from "@/lib/arc-rpc";
-import { SWAP_FAILED_MESSAGE, SWAP_UNCONFIRMED_MESSAGE, readTokenUnits, settleAcceptedSwap } from "@/lib/swapSettlement";
+import {
+  SWAP_FAILED_MESSAGE,
+  SWAP_UNCONFIRMED_MESSAGE,
+  SwapStreamEndedError,
+  isBatchAlreadySubmitted,
+  isExplicitSwapFailure,
+  pickTxHash,
+  readTokenUnits,
+  settleAcceptedSwap,
+} from "@/lib/swapSettlement";
 import {
   CircleSessionExpiredError,
   describeWalletWriteError,
@@ -107,6 +116,7 @@ async function runCircleDigitalWalletExecuteOnce(body: Record<string, unknown>, 
   let buffer = "";
   let finalResult: (AppKitSwapResult & { ok?: boolean }) | null = null;
   let streamError: string | null = null;
+  let challengeSeenHere = false;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -125,6 +135,7 @@ async function runCircleDigitalWalletExecuteOnce(body: Record<string, unknown>, 
         // OTP UI. Solving it lets App Kit's own server-side polling
         // continue and eventually resolve kit.swap().
         onChallenge();
+        challengeSeenHere = true;
         await runCircleSdkChallenge(event.challengeId);
       } else if (event.type === "result") {
         finalResult = event;
@@ -135,10 +146,9 @@ async function runCircleDigitalWalletExecuteOnce(body: Record<string, unknown>, 
   }
 
   if (streamError) throw new Error(streamError);
-  // The server has already proven success by a tx hash, a confirmed batch, or the destination balance rising (settled).
-  if (!finalResult?.txHash && !finalResult?.settled) {
-    throw new Error("Swap did not return a transaction hash — treating this as failed, not successful.");
-  }
+  // A result event IS the success signal (a hash is optional). A stream that ends with neither a result nor an error was cut
+  // (e.g. the connection dropped) — that is reported as an interruption, and verified by balance if the user already confirmed.
+  if (!finalResult) throw new SwapStreamEndedError(challengeSeenHere);
   return finalResult;
 }
 
@@ -193,34 +203,69 @@ export function useAppKitSwap() {
       setError(null);
       setSwapping(true);
       try {
-        let swapResult: AppKitSwapResult;
+        // Destination balance before the swap — only used to verify a swap whose result never arrived (stream cut) or code
+        // 3002. Best-effort; if it can't be read that check is simply unavailable.
+        const readClient = createPublicClient({ chain: arcTestnet, transport: http(ARC_RPC_URL_CLIENT) });
+        let before: number | null = null;
+        if (address) {
+          try {
+            before = await readTokenUnits(readClient, address, tokenOut);
+          } catch {
+            before = null;
+          }
+        }
+        const verifyBy = async (error: unknown, provider?: EIP1193Provider, assumeAccepted = false) =>
+          settleAcceptedSwap({
+            result: null,
+            error,
+            assumeAccepted,
+            before,
+            readAfter: () => readTokenUnits(readClient, address as string, tokenOut),
+            getBatchStatus: provider ? (id) => (provider as any).request({ method: "wallet_getCallsStatus", params: [id] }) : undefined,
+            expectedOut: quote?.estimatedOutput?.amount,
+            stopLimit: quote?.stopLimit?.amount,
+          });
+        // Proof by batch/balance → a normal success result; a failed batch, or a timeout with no credit → the only red errors here.
+        const fromSettlement = (s: Awaited<ReturnType<typeof verifyBy>>): AppKitSwapResult | null => {
+          if (s?.ok) {
+            return {
+              tokenIn,
+              tokenOut,
+              amountIn: amountDecimal,
+              amountOut: s.amountOut ?? quote?.estimatedOutput?.amount ?? "—",
+              txHash: s.txHash,
+              explorerUrl: s.txHash ? `https://testnet.arcscan.app/tx/${s.txHash}` : "",
+              fees: [],
+              settled: s.via,
+            };
+          }
+          setError(s && s.reason === "failed" ? SWAP_FAILED_MESSAGE : SWAP_UNCONFIRMED_MESSAGE);
+          return null;
+        };
+
+        let swapResult: AppKitSwapResult | null;
 
         if (isCircleDigitalWallet) {
           const session = getCircleSession();
           if (!session) throw new CircleSessionExpiredError();
-          swapResult = await runCircleDigitalWalletExecute({
-            tokenIn,
-            tokenOut,
-            amountIn: amountDecimal,
-            userToken: session.userToken,
-            // Only used server-side to verify a credit if the kit returns no tx hash; never part of the swap itself.
-            expectedOut: quote?.estimatedOutput?.amount,
-          });
+          try {
+            swapResult = await runCircleDigitalWalletExecute({
+              tokenIn,
+              tokenOut,
+              amountIn: amountDecimal,
+              userToken: session.userToken,
+              // Only used server-side to verify a credit after code 3002; never part of the swap itself.
+              expectedOut: quote?.estimatedOutput?.amount,
+            });
+          } catch (e) {
+            // The result never arrived but the user had already confirmed: the swap may have gone through — check, don't guess.
+            if (e instanceof SwapStreamEndedError && e.afterChallenge) swapResult = fromSettlement(await verifyBy(e, undefined, true));
+            else throw e;
+          }
         } else {
           if (!connector) throw new Error("Connect a wallet first.");
           const provider = (await connector.getProvider()) as EIP1193Provider;
           const adapter = await buildAppKitViemAdapter(provider);
-
-          // Destination balance before the swap, to prove a kit-accepted swap that returns no tx hash (best-effort).
-          const readClient = createPublicClient({ chain: arcTestnet, transport: http(ARC_RPC_URL_CLIENT) });
-          let before: number | null = null;
-          if (address) {
-            try {
-              before = await readTokenUnits(readClient, address, tokenOut);
-            } catch {
-              before = null;
-            }
-          }
 
           let kitResult: AppKitSwapResult | null = null;
           let kitError: unknown = null;
@@ -230,51 +275,41 @@ export function useAppKitSwap() {
             kitError = e;
           }
 
-          // A result with a tx hash → success as before. A kit-accepted swap with no hash, or code 3002 (batch already
-          // submitted — never re-submitted), is confirmed by its batch status or by the balance rising.
-          const settlement = await settleAcceptedSwap({
-            result: kitResult,
-            error: kitError,
-            before,
-            readAfter: () => readTokenUnits(readClient, address as string, tokenOut),
-            getBatchStatus: (id) => (provider as any).request({ method: "wallet_getCallsStatus", params: [id] }),
-            expectedOut: quote?.estimatedOutput?.amount,
-            stopLimit: quote?.stopLimit?.amount,
-          });
-
-          if (settlement === null) {
-            if (kitError) throw kitError; // a genuine failure — handled exactly as before
-            if (kitResult?.progress?.status === "FAILED") {
-              setError(SWAP_FAILED_MESSAGE);
-              return null;
-            }
-            swapResult = kitResult as AppKitSwapResult;
-          } else if (settlement.ok) {
-            swapResult = {
-              tokenIn,
-              tokenOut,
-              amountIn: amountDecimal,
-              amountOut: kitResult?.amountOut ?? settlement.amountOut ?? quote?.estimatedOutput?.amount ?? "—",
-              txHash: settlement.txHash,
-              explorerUrl: settlement.txHash ? `https://testnet.arcscan.app/tx/${settlement.txHash}` : "",
-              fees: kitResult?.fees ?? [],
-              settled: settlement.via,
-            };
-          } else {
-            // Only a failed status, or a timeout with no credit, is an error.
-            setError(settlement.reason === "failed" ? SWAP_FAILED_MESSAGE : SWAP_UNCONFIRMED_MESSAGE);
+          if (kitError) {
+            // Only code 3002 ("batch already submitted") isn't a failure: it was accepted, so it is never re-submitted —
+            // its batch / the destination balance is checked until it confirms, fails, or times out with no credit.
+            if (!isBatchAlreadySubmitted(kitError)) throw kitError; // a genuine failure — handled exactly as before
+            swapResult = fromSettlement(await verifyBy(kitError, provider));
+          } else if (isExplicitSwapFailure(kitResult)) {
+            setError(SWAP_FAILED_MESSAGE); // red only for an explicit failure status
             return null;
+          } else {
+            // The kit returned without throwing after the user confirmed → success, with or without a hash.
+            const txHash = pickTxHash(kitResult);
+            swapResult = {
+              ...(kitResult as AppKitSwapResult),
+              txHash,
+              explorerUrl: (kitResult as AppKitSwapResult)?.explorerUrl || (txHash ? `https://testnet.arcscan.app/tx/${txHash}` : ""),
+              settled: txHash ? "tx" : "kit",
+            };
           }
         }
 
-        // Never declare success without proof: a tx hash, or a confirmed batch / balance credit (settled).
-        if (!swapResult?.txHash && !swapResult?.settled) {
-          setError("Swap did not return a transaction hash — treating this as failed, not successful.");
-          return null;
-        }
+        if (!swapResult) return null; // error already set above
 
-        setResult(swapResult);
-        return swapResult;
+        // A hash is optional — fill the receipt's amounts from the quote if the kit left them out.
+        const finalResult: AppKitSwapResult = {
+          ...swapResult,
+          tokenIn: swapResult.tokenIn || tokenIn,
+          tokenOut: swapResult.tokenOut || tokenOut,
+          amountIn: swapResult.amountIn || amountDecimal,
+          amountOut: swapResult.amountOut || quote?.estimatedOutput?.amount || "—",
+          txHash: swapResult.txHash ?? "",
+          explorerUrl: swapResult.explorerUrl ?? "",
+          fees: swapResult.fees ?? [],
+        };
+        setResult(finalResult);
+        return finalResult;
       } catch (err) {
         setError(describeAppKitSwapError(err));
         return null;

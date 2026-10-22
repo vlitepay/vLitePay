@@ -14,6 +14,7 @@ import { formatTokenAmount } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { ReceiptCard } from "@/components/ReceiptCard";
+import { ARC_TOKEN_READ_MESSAGE } from "@/lib/circleErrors";
 
 // Same rule as AppKitSwapPanel.tsx — kept as its own copy rather than a shared import so this file doesn't reach into
 // transfer/AppKitSwapPanel.tsx. The sign-in prompt shows ONLY for the hook's dead-session verdict ("Session expired. Sign in again.").
@@ -123,6 +124,18 @@ export function EarnPanel() {
         <button onClick={handleSignOut} className="text-sm text-danger underline text-left">
           Session expired. Sign in again.
         </button>
+      );
+    }
+    // A failed Arc USDC read is a soft failure: a quiet hint with a retry, never a red block. Confirm stays usable (it is gated on
+    // the balances already loaded, not on this message).
+    if (error === ARC_TOKEN_READ_MESSAGE) {
+      return (
+        <p className="text-sm text-ink-muted">
+          {error}{" "}
+          <button type="button" onClick={handleConfirm} disabled={busy} className="underline text-vlite-purple dark:text-vlite-cyan disabled:opacity-50">
+            Retry
+          </button>
+        </p>
       );
     }
     return <p className="text-sm text-danger">{error}</p>;

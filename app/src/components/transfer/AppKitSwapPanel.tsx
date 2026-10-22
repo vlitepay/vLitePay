@@ -35,8 +35,9 @@ function isSessionExpiredError(message: string): boolean {
  * same SDK PIN/biometric flow Send/P2P already use (see
  * hooks/useAppKitSwap.ts).
  *
- * Never toasts or shows a success receipt without a real txHash — a
- * successful quote/estimate is not a completed swap.
+ * A success receipt means the kit finished the swap without throwing after the
+ * user confirmed (a quote/estimate alone is never a swap). The tx hash and
+ * explorer link are shown when present and simply omitted when not.
  */
 export function AppKitSwapPanel() {
   const { available } = useAppKitSwapAvailability();
@@ -171,7 +172,7 @@ export function AppKitSwapPanel() {
     await executeSwap(fromToken, toToken, numericAmount.toFixed(decimals));
   }
 
-  // --- Success receipt: only ever reached with a real txHash ---
+  // --- Success receipt (explorer link / transaction row only when the kit gave a hash) ---
   if (result) {
     return (
       <ReceiptCard

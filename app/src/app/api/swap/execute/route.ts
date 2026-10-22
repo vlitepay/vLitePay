@@ -8,7 +8,14 @@ import {
   readArcTokenBalance,
   serverErrorText,
 } from "@/lib/appKitSwapServer";
-import { SWAP_FAILED_MESSAGE, SWAP_UNCONFIRMED_MESSAGE, pickTxHash, settleAcceptedSwap } from "@/lib/swapSettlement";
+import {
+  SWAP_FAILED_MESSAGE,
+  SWAP_UNCONFIRMED_MESSAGE,
+  isBatchAlreadySubmitted,
+  isExplicitSwapFailure,
+  pickTxHash,
+  settleAcceptedSwap,
+} from "@/lib/swapSettlement";
 
 // Circle Digital Wallets only. This is a genuinely long-running request —
 // App Kit's server-side adapter creates a Circle challenge mid-swap, the
@@ -100,53 +107,55 @@ export async function POST(req: NextRequest) {
         execError = err;
       }
 
-      // The kit's result has a hash → success exactly as before. Otherwise: a kit-accepted swap with no hash, or code 3002
-      // ("batch already submitted" — never re-submitted), is confirmed by a confirmed batch status or the balance rising.
-      const settlement = await settleAcceptedSwap({
-        result,
-        error: execError,
-        before,
-        readAfter: () => readArcTokenBalance(wallet as string, tokenOut as AppKitSwapToken),
-        expectedOut: typeof expectedOut === "string" ? expectedOut : undefined,
-        stopLimit: typeof stopLimit === "string" ? stopLimit : undefined,
-        creditTimeoutMs: 40_000,
-      });
+      const amountOutFallback = typeof expectedOut === "string" ? expectedOut : undefined;
 
-      if (settlement === null) {
-        if (execError) throw execError; // a genuine failure — handled exactly as before
-        const txHash = pickTxHash(result);
-        if (result?.progress?.status === "FAILED") {
-          send({ type: "error", error: SWAP_FAILED_MESSAGE });
-        } else {
+      if (execError) {
+        // The kit threw. Only code 3002 ("batch already submitted") is not a failure: that swap WAS accepted, so it is never
+        // re-submitted — its batch / the destination balance is checked until it confirms, fails, or times out with no credit.
+        if (!isBatchAlreadySubmitted(execError)) throw execError;
+        const settlement = await settleAcceptedSwap({
+          result: null,
+          error: execError,
+          before,
+          readAfter: () => readArcTokenBalance(wallet as string, tokenOut as AppKitSwapToken),
+          expectedOut: amountOutFallback,
+          stopLimit: typeof stopLimit === "string" ? stopLimit : undefined,
+          creditTimeoutMs: 40_000,
+        });
+        if (settlement?.ok) {
           send({
             type: "result",
             ok: true,
             engine: "appkit",
-            settled: "tx",
-            txHash,
-            explorerUrl: result?.explorerUrl ?? `https://testnet.arcscan.app/tx/${txHash}`,
-            tokenIn: result?.tokenIn ?? tokenIn,
-            tokenOut: result?.tokenOut ?? tokenOut,
-            amountIn: result?.amountIn ?? amountIn,
-            amountOut: result?.amountOut,
+            settled: settlement.via,
+            txHash: settlement.txHash,
+            explorerUrl: settlement.txHash ? `https://testnet.arcscan.app/tx/${settlement.txHash}` : "",
+            tokenIn,
+            tokenOut,
+            amountIn,
+            amountOut: settlement.amountOut ?? amountOutFallback,
           });
+        } else {
+          send({ type: "error", error: settlement && settlement.reason === "failed" ? SWAP_FAILED_MESSAGE : SWAP_UNCONFIRMED_MESSAGE });
         }
-      } else if (settlement.ok) {
+      } else if (isExplicitSwapFailure(result)) {
+        // Red only for an explicit failure status.
+        send({ type: "error", error: SWAP_FAILED_MESSAGE });
+      } else {
+        // The kit returned without throwing after the user confirmed → success, with or without a hash. No hash = no explorer link.
+        const txHash = pickTxHash(result);
         send({
           type: "result",
           ok: true,
           engine: "appkit",
-          settled: settlement.via,
-          txHash: settlement.txHash,
-          explorerUrl: settlement.txHash ? `https://testnet.arcscan.app/tx/${settlement.txHash}` : "",
+          settled: txHash ? "tx" : "kit",
+          txHash,
+          explorerUrl: result?.explorerUrl ?? (txHash ? `https://testnet.arcscan.app/tx/${txHash}` : ""),
           tokenIn: result?.tokenIn ?? tokenIn,
           tokenOut: result?.tokenOut ?? tokenOut,
           amountIn: result?.amountIn ?? amountIn,
-          amountOut: result?.amountOut ?? settlement.amountOut ?? (typeof expectedOut === "string" ? expectedOut : undefined),
+          amountOut: result?.amountOut ?? amountOutFallback,
         });
-      } else {
-        // Only a failed status, or a timeout with no credit, is an error.
-        send({ type: "error", error: settlement.reason === "failed" ? SWAP_FAILED_MESSAGE : SWAP_UNCONFIRMED_MESSAGE });
       }
     } catch (err) {
       console.error("[swap/execute] failed:", err);

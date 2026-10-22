@@ -9,7 +9,7 @@ import { TOKENS, type TokenSymbol } from "@/lib/constants";
  * no credit. Pure helpers + one orchestrator; shared by the server route (Circle wallets) and the client hook (WalletConnect).
  */
 
-export type SettleVia = "tx" | "batch" | "balance";
+export type SettleVia = "tx" | "batch" | "balance" | "kit";
 
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
 
@@ -64,6 +64,30 @@ export function isBatchAlreadySubmitted(err: unknown): boolean {
     if (r.code === 3002 || r.code === "3002") return true;
     return /\b3002\b|batch (was )?already (been )?submitted/i.test(typeof r.message === "string" ? r.message : "");
   });
+}
+
+/**
+ * An EXPLICIT failure on a kit result: progress.status / status / state naming a failure. A result with no hash is NOT a failure —
+ * when the kit returns without throwing after the user confirmed, the swap is treated as done (hash, explorer link or neither).
+ */
+export function isExplicitSwapFailure(result: unknown): boolean {
+  const r = result as Record<string, unknown> | null | undefined;
+  if (!r || typeof r !== "object") return false;
+  const progress = r.progress as Record<string, unknown> | undefined;
+  return [progress?.status, r.status, r.state].some(
+    (v) => typeof v === "string" && ["FAILED", "FAILURE", "ERROR", "CANCELLED", "CANCELED", "REVERTED", "REJECTED"].includes(v.toUpperCase())
+  );
+}
+
+/** Thrown by the client when the Circle execute stream ends with neither a result nor an error (e.g. the connection was cut). */
+export class SwapStreamEndedError extends Error {
+  /** True when a signing challenge had already been handed to the user — the swap may well have gone through. */
+  afterChallenge: boolean;
+  constructor(afterChallenge: boolean) {
+    super("Network request failed — the connection was interrupted before the swap result arrived");
+    this.name = "SwapStreamEndedError";
+    this.afterChallenge = afterChallenge;
+  }
 }
 
 export type BatchState = { state: "confirmed" | "failed" | "pending"; txHash: string };
@@ -155,10 +179,12 @@ export async function settleAcceptedSwap(input: {
   stopLimit?: string | number;
   batchTimeoutMs?: number;
   creditTimeoutMs?: number;
+  /** The stream was cut after the user confirmed: treat the swap as accepted and verify it by batch/balance. */
+  assumeAccepted?: boolean;
 }): Promise<Settlement | null> {
   const { result, error } = input;
   if (result && pickTxHash(result)) return null;
-  const accepted = !!result || (!!error && isBatchAlreadySubmitted(error));
+  const accepted = !!input.assumeAccepted || !!result || (!!error && isBatchAlreadySubmitted(error));
   if (!accepted) return null;
 
   const batchId = pickBatchId(result) ?? pickBatchId(error);
