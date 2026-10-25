@@ -1,6 +1,6 @@
 import "server-only";
 import { AppKit } from "@circle-fin/app-kit";
-import { buildCircleUserWalletAdapter, buildReadOnlyAdapter, isAppKitCircleAdapterConfigured, withRpcRetry } from "@/lib/appKitSwapServer";
+import { buildCircleUserWalletAdapter, buildReadOnlyAdapter, isAppKitCircleAdapterConfigured, withPreSignTimeout, withRpcRetry } from "@/lib/appKitSwapServer";
 
 /**
  * Server-side App Kit Earn for Circle Digital Wallets (email/Google
@@ -41,15 +41,22 @@ export async function depositToEarnVaultForCircleWallet(params: {
   // whatever approval this vault needs, App Kit handles internally
   // without our code specifying a strategy. `address` is required
   // alongside `adapter` in `from` — the adapter alone wasn't enough.
-  return withRpcRetry(
+  const signingStarted = params.signingStarted ?? (() => false);
+  // Retries on Arc read failures, all inside one time box: if the kit's reads haven't produced a signing prompt in 45s the request
+  // fails with "Network busy" instead of spinning (the user's own PIN time, once a challenge exists, is not counted).
+  return withPreSignTimeout(
     () =>
-      (kit as any).earn.deposit({
-        from: { adapter: params.adapter, chain: EARN_ARC_CHAIN, address: params.address },
-        vaultAddress: params.vaultAddress,
-        amount: params.amount,
-        config: { apiKey: process.env.CIRCLE_API_KEY },
-      }),
-    params.signingStarted ?? (() => false)
+      withRpcRetry(
+        () =>
+          (kit as any).earn.deposit({
+            from: { adapter: params.adapter, chain: EARN_ARC_CHAIN, address: params.address },
+            vaultAddress: params.vaultAddress,
+            amount: params.amount,
+            config: { apiKey: process.env.CIRCLE_API_KEY },
+          }),
+        signingStarted
+      ),
+    signingStarted
   );
 }
 
@@ -61,15 +68,22 @@ export async function withdrawFromEarnVaultForCircleWallet(params: {
   signingStarted?: () => boolean;
 }) {
   const kit = getServerKit();
-  return withRpcRetry(
+  const signingStarted = params.signingStarted ?? (() => false);
+  // Retries on Arc read failures, all inside one time box: if the kit's reads haven't produced a signing prompt in 45s the request
+  // fails with "Network busy" instead of spinning (the user's own PIN time, once a challenge exists, is not counted).
+  return withPreSignTimeout(
     () =>
-      (kit as any).earn.withdraw({
-        from: { adapter: params.adapter, chain: EARN_ARC_CHAIN, address: params.address },
-        vaultAddress: params.vaultAddress,
-        amount: params.amount,
-        config: { apiKey: process.env.CIRCLE_API_KEY },
-      }),
-    params.signingStarted ?? (() => false)
+      withRpcRetry(
+        () =>
+          (kit as any).earn.withdraw({
+            from: { adapter: params.adapter, chain: EARN_ARC_CHAIN, address: params.address },
+            vaultAddress: params.vaultAddress,
+            amount: params.amount,
+            config: { apiKey: process.env.CIRCLE_API_KEY },
+          }),
+        signingStarted
+      ),
+    signingStarted
   );
 }
 

@@ -1,7 +1,7 @@
 import "server-only";
-import { getProfileByWallet } from "@/lib/supabase-profile";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { upsertProfile } from "@/lib/supabase-profile-write";
-import type { ProfileRow } from "@/lib/types/database";
+import type { PublicProfileRow } from "@/lib/types/database";
 
 /**
  * SERVER-ONLY. Sets `profiles.email` for `walletAddress` — but ONLY if the
@@ -17,17 +17,33 @@ import type { ProfileRow } from "@/lib/types/database";
  * existing data (bank details, an already-set email, etc. are untouched
  * either way, since upsertProfile below only ever includes the `email` key).
  *
- * Returns the resulting profile row (existing or newly updated), or `null`
- * if Supabase is unavailable — never throws.
+ * Returns the resulting profile row in its PUBLIC shape (never the email or bank_details — the caller's response goes back to the
+ * browser), or `null` if Supabase is unavailable — never throws.
  */
 export async function setProfileEmailIfMissing(
   walletAddress: string,
   email: string
-): Promise<ProfileRow | null> {
-  const existing = await getProfileByWallet(walletAddress);
+): Promise<PublicProfileRow | null> {
+  const admin = getSupabaseAdmin();
+  if (!admin || !walletAddress) return null;
+
+  // Service-role read of the base table (email is needed for the "already set?" check) — the email itself is never returned.
+  const { data: existing, error } = await admin
+    .from("profiles")
+    .select("id, wallet_address, avatar_url, bio, socials, created_at, updated_at, email")
+    .eq("wallet_address", walletAddress.toLowerCase())
+    .maybeSingle();
+
+  if (error) {
+    console.warn("[supabase-profile-email] lookup failed:", error.message);
+    return null;
+  }
 
   if (existing?.email) {
-    return existing; // already set — no-op, wallet keeps its existing email
+    // already set — no-op, wallet keeps its existing email; hand back only the public columns
+    const { email: _alreadySet, ...publicRow } = existing;
+    void _alreadySet;
+    return publicRow;
   }
 
   return upsertProfile(walletAddress, { email });

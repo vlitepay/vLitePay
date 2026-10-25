@@ -1,6 +1,9 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import type { ProfileRow, ProfileUpdate } from "@/lib/types/database";
+import type { ProfileUpdate, PublicProfileRow } from "@/lib/types/database";
+
+/** Columns a write may hand back — the public shape only. email and bank_details never leave the server in a response. */
+export const PUBLIC_PROFILE_COLUMNS = "id, wallet_address, avatar_url, bio, socials, created_at, updated_at";
 
 /**
  * SERVER-ONLY write helper. NOT called by any route yet — this exists so
@@ -30,7 +33,7 @@ import type { ProfileRow, ProfileUpdate } from "@/lib/types/database";
 export async function upsertProfile(
   walletAddress: string,
   data: ProfileUpdate
-): Promise<ProfileRow | null> {
+): Promise<PublicProfileRow | null> {
   const admin = getSupabaseAdmin();
 
   if (!admin || !walletAddress) {
@@ -46,7 +49,7 @@ export async function upsertProfile(
       },
       { onConflict: "wallet_address" }
     )
-    .select()
+    .select(PUBLIC_PROFILE_COLUMNS)
     .maybeSingle();
 
   if (error) {
@@ -55,4 +58,26 @@ export async function upsertProfile(
   }
 
   return row ?? null;
+}
+
+/**
+ * SERVER-ONLY (service role). The one place the email of a profile is READ — for notification emails and the "set email only if
+ * missing" check. Selecting `email` from the base table is exactly what the public reads no longer do, so it goes through the
+ * admin client and works whether or not anon SELECT on `profiles` is later revoked. Returns null if unavailable or no row/email.
+ */
+export async function getProfileEmail(walletAddress: string): Promise<string | null> {
+  const admin = getSupabaseAdmin();
+  if (!admin || !walletAddress) return null;
+
+  const { data, error } = await admin
+    .from("profiles")
+    .select("email")
+    .eq("wallet_address", walletAddress.toLowerCase())
+    .maybeSingle();
+
+  if (error) {
+    console.warn("[supabase-profile-write] getProfileEmail failed:", error.message);
+    return null;
+  }
+  return data?.email ?? null;
 }

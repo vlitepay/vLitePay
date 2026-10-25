@@ -1,5 +1,8 @@
 import { supabase } from "@/lib/supabase";
-import type { ProfileRow } from "@/lib/types/database";
+import type { PublicProfileRow } from "@/lib/types/database";
+
+/** The only columns a public read may select (matches public.profiles_public). Never "*", never email, never bank_details. */
+const PUBLIC_PROFILE_COLUMNS = "id, wallet_address, avatar_url, bio, socials, created_at, updated_at";
 
 /**
  * READ-ONLY foundation helper. Looks up a single profile row by wallet
@@ -8,8 +11,11 @@ import type { ProfileRow } from "@/lib/types/database";
  * ownership verification is built.
  *
  * Uses the anon client (lib/supabase.ts), not the admin client — this is a
- * plain read, and the `profiles` table's RLS policy already allows public
- * SELECT, so no elevated privileges are needed here.
+ * plain PUBLIC read, so it goes through the `public.profiles_public` view
+ * (id, wallet_address, avatar_url, bio, socials, created_at, updated_at) and
+ * never touches the base `profiles` table: no email, no bank_details. Server
+ * code that genuinely needs the email reads it with the service role instead
+ * (lib/supabase-profile-write.ts → getProfileEmail).
  *
  * Safe by construction:
  * - Returns `null` if Supabase isn't configured (missing env vars).
@@ -24,14 +30,16 @@ import type { ProfileRow } from "@/lib/types/database";
  */
 export async function getProfileByWallet(
   walletAddress: string
-): Promise<ProfileRow | null> {
+): Promise<PublicProfileRow | null> {
   if (!supabase || !walletAddress) {
     return null;
   }
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("*")
+  // `profiles_public` is a view the generated Database type doesn't list yet, so the table name is cast; the columns are explicit.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any)
+    .from("profiles_public")
+    .select(PUBLIC_PROFILE_COLUMNS)
     .eq("wallet_address", walletAddress.toLowerCase())
     .maybeSingle();
 
@@ -40,7 +48,7 @@ export async function getProfileByWallet(
     return null;
   }
 
-  return data ?? null;
+  return (data as PublicProfileRow | null) ?? null;
 }
 
 /**
@@ -65,8 +73,9 @@ export async function getAvatarsByWallets(
     return {};
   }
 
-  const { data, error } = await supabase
-    .from("profiles")
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any)
+    .from("profiles_public")
     .select("wallet_address, avatar_url")
     .in("wallet_address", unique);
 
@@ -76,7 +85,7 @@ export async function getAvatarsByWallets(
   }
 
   const result: Record<string, string> = {};
-  for (const row of data ?? []) {
+  for (const row of (data ?? []) as Array<{ wallet_address: string; avatar_url: string | null }>) {
     if (row.avatar_url) result[row.wallet_address] = row.avatar_url;
   }
   return result;

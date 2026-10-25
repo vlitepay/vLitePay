@@ -14,16 +14,18 @@
        below for readability against the light background; see
        tailwind.config.ts's ink.muted. */
     --ink-muted: #5A5F72;
-    /* Brand accent for selected/primary chrome (tailwind: vlite.navy-light) — light theme = vlite.purple #7C3AED. */
-    --vlite-accent-rgb: 124 58 237;
+    /* Selected/primary chrome fill (tailwind: vlite.navy-light) — light theme: soft muted purple #7566C9 (the full vlite.purple
+       #7C3AED was too vivid for a solid fill). White text on it is ~5:1. */
+    --vlite-accent-rgb: 117 102 201;
   }
 
   .dark {
     /* Exact original shared value, unchanged, so dark mode's muted text
        looks pixel-identical to before this change. */
     --ink-muted: #8A8FA3;
-    /* Dark theme = vlite.cyan #22D3EE (the active BottomNav Transfer icon / chart line family). */
-    --vlite-accent-rgb: 34 211 238;
+    /* Dark theme: soft muted cyan #56AABE — same hue family as the BottomNav Transfer icon / chart line (#22D3EE), with the
+       saturation pulled down so a solid fill isn't neon. Deep-navy text on it is ~6:1. */
+    --vlite-accent-rgb: 86 170 190;
   }
 
   body {
@@ -257,8 +259,8 @@
      (components/p2p/CurrencyPairSelector.tsx) and ActiveTradeBanner's
      "View all" card — rather than a separate class. */
 
-  /* Selected/primary chrome uses bg-vlite-navy-light (now the brand accent). White text is right on the light theme's purple, but
-     on the dark theme's bright cyan it needs the deep navy ink — this beats the .text-white those elements carry (2 classes vs 1). */
+  /* Selected/primary chrome uses bg-vlite-navy-light (the muted brand accent). White text is right on the light theme's muted purple,
+     but the dark theme's lighter muted cyan needs the deep navy ink — this beats the .text-white those elements carry (2 classes vs 1). */
   .dark .bg-vlite-navy-light {
     color: #0b1f3a;
   }

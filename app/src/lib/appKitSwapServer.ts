@@ -87,7 +87,36 @@ function installArcUsdcDecimalsShim() {
   const asResponse = (payload: unknown) =>
     new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
 
+  // The kit/adapter may talk to Arc's PUBLIC RPC hosts (rpc.testnet.arc.network and its partner subdomains, or rpc.testnet.arc.io)
+  // instead of the RPC configured here — those are rate-limited and slow from serverless IPs. JSON-RPC calls to them are sent to
+  // the configured ARC_RPC_URL instead (and only when that is a different host). The configured URL is never logged.
+  const configuredRpc = arcRpcUrlServer();
+  let configuredHost = "";
+  try {
+    configuredHost = new URL(configuredRpc).host;
+  } catch {
+    // leave empty → no redirect
+  }
+  const arcPublicHost = /(^|\.)testnet\.arc\.(network|io)$/i;
+
   globalThis.fetch = (async (input: any, init?: any) => {
+    let redirectedFrom = "";
+    let rpcMethods = "";
+    try {
+      const body = init?.body;
+      if (configuredHost && typeof body === "string" && body.includes('"jsonrpc"')) {
+        const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url;
+        const host = rawUrl ? new URL(rawUrl).host : "";
+        if (host && host !== configuredHost && arcPublicHost.test(host)) {
+          redirectedFrom = host;
+          input = configuredRpc;
+        }
+        const parsedForLog = JSON.parse(body);
+        rpcMethods = (Array.isArray(parsedForLog) ? parsedForLog : [parsedForLog]).map((r: any) => r?.method).join(",");
+      }
+    } catch {
+      // ignore — never let the shim itself break a request
+    }
     try {
       const body = init?.body;
       if (typeof body === "string" && body.includes("eth_call") && body.toLowerCase().includes(usdc.slice(2))) {
@@ -110,8 +139,58 @@ function installArcUsdcDecimalsShim() {
     } catch {
       // never let the shim itself break a request — fall through to the real fetch
     }
-    return realFetch(input, init);
+    if (!rpcMethods) return realFetch(input, init);
+    // JSON-RPC traffic: pass through, and log (host + methods + status + time only — never the URL path, which can hold a key)
+    // when it fails or is slow, so a failing read can be pinned down from the server logs.
+    const started = Date.now();
+    try {
+      const res = await realFetch(input, init);
+      const ms = Date.now() - started;
+      if (!res.ok || ms > 8_000) {
+        let host = "";
+        try {
+          host = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url).host;
+        } catch {}
+        console.warn(`[arc-rpc] ${res.status} in ${ms}ms host=${host}${redirectedFrom ? ` (redirected from ${redirectedFrom})` : ""} methods=${rpcMethods}`);
+      }
+      return res;
+    } catch (err) {
+      console.warn(`[arc-rpc] request failed after ${Date.now() - started}ms${redirectedFrom ? ` (redirected from ${redirectedFrom})` : ""} methods=${rpcMethods}: ${err instanceof Error ? err.message : err}`);
+      throw err;
+    }
   }) as typeof fetch;
+}
+
+/**
+ * Bounds the part of a Circle-wallet request that happens BEFORE the user is asked to sign (the kit reading chain state): if no
+ * signing challenge exists after `ms`, it rejects with a network error instead of leaving the request hanging. Once a challenge
+ * has been sent the wait is the user's own PIN time and is left unbounded.
+ */
+export function withPreSignTimeout<T>(run: () => Promise<T>, signingStarted: () => boolean, ms = 45_000): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled || signingStarted()) return;
+      settled = true;
+      reject(new Error("Network request failed — timed out reading Arc state"));
+    }, ms);
+    run().then(
+      (value) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(value);
+        }
+      },
+      (err) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(err);
+        }
+      }
+    );
+  });
 }
 
 const RPC_RETRY_DELAYS_MS = [800, 2000];

@@ -136,7 +136,9 @@ export function HomeRecentCard() {
   }, [notifications, trades, address]);
 
   return (
-    <div className="card-frost p-4">
+    // glass-panel = the same material as the "Your assets" list (BalanceList). The old card-frost is a dark-surface card whose light-theme
+    // fill is a flat grey (bg-black/40) with forced light text; in dark theme the two classes resolve to the same fill/border/blur.
+    <div className="glass-panel p-4">
       <p className="text-sm font-medium mb-3">Recent</p>
 
       {items.length === 0 ? (

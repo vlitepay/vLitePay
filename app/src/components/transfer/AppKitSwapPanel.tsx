@@ -119,11 +119,11 @@ export function AppKitSwapPanel() {
           { label: "You received", value: `${result.amountOut} ${result.tokenOut}` },
           { label: "Status", value: "Confirmed" },
         ],
-        explorerUrl: result.explorerUrl,
+        explorerUrl: result.explorerUrl || (result.txHash ? `https://testnet.arcscan.app/tx/${result.txHash}` : undefined),
         explorerLabel: "View on Arc Explorer",
         shareTitle: "vLitePay swap",
         shareText: `Swapped ${result.amountIn} ${result.tokenIn} → ${result.amountOut} ${result.tokenOut} on vLitePay`,
-        shareUrl: result.explorerUrl,
+        shareUrl: result.explorerUrl || (result.txHash ? `https://testnet.arcscan.app/tx/${result.txHash}` : undefined),
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -174,6 +174,8 @@ export function AppKitSwapPanel() {
 
   // --- Success receipt (explorer link / transaction row only when the kit gave a hash) ---
   if (result) {
+    // The explorer link shows whenever there is a hash, even if the kit didn't hand back a URL (same as Send's receipt).
+    const explorerLink = result.explorerUrl || (result.txHash ? `https://testnet.arcscan.app/tx/${result.txHash}` : undefined);
     return (
       <ReceiptCard
         status="success"
@@ -183,11 +185,11 @@ export function AppKitSwapPanel() {
           { label: "You received", value: `${result.amountOut} ${result.tokenOut}` },
           ...(result.txHash ? [{ label: "Transaction", value: result.txHash, mono: true }] : [{ label: "Status", value: "Confirmed" }]),
         ]}
-        explorerUrl={result.explorerUrl}
+        explorerUrl={explorerLink}
         explorerLabel="View on Arc Explorer"
         shareTitle="vLitePay swap"
         shareText={`Swapped ${result.amountIn} ${result.tokenIn} → ${result.amountOut} ${result.tokenOut} on vLitePay`}
-        shareUrl={result.explorerUrl}
+        shareUrl={explorerLink}
         onDone={() => { reset(); setAmount(""); }}
         doneLabel="Swap again"
       />

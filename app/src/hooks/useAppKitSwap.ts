@@ -101,6 +101,7 @@ interface ExecuteControl {
 async function runCircleDigitalWalletExecute(body: Record<string, unknown>, control?: ExecuteControl): Promise<AppKitSwapResult> {
   await ensureFreshCircleSession();
   let retried = false;
+  let retriedRead = false;
   while (true) {
     let challengeSeen = false;
     try {
@@ -114,6 +115,13 @@ async function runCircleDigitalWalletExecute(body: Record<string, unknown>, cont
         control
       );
     } catch (err) {
+      // A failed Arc token/RPC read before any signing prompt: the server already retried it; once more from here after a short
+      // pause. Nothing was signed, so this can't double-submit.
+      if (!challengeSeen && !retriedRead && (looksLikeUnsupportedTokenRead(err) || looksLikeRpcEndpointError(err))) {
+        retriedRead = true;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        continue;
+      }
       // Refreshed, retried, and Circle still refuses the fresh token as unauthorized/invalid → auth really is dead.
       if (retried && !challengeSeen && (hasHardAuthMarker(err) || hasDeadTokenMarker(err))) throw new CircleSessionExpiredError();
       if (retried || challengeSeen || !isRetryableBeforeSigning(err)) throw err;

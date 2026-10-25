@@ -56,14 +56,17 @@ export async function POST(req: NextRequest) {
     streamController?.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
   }
 
+  let abandoned = false;
   (async () => {
     try {
       // Once a challenge has been sent the user may be mid-PIN/approval — from then on nothing is retried server-side.
       let challengeSent = false;
+      abandoned = false;
       const adapter = await buildCircleUserWalletAdapter({
         userToken,
         knownArcUsdcDecimals: true, // Arc USDC's decimals() is a constant 6 — a flaky RPC read of it must not fail the request
         onChallenge: ({ challengeId }) => {
+          if (abandoned) return; // the request already failed (e.g. timed out) — don't surface a late signing prompt
           challengeSent = true;
           send({ type: "challenge", challengeId });
         },
@@ -86,6 +89,7 @@ export async function POST(req: NextRequest) {
         });
       }
     } catch (err) {
+      abandoned = true;
       console.error("[earn/withdraw] failed:", err);
       send({ type: "error", error: serverErrorText(err, "Withdrawal couldn't be completed.") });
     } finally {

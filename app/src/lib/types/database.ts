@@ -32,6 +32,16 @@ type ProfilesTable = Database["public"]["Tables"]["profiles"];
 /** A full row as returned by a `select * from profiles`. */
 export type ProfileRow = ProfilesTable["Row"];
 
+/**
+ * The safe, public shape — exactly the columns of the Supabase view `public.profiles_public`:
+ * id, wallet_address, avatar_url, bio, socials, created_at, updated_at. NO email, NO bank_details (and no username: usernames
+ * live in the on-chain registry, not in Supabase). Anything another user can read should be typed as this, never ProfileRow.
+ */
+export type PublicProfileRow = Pick<
+  ProfileRow,
+  "id" | "wallet_address" | "avatar_url" | "bio" | "socials" | "created_at" | "updated_at"
+>;
+
 /** Fields needed to insert a new profile — matches the generated Insert
  * type exactly (id/created_at/updated_at optional/DB-defaulted,
  * wallet_address required). */

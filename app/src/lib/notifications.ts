@@ -1,5 +1,5 @@
 import "server-only";
-import { getProfileByWallet } from "@/lib/supabase-profile";
+import { getProfileEmail } from "@/lib/supabase-profile-write";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000";
 
@@ -46,9 +46,10 @@ export async function sendUserNotification({
   title,
   message,
 }: SendUserNotificationParams): Promise<boolean> {
-  const profile = await getProfileByWallet(wallet);
+  // Service-role read: the email is never part of a public profile read.
+  const email = await getProfileEmail(wallet);
 
-  if (!profile?.email) {
+  if (!email) {
     console.log(`[notifications] skipped — no email on file for ${wallet}`);
     return false;
   }
@@ -57,7 +58,7 @@ export async function sendUserNotification({
     const res = await fetch(`${BACKEND_URL}/notifications/email`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ to: profile.email, category, title, message }),
+      body: JSON.stringify({ to: email, category, title, message }),
     });
 
     const body = await res.json().catch(() => ({}));

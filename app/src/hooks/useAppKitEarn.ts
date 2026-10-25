@@ -146,10 +146,34 @@ async function runCircleDigitalWalletEarnRequest(url: string, body: Record<strin
 
 /** Consumes /api/earn/{deposit,withdraw}'s streamed NDJSON events, solving each Circle signing challenge via the existing SDK flow — same shape as useAppKitSwap.ts's runCircleDigitalWalletExecute. */
 async function runCircleDigitalWalletEarnRequestOnce(url: string, body: Record<string, unknown>, onChallenge: () => void): Promise<EarnActionResult> {
+  // Watchdog: if the server sends nothing at all for 60s (not even a signing challenge), stop waiting and report a network
+  // problem instead of leaving the spinner running. It stops at the first event — after that it's the user's own PIN time.
+  const ac = new AbortController();
+  const watchdog = setTimeout(() => ac.abort(), 60_000);
+  try {
+    return await readEarnStream(url, body, onChallenge, ac.signal, () => clearTimeout(watchdog));
+  } catch (e) {
+    if (ac.signal.aborted && (e as { name?: string } | null)?.name === "AbortError") {
+      throw new Error("Network request failed — timed out waiting for Arc");
+    }
+    throw e;
+  } finally {
+    clearTimeout(watchdog);
+  }
+}
+
+async function readEarnStream(
+  url: string,
+  body: Record<string, unknown>,
+  onChallenge: () => void,
+  signal: AbortSignal,
+  onFirstEvent: () => void
+): Promise<EarnActionResult> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
 
   if (!res.ok || !res.body) {
@@ -178,6 +202,7 @@ async function runCircleDigitalWalletEarnRequestOnce(url: string, body: Record<s
       if (!line) continue;
 
       const event = JSON.parse(line);
+      onFirstEvent();
       if (event.type === "challenge" && event.challengeId) {
         onChallenge();
         await runCircleSdkChallenge(event.challengeId);
