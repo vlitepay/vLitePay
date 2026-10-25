@@ -7,13 +7,16 @@ import Image from "next/image";
 import clsx from "clsx";
 import { Check, ChevronDown } from "lucide-react";
 import { isAddress, formatUnits, parseUnits } from "viem";
-import { useReadContract } from "wagmi";
+import { useAccount, useReadContract } from "wagmi";
 import { CIRCLE_WALLET_CHAINS, CONTRACTS, GAS_NOT_SPONSORED_NOTE, gasNoteFor } from "@/lib/constants";
 import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
 import { useChainUsdcBalances } from "@/hooks/useChainUsdcBalances";
 import { sendUsdcFromChainWallet } from "@/lib/circleChainSend";
 import { describeWalletWriteError } from "@/lib/circleErrors";
 import { TokenIcon } from "@/components/TokenIcon";
+import { RecipientInput } from "./RecipientInput";
+import { ReceiptCard } from "@/components/ReceiptCard";
+import { useNotificationStore } from "@/store/useNotificationStore";
 
 // Treasury for the send fee on these chains: configuration, never a hardcoded address. Referenced literally so Next inlines it.
 const TREASURY_ADDRESS = process.env.NEXT_PUBLIC_TREASURY_ADDRESS;
@@ -26,11 +29,13 @@ const CHAIN_LOGO_SRC: Record<string, string> = {
   avalanche_fuji: "/chains/avalanche.svg",
 };
 
-const rowCardClass =
-  "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl";
+// Same card treatment as the Arc Send tab (SendPanel) so both tabs read as one screen.
+const cardClass =
+  "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
 
-const inputClass =
-  "w-full rounded-xl px-3 py-2 bg-white/60 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan";
+/** Chain order on the picker; Base is the default whenever "Other chains" is opened. */
+const CHAIN_ORDER = ["base_sepolia", "arbitrum_sepolia", "ethereum_sepolia", "avalanche_fuji"] as const;
+const DEFAULT_CHAIN_KEY = "base_sepolia";
 
 const AMOUNT_RE = /^\d*\.?\d{0,6}$/;
 
@@ -68,12 +73,6 @@ function describeChainSendError(err: unknown): string {
   return describeWalletWriteError(err, "Couldn't complete this transfer.");
 }
 
-function shortHash(hash: string) {
-  return `${hash.slice(0, 8)}…${hash.slice(-6)}`;
-}
-
-type Chain = (typeof CIRCLE_WALLET_CHAINS)[number];
-
 function ChainLogo({ chainKey, size }: { chainKey: string; size: number }) {
   const src = CHAIN_LOGO_SRC[chainKey];
   if (!src) return null;
@@ -84,19 +83,35 @@ function ChainLogo({ chainKey, size }: { chainKey: string; size: number }) {
   );
 }
 
+type Chain = (typeof CIRCLE_WALLET_CHAINS)[number];
+
+const ORDERED_CHAINS: Chain[] = [
+  ...CHAIN_ORDER.map((k) => CIRCLE_WALLET_CHAINS.find((c) => c.key === k)).filter((c): c is Chain => !!c),
+  // anything configured but not in the list above still appears, after it
+  ...CIRCLE_WALLET_CHAINS.filter((c) => !(CHAIN_ORDER as readonly string[]).includes(c.key)),
+];
+
 /**
- * Send tab → "Other chains": a chain dropdown (same style as the Send tab's destination-chain selector) over Base /
- * Arbitrum / Ethereum Sepolia and Avalanche Fuji, each at that chain's own Circle wallet address (NOT the Arc address).
- * The selected chain stays in the trigger (logo, name, USDC balance); picking one shows its Address + Amount form right
- * under it. Same fee as Arc Send; gas is only ever a warning. Balances and sending only.
+ * Send tab → "Other chains", laid out like the Arc tab: Send to (Username | Address, QR, recents — the same RecipientInput, so
+ * usernames resolve through the Arc registry exactly as on Arc) → Token (USDC only) + chain + Amount → Fee / Recipient receives
+ * → Send. Each chain is the user's own Circle wallet on that chain (NOT the Arc address). Same fee as Arc Send; gas is only
+ * ever a warning. A username resolves to its registry address, which becomes the destination on the selected chain.
  */
 export function OtherChainsPanel() {
+  const { address: arcAddress } = useAccount();
   const { isCircle, wallets, balances, loading, refresh } = useChainUsdcBalances();
   const sendFeeBps = useSendFeeBps();
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string>(DEFAULT_CHAIN_KEY);
   const [open, setOpen] = useState(false);
   const triggerWrapRef = useRef<HTMLDivElement>(null);
   const [menuRect, setMenuRect] = useState<{ top: number; left: number; width: number } | null>(null);
+
+  const [recipientInput, setRecipientInput] = useState("");
+  const [resolvedAddress, setResolvedAddress] = useState<`0x${string}` | null>(null);
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<{ amount: string; hash: string; to: string; chain: Chain; feeNote?: string } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -123,134 +138,65 @@ export function OtherChainsPanel() {
     );
   }
 
-  const selected = CIRCLE_WALLET_CHAINS.find((c) => c.key === selectedKey) ?? null;
+  // Success: the same ReceiptCard Arc Send shows (amount, USDC, who it went to, destination chain, explorer, Share) — no fee line.
+  if (receipt) {
+    const explorerUrl = `${receipt.chain.explorerTxUrl}${receipt.hash}`;
+    return (
+      <ReceiptCard
+        status="success"
+        title="Sent!"
+        rows={[
+          { label: "To", value: receipt.to },
+          { label: "Amount", value: `${receipt.amount} USDC` },
+          { label: "Destination", value: receipt.chain.label },
+          { label: "Status", value: "Confirmed" },
+        ]}
+        explorerUrl={explorerUrl}
+        explorerLabel={`View on ${receipt.chain.label} Explorer`}
+        shareTitle="vLitePay transfer"
+        shareText={`Sent ${receipt.amount} USDC to ${receipt.to} on ${receipt.chain.label} via vLitePay`}
+        shareUrl={explorerUrl}
+        footerNote={receipt.feeNote}
+        onDone={() => setReceipt(null)}
+        doneLabel="Send another"
+      />
+    );
+  }
+
+  // Always a real chain (Base by default) — the full send card is never replaced by an empty "Select a chain".
+  const selected = ORDERED_CHAINS.find((c) => c.key === selectedKey) ?? ORDERED_CHAINS[0];
+  const chainWallet = wallets[selected.circleBlockchain];
+  const walletId = chainWallet?.id ?? null;
+  const chainAddress = chainWallet?.address ?? null;
+  const balance = balances.find((b) => b.circleBlockchain === selected.circleBlockchain)?.balance ?? null;
 
   function balanceFor(chain: Chain) {
     const row = balances.find((b) => b.circleBlockchain === chain.circleBlockchain);
-    const balance = row?.balance ?? null;
-    return loading && !row ? "…" : balance === null ? "—" : Number(balance).toLocaleString("en-US", { maximumFractionDigits: 6 });
+    const bal = row?.balance ?? null;
+    return loading && !row ? "…" : bal === null ? "—" : Number(bal).toLocaleString("en-US", { maximumFractionDigits: 6 });
   }
-
-  return (
-    <div className="space-y-3">
-      <div ref={triggerWrapRef} className="relative">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className="w-full glass-panel-flush rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 hover:bg-white/60 dark:hover:bg-white/10 transition"
-        >
-          {selected ? (
-            <>
-              <span className="flex items-center gap-2 text-sm font-medium min-w-0">
-                <ChainLogo chainKey={selected.key} size={22} />
-                <span className="truncate">{selected.label}</span>
-              </span>
-              <span className="flex items-center gap-3 shrink-0">
-                <span className="flex items-center gap-1.5">
-                  <TokenIcon symbol="USDC" size={16} />
-                  <span className="stat-mono text-sm font-semibold">{balanceFor(selected)}</span>
-                </span>
-                <ChevronDown size={15} className={clsx("text-ink-muted transition-transform", open && "rotate-180")} />
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="text-sm text-ink-muted">Select a chain</span>
-              <ChevronDown size={15} className={clsx("text-ink-muted transition-transform", open && "rotate-180")} />
-            </>
-          )}
-        </button>
-
-        {open &&
-          menuRect &&
-          createPortal(
-            <AnimatePresence>
-              <div key="other-chains-backdrop" className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-              <motion.div
-                key="other-chains-menu"
-                initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                transition={{ duration: 0.15 }}
-                style={{ position: "fixed", top: menuRect.top, left: menuRect.left, width: menuRect.width }}
-                className="menu-panel z-50 overflow-hidden py-1"
-              >
-                {CIRCLE_WALLET_CHAINS.map((chain) => (
-                  <button
-                    key={chain.key}
-                    type="button"
-                    onClick={() => {
-                      setSelectedKey(chain.key);
-                      setOpen(false);
-                    }}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm hover:bg-white/40 dark:hover:bg-white/5 transition"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <ChainLogo chainKey={chain.key} size={22} />
-                      <span className="truncate">{chain.label}</span>
-                    </span>
-                    <span className="flex items-center gap-2 shrink-0">
-                      <span className="stat-mono text-xs text-ink-muted">{balanceFor(chain)}</span>
-                      {chain.key === selectedKey && <Check size={15} className="text-vlite-purple shrink-0" />}
-                    </span>
-                  </button>
-                ))}
-              </motion.div>
-            </AnimatePresence>,
-            document.body
-          )}
-      </div>
-
-      {selected && (
-        <ChainDetail
-          key={selected.key}
-          chain={selected}
-          walletId={wallets[selected.circleBlockchain]?.id ?? null}
-          address={wallets[selected.circleBlockchain]?.address ?? null}
-          balance={balances.find((b) => b.circleBlockchain === selected.circleBlockchain)?.balance ?? null}
-          sendFeeBps={sendFeeBps}
-          onSent={refresh}
-        />
-      )}
-    </div>
-  );
-}
-
-function ChainDetail({
-  chain,
-  walletId,
-  address,
-  balance,
-  sendFeeBps,
-  onSent,
-}: {
-  chain: Chain;
-  walletId: string | null;
-  address: string | null;
-  balance: string | null;
-  sendFeeBps: number;
-  onSent: () => void;
-}) {
-  const [to, setTo] = useState("");
-  const [amount, setAmount] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [receipt, setReceipt] = useState<{ amount: string; hash: string; feeNote?: string } | null>(null);
-
-  const gasNote = gasNoteFor(chain.circleBlockchain);
 
   // Same fee as Arc Send: fee = amount * feeBps / 10000, recipient gets amount - fee.
   const units = toUnits(amount);
   const fee = units !== null ? (units * BigInt(sendFeeBps)) / 10_000n : null;
   const net = units !== null && fee !== null ? units - fee : null;
 
+  // Blocked for the sender's own address on Arc (what a username resolves to) and on the selected chain.
+  const isSelfSend =
+    !!resolvedAddress &&
+    ((!!arcAddress && resolvedAddress.toLowerCase() === arcAddress.toLowerCase()) ||
+      (!!chainAddress && resolvedAddress.toLowerCase() === chainAddress.toLowerCase()));
+  const enoughBalance = balance === null || units === null || units <= parseUnits(balance, 6);
+  const valid = !!resolvedAddress && units !== null && enoughBalance && !isSelfSend && !!walletId;
+
+  const gasNote = gasNoteFor(selected.circleBlockchain);
+
   async function handleSend() {
     setError(null);
     setReceipt(null);
-    if (!walletId || !address) return setError("No wallet on this chain yet.");
-    if (!isAddress(to)) return setError("Enter a valid address.");
-    if (to.toLowerCase() === address.toLowerCase()) return setError("That is this wallet's own address.");
+    if (!walletId || !chainAddress) return setError("No wallet on this chain yet.");
+    if (!resolvedAddress) return setError("Enter a valid recipient.");
+    if (isSelfSend) return setError("You can't send to yourself.");
     if (units === null || fee === null || net === null) return setError("Enter an amount.");
     if (balance !== null && units > parseUnits(balance, 6)) return setError("Not enough USDC on this chain.");
     if (fee > 0n && !(TREASURY_ADDRESS && isAddress(TREASURY_ADDRESS))) {
@@ -260,19 +206,48 @@ function ChainDetail({
     setBusy(true);
     try {
       // 1) the recipient's amount, 2) the fee to the treasury (two confirmations; the fee goes second so a failed fee never strands the send).
-      const hash = await sendUsdcFromChainWallet({ walletId, usdc: chain.usdc, to: to as `0x${string}`, amountUnits: net });
+      const hash = await sendUsdcFromChainWallet({ walletId, usdc: selected.usdc, to: resolvedAddress, amountUnits: net });
       let feeNote: string | undefined;
       if (fee > 0n) {
         try {
-          await sendUsdcFromChainWallet({ walletId, usdc: chain.usdc, to: TREASURY_ADDRESS as `0x${string}`, amountUnits: fee });
+          await sendUsdcFromChainWallet({ walletId, usdc: selected.usdc, to: TREASURY_ADDRESS as `0x${string}`, amountUnits: fee });
         } catch (feeErr) {
           feeNote = `The fee transfer didn't complete: ${describeChainSendError(feeErr)}`;
         }
       }
-      setReceipt({ amount: fmt(net), hash, feeNote });
-      setTo("");
+      const to = recipientInput.trim().toLowerCase().startsWith("0x")
+        ? `${resolvedAddress.slice(0, 6)}…${resolvedAddress.slice(-4)}`
+        : recipientInput.trim() || `${resolvedAddress.slice(0, 6)}…${resolvedAddress.slice(-4)}`;
+      setReceipt({ amount: fmt(net), hash, to, chain: selected, feeNote });
+      // One quiet history entry in the same store/shape as Arc Send's, so Home → Recent lists it with amount + time and reopens this
+      // receipt. It is marked read straight away (no unread badge, no push) — the notification bell itself is not touched.
+      useNotificationStore.getState().add({
+        category: "send",
+        title: "Transfer sent",
+        message: `${fmt(net)} USDC sent to ${to} on ${selected.label}.`,
+        href: "/transfer",
+        receipt: {
+          status: "success",
+          title: "Sent!",
+          rows: [
+            { label: "To", value: to },
+            { label: "Amount", value: `${fmt(net)} USDC` },
+            { label: "Destination", value: selected.label },
+            { label: "Status", value: "Confirmed" },
+          ],
+          explorerUrl: `${selected.explorerTxUrl}${hash}`,
+          explorerLabel: `View on ${selected.label} Explorer`,
+          shareTitle: "vLitePay transfer",
+          shareText: `Sent ${fmt(net)} USDC to ${to} on ${selected.label} via vLitePay`,
+          shareUrl: `${selected.explorerTxUrl}${hash}`,
+        },
+      });
+      // add() prepends, so the entry just written is first; mark it read.
+      const { notifications, markRead } = useNotificationStore.getState();
+      if (notifications[0]) markRead(notifications[0].id);
+      setRecipientInput("");
       setAmount("");
-      onSent();
+      refresh();
     } catch (err) {
       setError(describeChainSendError(err));
     } finally {
@@ -281,66 +256,134 @@ function ChainDetail({
   }
 
   return (
-    <div className={clsx(rowCardClass, "p-3.5 space-y-3")}>
-      <div className="space-y-1.5">
-          <input
-            value={to}
-            onChange={(e) => setTo(e.target.value.trim())}
-            placeholder="Address (0x…)"
-            autoComplete="off"
-            className={clsx(inputClass, "stat-mono")}
-          />
-          <input
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            inputMode="decimal"
-            placeholder="Amount (USDC)"
-            className={clsx(inputClass, "stat-mono")}
-          />
-          {units !== null && fee !== null && net !== null && (
-            <div className="text-xs text-ink-muted stat-mono space-y-0.5">
-              <div className="flex justify-between">
-                <span>Fee ({(sendFeeBps / 100).toFixed(2)}%)</span>
-                <span>{fmt(fee)} USDC</span>
-              </div>
-              <div className="flex justify-between font-semibold text-ink-light dark:text-ink-dark">
-                <span>Recipient receives</span>
-                <span>{fmt(net)} USDC</span>
-              </div>
-            </div>
-          )}
-          <button onClick={handleSend} disabled={busy || !walletId} className="btn-vlite-primary w-full !py-2 text-sm">
-            {busy ? "Confirming…" : "Send"}
-          </button>
+    <div className="space-y-4">
+      <div className="flex flex-col gap-4">
+        {/* Card 1 — Send to (same RecipientInput as Arc: Username | Address, QR, recents) */}
+        <div className={clsx(cardClass, "z-30")}>
+          <RecipientInput value={recipientInput} onChange={setRecipientInput} onResolvedAddress={setResolvedAddress} />
         </div>
+
+        {/* Card 2 — Token (USDC only), chain, amount */}
+        <div className={clsx(cardClass, "z-20 space-y-4")}>
+          <div className="flex items-center justify-between gap-3">
+            <label className="text-xs text-ink-muted">Token</label>
+            {/* Locked to USDC — no picker on this tab. */}
+            <div className="glass-panel-flush rounded-2xl pl-2.5 pr-3 py-1.5 flex items-center gap-2">
+              <TokenIcon symbol="USDC" size={24} />
+              <span className="font-semibold text-sm">USDC</span>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs text-ink-muted mb-1.5 block">Chain</label>
+            <div ref={triggerWrapRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setOpen((v) => !v)}
+                aria-expanded={open}
+                className="w-full glass-panel-flush rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 hover:bg-white/60 dark:hover:bg-white/10 transition"
+              >
+                <span className="flex items-center gap-2 text-sm font-medium min-w-0">
+                  <ChainLogo chainKey={selected.key} size={22} />
+                  <span className="truncate">{selected.label}</span>
+                </span>
+                <span className="flex items-center gap-3 shrink-0">
+                  <span className="flex items-center gap-1.5">
+                    <TokenIcon symbol="USDC" size={16} />
+                    <span className="stat-mono text-sm font-semibold">{balanceFor(selected)}</span>
+                  </span>
+                  <ChevronDown size={15} className={clsx("text-ink-muted transition-transform", open && "rotate-180")} />
+                </span>
+              </button>
+
+              {open &&
+                menuRect &&
+                createPortal(
+                  <AnimatePresence>
+                    <div key="other-chains-backdrop" className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+                    <motion.div
+                      key="other-chains-menu"
+                      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                      transition={{ duration: 0.15 }}
+                      style={{ position: "fixed", top: menuRect.top, left: menuRect.left, width: menuRect.width }}
+                      className="menu-panel z-50 overflow-hidden py-1"
+                    >
+                      {ORDERED_CHAINS.map((chain) => (
+                        <button
+                          key={chain.key}
+                          type="button"
+                          onClick={() => {
+                            setSelectedKey(chain.key);
+                            setError(null);
+                            setOpen(false);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm hover:bg-white/40 dark:hover:bg-white/5 transition"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <ChainLogo chainKey={chain.key} size={22} />
+                            <span className="truncate">{chain.label}</span>
+                          </span>
+                          <span className="flex items-center gap-2 shrink-0">
+                            <span className="stat-mono text-xs text-ink-muted">{balanceFor(chain)}</span>
+                            {chain.key === selected.key && <Check size={15} className="text-vlite-purple shrink-0" />}
+                          </span>
+                        </button>
+                      ))}
+                    </motion.div>
+                  </AnimatePresence>,
+                  document.body
+                )}
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs text-ink-muted">Amount</label>
+              <button
+                type="button"
+                onClick={() => setAmount(balance ?? "")}
+                className="text-xs font-semibold text-vlite-purple dark:text-vlite-cyan hover:underline"
+              >
+                Max
+              </button>
+            </div>
+            <input
+              value={amount}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === "" || AMOUNT_RE.test(v)) setAmount(v);
+              }}
+              inputMode="decimal"
+              placeholder="0.00"
+              className="w-full stat-mono text-3xl font-bold bg-transparent outline-none border-b-2 border-white/20 dark:border-white/10 focus:border-vlite-cyan pb-2"
+            />
+            <p className="text-xs text-ink-muted mt-1.5 stat-mono">
+              Balance: {balanceFor(selected)} USDC on {selected.label}
+            </p>
+          </div>
+        </div>
+
+        {/* Card 3 — Receipt */}
+        <div className={clsx(cardClass, "z-10 text-sm space-y-1.5")}>
+          <div className="flex justify-between">
+            <span className="text-ink-muted">Fee ({(sendFeeBps / 100).toFixed(2)}%)</span>
+            <span className="stat-mono">{fmt(fee ?? 0n)} USDC</span>
+          </div>
+          <div className="flex justify-between font-semibold">
+            <span>Recipient receives</span>
+            <span className="stat-mono">{fmt(net !== null && net > 0n ? net : 0n)} USDC</span>
+          </div>
+        </div>
+      </div>
 
       {error && <p className="text-sm text-danger">{error}</p>}
+      {isSelfSend && <p className="text-sm text-danger">You can&apos;t send to yourself.</p>}
 
-      {receipt && (
-        <div className="rounded-xl bg-success/10 p-3 text-xs space-y-1">
-          <p className="font-semibold text-success">Sent</p>
-          <div className="flex justify-between">
-            <span className="text-ink-muted">Amount</span>
-            <span className="stat-mono">{receipt.amount} USDC</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-ink-muted">Chain</span>
-            <span>{chain.label}</span>
-          </div>
-          <div className="flex justify-between gap-2">
-            <span className="text-ink-muted">Tx</span>
-            <a
-              href={`${chain.explorerTxUrl}${receipt.hash}`}
-              target="_blank"
-              rel="noreferrer"
-              className="stat-mono text-vlite-purple dark:text-vlite-cyan underline"
-            >
-              {shortHash(receipt.hash)}
-            </a>
-          </div>
-          {receipt.feeNote && <p className="text-warning">{receipt.feeNote}</p>}
-        </div>
-      )}
+      <button onClick={handleSend} disabled={!valid || busy} className="btn-vlite-primary w-full">
+        {busy ? "Confirming send…" : "Send"}
+      </button>
 
       {/* Warning only — never disables a button. */}
       <p className={clsx("text-[11px]", gasNote ? "text-warning" : "text-ink-muted")}>{gasNote ?? "Gas is sponsored on this chain."}</p>

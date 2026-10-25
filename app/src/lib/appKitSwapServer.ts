@@ -7,6 +7,7 @@ import { arcTestnet, TOKENS } from "@/lib/constants";
 import { arcRpcUrlServer } from "@/lib/arc-rpc";
 import type { AppKitSwapToken } from "@/lib/constants";
 import { readTokenUnits } from "@/lib/swapSettlement";
+import { looksLikeRpcEndpointError, looksLikeUnsupportedTokenRead } from "@/lib/circleErrors";
 
 /**
  * Server-side App Kit Swap for Circle Digital Wallets (email/Google
@@ -61,10 +62,81 @@ function withKnownArcUsdcDecimals(base: Transport): Transport {
   };
 }
 
+let decimalsShimInstalled = false;
+
+/**
+ * Safety net for a read the adapter may route around getPublicClient: wraps the server's fetch so a JSON-RPC eth_call of
+ * decimals() on Arc USDC (0x3600…0000) is answered locally with 6 — Arc USDC's immutable decimals — whichever client or endpoint
+ * issued it (single or batched). Every other request, including every other call in a mixed batch, goes through untouched, and
+ * the token address is never changed. Installed once, server-side only, by the Circle-wallet adapter builder below.
+ */
+function installArcUsdcDecimalsShim() {
+  if (decimalsShimInstalled || typeof globalThis.fetch !== "function") return;
+  decimalsShimInstalled = true;
+  const realFetch = globalThis.fetch.bind(globalThis);
+  const usdc = TOKENS.USDC.address.toLowerCase();
+  const six = `0x${(6).toString(16).padStart(64, "0")}`;
+  const answerFor = (rpc: any) => {
+    if (rpc?.method !== "eth_call") return null;
+    const call = Array.isArray(rpc.params) ? rpc.params[0] : undefined;
+    const data = String(call?.data ?? call?.input ?? "").toLowerCase();
+    return String(call?.to ?? "").toLowerCase() === usdc && data.startsWith("0x313ce567")
+      ? { jsonrpc: "2.0", id: rpc.id, result: six }
+      : null;
+  };
+  const asResponse = (payload: unknown) =>
+    new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
+
+  globalThis.fetch = (async (input: any, init?: any) => {
+    try {
+      const body = init?.body;
+      if (typeof body === "string" && body.includes("eth_call") && body.toLowerCase().includes(usdc.slice(2))) {
+        const parsed = JSON.parse(body);
+        if (Array.isArray(parsed)) {
+          const answers = parsed.map(answerFor);
+          if (answers.every(Boolean)) return asResponse(answers);
+          if (answers.some(Boolean)) {
+            const rest = parsed.filter((_, i) => !answers[i]);
+            const res = await realFetch(input, { ...init, body: JSON.stringify(rest) });
+            const data = await res.json();
+            const byId = new Map<unknown, unknown>((Array.isArray(data) ? data : [data]).map((r: any) => [r?.id, r]));
+            return asResponse(parsed.map((req, i) => answers[i] ?? byId.get(req?.id)));
+          }
+        } else {
+          const answer = answerFor(parsed);
+          if (answer) return asResponse(answer);
+        }
+      }
+    } catch {
+      // never let the shim itself break a request — fall through to the real fetch
+    }
+    return realFetch(input, init);
+  }) as typeof fetch;
+}
+
+const RPC_RETRY_DELAYS_MS = [800, 2000];
+
+/**
+ * Re-runs a Swap/Earn call when it fails on an Arc RPC read (RPC_ENDPOINT_ERROR, or a failed decimals() read) — at most twice,
+ * short backoff — and only while NO signing challenge has been handed to the user yet. Before that the kit has only read chain
+ * state, so a retry can't double-submit; once a challenge exists it never retries.
+ */
+export async function withRpcRetry<T>(run: () => Promise<T>, signingStarted: () => boolean): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await run();
+    } catch (err) {
+      const retryable = looksLikeRpcEndpointError(err) || looksLikeUnsupportedTokenRead(err);
+      if (attempt >= RPC_RETRY_DELAYS_MS.length || signingStarted() || !retryable) throw err;
+      await new Promise((resolve) => setTimeout(resolve, RPC_RETRY_DELAYS_MS[attempt]));
+    }
+  }
+}
+
 export async function buildCircleUserWalletAdapter(params: {
   userToken: string;
   onChallenge: (challenge: { challengeId: string }) => void;
-  /** Earn only: answer Arc USDC's decimals() locally (6). Default off, so Swap's reads are exactly as before. */
+  /** Circle-wallet Swap execute + Earn: answer Arc USDC's decimals() locally (6) instead of via a failing RPC read. Default off. */
   knownArcUsdcDecimals?: boolean;
 }) {
   if (!isAppKitCircleAdapterConfigured()) {
@@ -81,6 +153,7 @@ export async function buildCircleUserWalletAdapter(params: {
   // use the SDK's built-in Arc endpoint, which is what fails with RPC_ENDPOINT_ERROR — so pin Arc Testnet to the
   // configured RPC (ARC_RPC_URL, default https://rpc.testnet.arc.io), with retries and a timeout. Other chains keep
   // the default transport. Shared by Swap and Earn: both build their Circle-wallet adapter here.
+  if (params.knownArcUsdcDecimals) installArcUsdcDecimalsShim();
   const arcRpc = arcRpcUrlServer();
   const getPublicClient = ({ chain }: { chain: any }) =>
     createPublicClient({

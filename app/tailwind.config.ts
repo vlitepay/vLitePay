@@ -16,8 +16,10 @@ const config: Config = {
           gold: "#FBBF24", // star-halo accent — used sparingly (ratings, premium badges)
           // Dark navy wordmark — light theme only (BrandWordmark's solid "vLitePay").
           navy: "#0B1F3A",
-          // Light navy — selected token chips / secondary filled controls, both themes.
-          "navy-light": "#2A4A73",
+          // Selected/primary chrome fill (the old flat "light navy" #2A4A73). Now the brand accent, switched by theme through
+          // --vlite-accent-rgb (globals.css): vlite.purple #7C3AED in light, vlite.cyan #22D3EE in dark. Same class name
+          // everywhere (bg-vlite-navy-light), so every selected pill / segmented tab / solid chip follows without edits.
+          "navy-light": "rgb(var(--vlite-accent-rgb) / <alpha-value>)",
           // Off-white wordmark — dark theme only (BrandWordmark).
           offwhite: "#F4F6FB",
         },

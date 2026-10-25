@@ -19,6 +19,8 @@ import {
   SWAP_FAILED_MESSAGE,
   SWAP_UNCONFIRMED_MESSAGE,
   SwapStreamEndedError,
+  creditThreshold,
+  creditedEnough,
   isBatchAlreadySubmitted,
   isExplicitSwapFailure,
   pickTxHash,
@@ -28,9 +30,14 @@ import {
 import {
   CircleSessionExpiredError,
   describeWalletWriteError,
+  ARC_TOKEN_READ_MESSAGE,
   hasDeadTokenMarker,
   hasHardAuthMarker,
   isDeadCircleSession,
+  looksLikeBareRpcWrapper,
+  looksLikeRealNetworkError,
+  looksLikeRpcEndpointError,
+  looksLikeUnsupportedTokenRead,
   isRetryableBeforeSigning,
   isUserRejection,
   CANCELLED_MESSAGE,
@@ -59,8 +66,18 @@ function describeAppKitSwapError(err: unknown): string {
   if (isDeadCircleSession(err)) return SESSION_EXPIRED_MESSAGE;
   // Circle's explicit invalid/expired userToken (INPUT-fatal / 1098) is auth — never "Network busy", even if viem wrapped it.
   if (hasDeadTokenMarker(err)) return SESSION_EXPIRED_MESSAGE;
-  // An RPC failure (incl. a failed decimals() read, even on Arc USDC's own address) is never a token problem — show the friendly line only.
-  if (!hasHardAuthMarker(err) && isArcRpcFailure(err instanceof Error ? err.message : String(err ?? ""))) return NETWORK_BUSY_MESSAGE;
+  // A failed token READ (decimals() / INPUT_UNSUPPORTED_TOKEN 1006 — e.g. USDC on Arc) is not a network timeout and not a bad
+  // token: it gets its own line, checked before the generic RPC line below.
+  if (!hasHardAuthMarker(err) && looksLikeUnsupportedTokenRead(err)) return ARC_TOKEN_READ_MESSAGE;
+  // "Network busy" only for real network failures: timeouts, 429/5xx, an RPC endpoint failure. Never for a swap that settled.
+  if (
+    !hasHardAuthMarker(err) &&
+    (looksLikeRpcEndpointError(err) || looksLikeRealNetworkError(err) || isArcRpcFailure(err instanceof Error ? err.message : String(err ?? "")))
+  ) {
+    return NETWORK_BUSY_MESSAGE;
+  }
+  // viem's bare "unknown RPC error" wrapper with no readable cause proves nothing about the network.
+  if (!hasHardAuthMarker(err) && looksLikeBareRpcWrapper(err)) return "Couldn't complete. Try again.";
   const base = describeWalletWriteError(err, "Swap couldn't be completed.");
   const lower = base.toLowerCase();
   if (lower.includes("no route") || lower.includes("liquidity") || lower.includes("insufficient")) {
@@ -74,7 +91,14 @@ function describeAppKitSwapError(err: unknown): string {
  * before any signing challenge reached the person, refresh once more and start it once more. Once a challenge has been handed
  * over (PIN may be entered), a failure is never auto-retried — that could double-submit.
  */
-async function runCircleDigitalWalletExecute(body: Record<string, unknown>): Promise<AppKitSwapResult> {
+interface ExecuteControl {
+  /** Called each time the user finishes a signing challenge — the cue to start watching the destination balance. */
+  onChallengeSolved?: () => void;
+  /** Aborts the stream once success has been proven another way (the destination balance rose). */
+  signal?: AbortSignal;
+}
+
+async function runCircleDigitalWalletExecute(body: Record<string, unknown>, control?: ExecuteControl): Promise<AppKitSwapResult> {
   await ensureFreshCircleSession();
   let retried = false;
   while (true) {
@@ -82,9 +106,13 @@ async function runCircleDigitalWalletExecute(body: Record<string, unknown>): Pro
     try {
       // Always send the CURRENT token — a refresh may have replaced the one the caller captured.
       const userToken = getCircleSession()?.userToken ?? body.userToken;
-      return await runCircleDigitalWalletExecuteOnce({ ...body, userToken }, () => {
-        challengeSeen = true;
-      });
+      return await runCircleDigitalWalletExecuteOnce(
+        { ...body, userToken },
+        () => {
+          challengeSeen = true;
+        },
+        control
+      );
     } catch (err) {
       // Refreshed, retried, and Circle still refuses the fresh token as unauthorized/invalid → auth really is dead.
       if (retried && !challengeSeen && (hasHardAuthMarker(err) || hasDeadTokenMarker(err))) throw new CircleSessionExpiredError();
@@ -96,11 +124,16 @@ async function runCircleDigitalWalletExecute(body: Record<string, unknown>): Pro
 }
 
 /** Consumes /api/swap/execute's streamed NDJSON events, solving each Circle signing challenge as it arrives via the existing SDK flow. */
-async function runCircleDigitalWalletExecuteOnce(body: Record<string, unknown>, onChallenge: () => void): Promise<AppKitSwapResult> {
+async function runCircleDigitalWalletExecuteOnce(
+  body: Record<string, unknown>,
+  onChallenge: () => void,
+  control?: ExecuteControl
+): Promise<AppKitSwapResult> {
   const res = await fetch("/api/swap/execute", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal: control?.signal,
   });
 
   if (!res.ok || !res.body) {
@@ -137,6 +170,7 @@ async function runCircleDigitalWalletExecuteOnce(body: Record<string, unknown>, 
         onChallenge();
         challengeSeenHere = true;
         await runCircleSdkChallenge(event.challengeId);
+        control?.onChallengeSolved?.();
       } else if (event.type === "result") {
         finalResult = event;
       } else if (event.type === "error") {
@@ -248,19 +282,74 @@ export function useAppKitSwap() {
         if (isCircleDigitalWallet) {
           const session = getCircleSession();
           if (!session) throw new CircleSessionExpiredError();
+          // Success must not wait on the kit's own (slow) settlement polling: once the user has confirmed, the destination balance is
+          // watched, and a credit of about the quoted amount ends the wait right away. The kit's result still wins if it comes first.
+          const abort = new AbortController();
+          let watchTimer: ReturnType<typeof setInterval> | null = null;
+          let resolveCredit: (delta: number) => void = () => {};
+          const credited = new Promise<number>((resolve) => {
+            resolveCredit = resolve;
+          });
+          const startWatch = () => {
+            if (watchTimer || before === null || !address) return;
+            const startBalance = before;
+            const threshold = creditThreshold(quote?.estimatedOutput?.amount, quote?.stopLimit?.amount);
+            let inFlight = false;
+            watchTimer = setInterval(async () => {
+              if (inFlight) return;
+              inFlight = true;
+              try {
+                const delta = (await readTokenUnits(readClient, address, tokenOut)) - startBalance;
+                if (creditedEnough(delta, threshold)) resolveCredit(delta);
+              } catch {
+                // a failed read just means "not yet"
+              } finally {
+                inFlight = false;
+              }
+            }, 3_000);
+          };
+          const stopWatch = () => {
+            if (watchTimer) clearInterval(watchTimer);
+            watchTimer = null;
+          };
           try {
-            swapResult = await runCircleDigitalWalletExecute({
-              tokenIn,
-              tokenOut,
-              amountIn: amountDecimal,
-              userToken: session.userToken,
-              // Only used server-side to verify a credit after code 3002; never part of the swap itself.
-              expectedOut: quote?.estimatedOutput?.amount,
-            });
+            const kitRun = runCircleDigitalWalletExecute(
+              {
+                tokenIn,
+                tokenOut,
+                amountIn: amountDecimal,
+                userToken: session.userToken,
+                // Only used server-side to verify a credit after code 3002; never part of the swap itself.
+                expectedOut: quote?.estimatedOutput?.amount,
+              },
+              { onChallengeSolved: startWatch, signal: abort.signal }
+            );
+            kitRun.catch(() => {}); // if the credit wins, the aborted stream's rejection is expected
+            const winner = await Promise.race([
+              kitRun.then((r) => ({ kind: "kit" as const, r })),
+              credited.then((delta) => ({ kind: "credit" as const, delta })),
+            ]);
+            if (winner.kind === "kit") {
+              swapResult = winner.r;
+            } else {
+              abort.abort();
+              swapResult = {
+                tokenIn,
+                tokenOut,
+                amountIn: amountDecimal,
+                amountOut: String(Number(winner.delta.toFixed(8))),
+                txHash: "",
+                explorerUrl: "",
+                fees: [],
+                settled: "balance",
+              };
+            }
           } catch (e) {
             // The result never arrived but the user had already confirmed: the swap may have gone through — check, don't guess.
             if (e instanceof SwapStreamEndedError && e.afterChallenge) swapResult = fromSettlement(await verifyBy(e, undefined, true));
             else throw e;
+          } finally {
+            stopWatch();
           }
         } else {
           if (!connector) throw new Error("Connect a wallet first.");

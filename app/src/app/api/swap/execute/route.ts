@@ -6,6 +6,7 @@ import {
   executeAppKitSwapForCircleWallet,
   isAppKitCircleAdapterConfigured,
   readArcTokenBalance,
+  withRpcRetry,
   serverErrorText,
 } from "@/lib/appKitSwapServer";
 import {
@@ -72,9 +73,13 @@ export async function POST(req: NextRequest) {
 
   (async () => {
     try {
+      // Once a challenge has been sent the user may be mid-PIN — from then on nothing is retried server-side.
+      let challengeSent = false;
       const adapter = await buildCircleUserWalletAdapter({
         userToken,
+        knownArcUsdcDecimals: true, // Arc USDC's decimals() is a constant 6 — a failing RPC read of it must not fail USDC-side swaps
         onChallenge: ({ challengeId }) => {
+          challengeSent = true;
           // Pushed to the client immediately — it solves this via the
           // existing Circle SDK PIN/biometric flow (same mechanism Send/
           // P2P use), not a new/second OTP UI.
@@ -96,13 +101,17 @@ export async function POST(req: NextRequest) {
       let result: any = null;
       let execError: unknown = null;
       try {
-        result = await executeAppKitSwapForCircleWallet({
-          adapter,
-          tokenIn: tokenIn as AppKitSwapToken,
-          tokenOut: tokenOut as AppKitSwapToken,
-          amountIn,
-          stopLimit: typeof stopLimit === "string" ? stopLimit : undefined,
-        });
+        result = await withRpcRetry(
+          () =>
+            executeAppKitSwapForCircleWallet({
+              adapter,
+              tokenIn: tokenIn as AppKitSwapToken,
+              tokenOut: tokenOut as AppKitSwapToken,
+              amountIn,
+              stopLimit: typeof stopLimit === "string" ? stopLimit : undefined,
+            }),
+          () => challengeSent
+        );
       } catch (err) {
         execError = err;
       }

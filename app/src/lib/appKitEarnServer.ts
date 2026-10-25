@@ -1,7 +1,6 @@
 import "server-only";
 import { AppKit } from "@circle-fin/app-kit";
-import { buildCircleUserWalletAdapter, buildReadOnlyAdapter, isAppKitCircleAdapterConfigured } from "@/lib/appKitSwapServer";
-import { looksLikeRpcEndpointError, looksLikeUnsupportedTokenRead } from "@/lib/circleErrors";
+import { buildCircleUserWalletAdapter, buildReadOnlyAdapter, isAppKitCircleAdapterConfigured, withRpcRetry } from "@/lib/appKitSwapServer";
 
 /**
  * Server-side App Kit Earn for Circle Digital Wallets (email/Google
@@ -25,25 +24,6 @@ function getServerKit(): AppKit {
 const EARN_ARC_CHAIN = "Arc_Testnet";
 
 type CircleUserWalletAdapter = any;
-
-const RPC_RETRY_DELAYS_MS = [800, 2000];
-
-/**
- * Re-runs an Earn call when it fails on an Arc RPC read (RPC_ENDPOINT_ERROR / code 4001, or a failed decimals() read) — at most
- * twice, with a short backoff — and only while NO signing challenge has been handed to the user yet. Before that point the kit
- * has only read chain state, so a retry can't double-submit; once a challenge exists (an approval may be in flight) it never retries.
- */
-async function withRpcRetry<T>(run: () => Promise<T>, signingStarted: () => boolean): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await run();
-    } catch (err) {
-      const retryable = looksLikeRpcEndpointError(err) || looksLikeUnsupportedTokenRead(err);
-      if (attempt >= RPC_RETRY_DELAYS_MS.length || signingStarted() || !retryable) throw err;
-      await new Promise((resolve) => setTimeout(resolve, RPC_RETRY_DELAYS_MS[attempt]));
-    }
-  }
-}
 
 export async function depositToEarnVaultForCircleWallet(params: {
   adapter: CircleUserWalletAdapter;
