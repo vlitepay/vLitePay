@@ -22,6 +22,11 @@ function isSessionExpiredError(message: string): boolean {
   return SESSION_EXPIRED_SUBSTRINGS.some((s) => lower.includes(s));
 }
 
+/** Arc explorer link for a tx hash — the same base URL Send and Earn receipts use. Undefined when there is no hash. */
+function arcTxUrl(hash?: string): string | undefined {
+  return hash ? `https://testnet.arcscan.app/tx/${hash}` : undefined;
+}
+
 /**
  * Circle App Kit Swap (docs: https://docs.arc.network/app-kit/swap) — the
  * default, live Swap rail on Arc Testnet. USDC, EURC, and cirBTC only, no
@@ -119,11 +124,11 @@ export function AppKitSwapPanel() {
           { label: "You received", value: `${result.amountOut} ${result.tokenOut}` },
           { label: "Status", value: "Confirmed" },
         ],
-        explorerUrl: result.explorerUrl || (result.txHash ? `https://testnet.arcscan.app/tx/${result.txHash}` : undefined),
+        explorerUrl: arcTxUrl(result.txHash),
         explorerLabel: "View on Arc Explorer",
         shareTitle: "vLitePay swap",
         shareText: `Swapped ${result.amountIn} ${result.tokenIn} → ${result.amountOut} ${result.tokenOut} on vLitePay`,
-        shareUrl: result.explorerUrl || (result.txHash ? `https://testnet.arcscan.app/tx/${result.txHash}` : undefined),
+        shareUrl: arcTxUrl(result.txHash),
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -174,8 +179,9 @@ export function AppKitSwapPanel() {
 
   // --- Success receipt (explorer link / transaction row only when the kit gave a hash) ---
   if (result) {
-    // The explorer link shows whenever there is a hash, even if the kit didn't hand back a URL (same as Send's receipt).
-    const explorerLink = result.explorerUrl || (result.txHash ? `https://testnet.arcscan.app/tx/${result.txHash}` : undefined);
+    // Hash → "View on Arc Explorer" + a shareable link, built exactly like Send's and Earn's receipts. No hash → the success receipt
+    // simply has no explorer link (it is never turned into a failure). No fee line either way.
+    const explorerLink = arcTxUrl(result.txHash);
     return (
       <ReceiptCard
         status="success"

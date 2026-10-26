@@ -1,8 +1,47 @@
+import "server-only";
+import { getAddress, isAddress } from "viem";
 import { supabase } from "@/lib/supabase";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import type { PublicProfileRow } from "@/lib/types/database";
 
 /** The only columns a public read may select (matches public.profiles_public). Never "*", never email, never bank_details. */
 const PUBLIC_PROFILE_COLUMNS = "id, wallet_address, avatar_url, bio, socials, created_at, updated_at";
+
+/** Every spelling a stored wallet_address might have: as given, lowercase, and EIP-55 checksummed (older rows may not be lowercase). */
+function addressForms(addresses: string[]): string[] {
+  const forms = new Set<string>();
+  for (const raw of addresses) {
+    if (!raw) continue;
+    const trimmed = raw.trim();
+    forms.add(trimmed);
+    forms.add(trimmed.toLowerCase());
+    if (isAddress(trimmed.toLowerCase())) forms.add(getAddress(trimmed.toLowerCase()));
+  }
+  return Array.from(forms);
+}
+
+/**
+ * Public profile read for display/lookup (search, offer cards, shared profile UI). Only safe columns are ever selected — the
+ * view `profiles_public` first, then the base table with the SAME explicit column list if the view can't be read — using the
+ * server's service-role client when configured (so a locked-down anon policy can't blank the UI) and the anon client otherwise.
+ * Returns null only if every attempt failed (callers treat that like "no profile").
+ */
+async function selectPublicProfiles(columns: string, addresses: string[]): Promise<Array<Record<string, unknown>> | null> {
+  const wanted = addressForms(addresses);
+  if (wanted.length === 0) return [];
+
+  const clients = [getSupabaseAdmin(), supabase].filter((c): c is NonNullable<typeof c> => !!c);
+  for (const client of clients) {
+    for (const table of ["profiles_public", "profiles"]) {
+      // `profiles_public` isn't in the generated Database type, so the table name is cast; the columns are explicit and safe.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (client as any).from(table).select(columns).in("wallet_address", wanted);
+      if (!error) return (data ?? []) as Array<Record<string, unknown>>;
+      console.warn(`[supabase-profile] read of ${table} failed:`, error.message);
+    }
+  }
+  return null;
+}
 
 /**
  * READ-ONLY foundation helper. Looks up a single profile row by wallet
@@ -31,24 +70,15 @@ const PUBLIC_PROFILE_COLUMNS = "id, wallet_address, avatar_url, bio, socials, cr
 export async function getProfileByWallet(
   walletAddress: string
 ): Promise<PublicProfileRow | null> {
-  if (!supabase || !walletAddress) {
+  if (!walletAddress) {
     return null;
   }
 
-  // `profiles_public` is a view the generated Database type doesn't list yet, so the table name is cast; the columns are explicit.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any)
-    .from("profiles_public")
-    .select(PUBLIC_PROFILE_COLUMNS)
-    .eq("wallet_address", walletAddress.toLowerCase())
-    .maybeSingle();
-
-  if (error) {
-    console.warn("[supabase-profile] getProfileByWallet failed:", error.message);
-    return null;
-  }
-
-  return (data as PublicProfileRow | null) ?? null;
+  const rows = await selectPublicProfiles(PUBLIC_PROFILE_COLUMNS, [walletAddress]);
+  const row = rows?.[0] as PublicProfileRow | undefined;
+  if (!row) return null;
+  // Normalised so callers (and the store, which keys by lowercase address) always see the same form.
+  return { ...row, wallet_address: String(row.wallet_address).toLowerCase() };
 }
 
 /**
@@ -69,24 +99,19 @@ export async function getAvatarsByWallets(
   walletAddresses: string[]
 ): Promise<Record<string, string>> {
   const unique = Array.from(new Set(walletAddresses.filter(Boolean).map((a) => a.toLowerCase())));
-  if (!supabase || unique.length === 0) {
+  if (unique.length === 0) {
     return {};
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any)
-    .from("profiles_public")
-    .select("wallet_address, avatar_url")
-    .in("wallet_address", unique);
-
-  if (error) {
-    console.warn("[supabase-profile] getAvatarsByWallets failed:", error.message);
+  const rows = await selectPublicProfiles("wallet_address, avatar_url", unique);
+  if (!rows) {
     return {};
   }
 
   const result: Record<string, string> = {};
-  for (const row of (data ?? []) as Array<{ wallet_address: string; avatar_url: string | null }>) {
-    if (row.avatar_url) result[row.wallet_address] = row.avatar_url;
+  for (const row of rows as Array<{ wallet_address: string; avatar_url: string | null }>) {
+    // Keyed by LOWERCASE address whatever case the row was stored in, so every card's lookup resolves.
+    if (row.avatar_url) result[String(row.wallet_address).toLowerCase()] = row.avatar_url;
   }
   return result;
 }

@@ -2,7 +2,7 @@ import { createConnector } from "wagmi";
 import { arcTestnet } from "./constants";
 import { getCircleSdk } from "./circleSdk";
 import { getCircleSession, setCircleSession } from "./circleSession";
-import { refreshCircleSessionDetailed, refreshCircleSessionIfStale } from "./circleTokenRefresh";
+import { refreshCircleSessionDetailed, refreshCircleSessionIfStaleDetailed } from "./circleTokenRefresh";
 import { CircleSessionExpiredError, looksLikeStaleCircleSessionError, hasHardAuthMarker } from "./circleErrors";
 
 const CHAIN_ID_HEX = `0x${arcTestnet.id.toString(16)}`;
@@ -200,12 +200,14 @@ async function executeCircleChallenge(
   initialSession: { userToken: string; walletId: string },
   hasRetried = false
 ): Promise<string> {
-  await refreshCircleSessionIfStale();
-
-  const session = getCircleSession() ?? initialSession;
-  if (!getCircleSession()) {
+  // Before creating a challenge: "ok" → carry on with the fresh tokens; "dead" → the session is gone, say so (nothing half-signed-in);
+  // "transient" → NOT a sign-out: the session is untouched and the challenge is still attempted once with the current tokens (its own
+  // one-shot refresh + retry below covers a stale token).
+  const preRefresh = await refreshCircleSessionIfStaleDetailed();
+  if (preRefresh === "dead" || !getCircleSession()) {
     throw new CircleSessionExpiredError();
   }
+  const session = getCircleSession() ?? initialSession;
 
   async function retryOnceOrGiveUp(cause: unknown): Promise<string> {
     // The session is only ever cleared when Circle itself rejects the refresh ("dead"). If the refresh couldn't be completed

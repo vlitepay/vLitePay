@@ -91,7 +91,20 @@ if (currentSession) {
   });
 }
 
+/**
+ * Every field a later refresh needs must be present and non-empty. A login that hands back an empty refreshToken/deviceId would
+ * otherwise be saved "successfully", then fail validation or be unrefreshable (Circle's refresh needs both) — i.e. a session that
+ * looks fine and logs the person out later. Better to fail the login loudly than to persist half a session.
+ */
+function isCompleteSession(session: CircleSession): boolean {
+  const strings = [session.address, session.walletId, session.userToken, session.encryptionKey, session.refreshToken, session.deviceId];
+  return strings.every((v) => typeof v === "string" && v.length > 0) && Number.isFinite(session.issuedAt) && session.issuedAt > 0;
+}
+
 export function setCircleSession(session: CircleSession | null) {
+  if (session && !isCompleteSession(session)) {
+    throw new Error("Circle returned an incomplete session (missing refresh token or device id) — please sign in again.");
+  }
   currentSession = session;
   writePersistedSession(session);
 
