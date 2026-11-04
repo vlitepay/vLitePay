@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useAccount, useDisconnect } from "wagmi";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { getCircleSession } from "@/lib/circleSession";
-import { refreshCircleSessionIfStaleDetailed } from "@/lib/circleTokenRefresh";
+import { CIRCLE_SESSION_DEAD_EVENT, refreshCircleSessionIfStaleDetailed } from "@/lib/circleTokenRefresh";
 import { notify } from "@/lib/notify";
 
 /** How often to check whether the Circle session needs refreshing while the app stays open. Independent of CIRCLE_TOKEN_STALE_MS in circleTokenRefresh.ts — this just needs to be frequent enough that the staleness window is never missed by more than a few minutes. */
@@ -34,21 +34,31 @@ export function CircleSessionGuard() {
     if (connector?.id !== "circle-email") return;
 
     let cancelled = false;
+    let signedOut = false;
+
+    function signOut() {
+      if (cancelled || signedOut) return;
+      signedOut = true;
+      clearAuth();
+      disconnect();
+      notify({
+        category: "system",
+        title: "Signed out",
+        message: "Your session expired for security. Please sign in again.",
+      });
+    }
 
     async function tick() {
-      if (!getCircleSession()) return;
+      // The Circle wallet is connected but its session is gone (cleared as dead by a refresh or a signing attempt): nothing can
+      // sign any more, so end the sign-in properly instead of leaving a half-authenticated app that only says "Try again".
+      if (!getCircleSession()) {
+        signOut();
+        return;
+      }
       // Sign out only when the session is really gone ("dead"). A transient failure (network blip, 5xx, rate limit) keeps the
       // session and simply tries again on the next tick.
       const result = await refreshCircleSessionIfStaleDetailed();
-      if (result === "dead" && !cancelled) {
-        clearAuth();
-        disconnect();
-        notify({
-          category: "system",
-          title: "Signed out",
-          message: "Your session expired for security. Please sign in again.",
-        });
-      }
+      if (result === "dead") signOut();
     }
 
     tick();
@@ -60,11 +70,14 @@ export function CircleSessionGuard() {
     };
     document.addEventListener("visibilitychange", onWake);
     window.addEventListener("online", tick);
+    // A refresh or signing attempt anywhere in the app declared the session dead — sign out right away.
+    window.addEventListener(CIRCLE_SESSION_DEAD_EVENT, signOut);
     return () => {
       cancelled = true;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onWake);
       window.removeEventListener("online", tick);
+      window.removeEventListener(CIRCLE_SESSION_DEAD_EVENT, signOut);
     };
   }, [connector, disconnect, clearAuth]);
 

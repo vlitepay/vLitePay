@@ -158,6 +158,15 @@ export function looksLikeRealNetworkError(err: unknown): boolean {
 }
 
 /** Circle's own explicit "this token is no good" signals — never viem's generic wrapper text. */
+/**
+ * Circle's "Provided device ID is not found in the system" family. Right after a refresh it is NOT a transient blip: the device
+ * registration this session was created with is gone, which only a fresh sign-in repairs. Kept separate from hasHardAuthMarker so a
+ * FIRST occurrence still gets the silent refresh + retry, while one that survives it ends the session (see circleConnector.ts).
+ */
+export function hasDeviceIdMarker(err: unknown): boolean {
+  return collectCauseChain(err).some((e) => /device ?id/i.test(errorMessage(e)));
+}
+
 export function hasHardAuthMarker(err: unknown): boolean {
   return collectCauseChain(err).some((e) => /155104|unauthorized|invalid token|invalid grant|token expired|session expired/i.test(errorMessage(e)));
 }
@@ -199,7 +208,7 @@ export function isRetryableBeforeSigning(err: unknown): boolean {
   return (
     !isUserRejection(err) &&
     !isDeadCircleSession(err) &&
-    (looksLikeRealNetworkError(err) || hasHardAuthMarker(err) || hasDeadTokenMarker(err))
+    (looksLikeRealNetworkError(err) || hasHardAuthMarker(err) || hasDeadTokenMarker(err) || hasDeviceIdMarker(err))
   );
 }
 

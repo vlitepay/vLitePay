@@ -43,6 +43,25 @@ export type CircleRefreshResult = "ok" | "dead" | "transient";
 
 const REFRESH_RETRY_DELAY_MS = 800;
 
+/** Fired (on window) whenever the Circle session is cleared because it is dead — CircleSessionGuard signs the person out on it. */
+export const CIRCLE_SESSION_DEAD_EVENT = "vlite:circle-session-dead";
+
+function announceDead() {
+  setCircleSession(null);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CIRCLE_SESSION_DEAD_EVENT));
+}
+
+/**
+ * For a session PROVEN unusable even though a refresh succeeded: a retry with the freshly refreshed token was still refused as
+ * unauthorized / invalid-token / unknown device id. Clears the session, tells the guard to sign the person out, and returns the
+ * error to throw ("Session expired. Sign in again."). Used only after the one silent refresh + retry has already failed that way —
+ * never for network or 5xx problems — so a soft "Try again" can't loop forever on a corpse session.
+ */
+export function declareCircleSessionDead(): CircleSessionExpiredError {
+  announceDead();
+  return new CircleSessionExpiredError();
+}
+
 function isDeadRefreshStatus(status: number): boolean {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
@@ -114,7 +133,7 @@ async function doRefresh(): Promise<CircleRefreshResult> {
         // If another tab/flow already saved a newer token while this was in flight, the session is fine.
         const current = getCircleSession();
         if (current && current.refreshToken !== session.refreshToken) return "ok";
-        setCircleSession(null);
+        announceDead();
         return "dead";
       }
       return "transient";
