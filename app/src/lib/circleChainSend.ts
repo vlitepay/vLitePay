@@ -3,7 +3,8 @@
 import { encodeFunctionData } from "viem";
 import { runCircleSdkChallenge } from "./circleConnector";
 import { getCircleSession } from "./circleSession";
-import { refreshCircleSessionIfStale } from "./circleTokenRefresh";
+import { refreshCircleSessionIfStaleDetailed } from "./circleTokenRefresh";
+import { CircleSessionExpiredError } from "./circleErrors";
 
 const transferAbi = [
   {
@@ -67,11 +68,26 @@ export async function sendUsdcFromChainWallet(args: {
   to: `0x${string}`;
   amountUnits: bigint;
 }): Promise<`0x${string}`> {
-  await refreshCircleSessionIfStale();
-  const session = getCircleSession();
-  if (!session) throw new Error("Not signed in with a Circle wallet.");
-
   const data = encodeFunctionData({ abi: transferAbi, functionName: "transfer", args: [args.to, args.amountUnits] });
+  return sendCallFromChainWallet({ walletId: args.walletId, to: args.usdc, data });
+}
+
+/**
+ * Any contract call (approve, depositForBurn, …) from the user's Circle wallet on a specific chain, through the same challenge route,
+ * PIN step and receipt polling as sendUsdcFromChainWallet above — and therefore under the same Circle Gas Station policy, so gas is
+ * sponsored exactly where a plain USDC transfer from that wallet is. Used by the inbound CCTP bridge (hooks/useBringToArc.ts).
+ */
+export async function sendCallFromChainWallet(args: {
+  walletId: string;
+  to: `0x${string}`;
+  data: `0x${string}`;
+}): Promise<`0x${string}`> {
+  // A dead session ends here with "Session expired. Sign in again."; a transient refresh failure just carries on with current tokens.
+  if ((await refreshCircleSessionIfStaleDetailed()) === "dead") throw new CircleSessionExpiredError();
+  const session = getCircleSession();
+  if (!session) throw new CircleSessionExpiredError();
+
+  const data = args.data;
   const submittedAt = Date.now();
 
   const res = await fetch("/api/circle/challenge", {
@@ -79,7 +95,7 @@ export async function sendUsdcFromChainWallet(args: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       method: "eth_sendTransaction",
-      params: [{ to: args.usdc, data, value: "0x0" }],
+      params: [{ to: args.to, data, value: "0x0" }],
       userToken: session.userToken,
       walletId: args.walletId,
     }),

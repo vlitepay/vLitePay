@@ -16,6 +16,15 @@ export const CCTP_DOMAIN = {
 
 export type CctpDomainId = (typeof CCTP_DOMAIN)[keyof typeof CCTP_DOMAIN];
 
+/**
+ * CCTP V2 MessageTransmitterV2 on Arc Testnet (domain 26) — receiveMessage here mints inbound USDC. Same address Circle's Arc docs
+ * list (https://docs.arc.network/arc/references/contract-addresses); override per environment with
+ * NEXT_PUBLIC_ARC_MESSAGE_TRANSMITTER_ADDRESS. (TokenMessengerV2 is ARC_CCTP_TOKEN_MESSENGER in lib/constants.ts — the same
+ * address on every CCTP V2 testnet chain.)
+ */
+export const ARC_MESSAGE_TRANSMITTER_V2 = (process.env.NEXT_PUBLIC_ARC_MESSAGE_TRANSMITTER_ADDRESS ||
+  "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275") as `0x${string}`;
+
 /** Per-destination-domain explorer base — used to build a "view mint on {chain}" link once we have a destination tx hash. */
 const DESTINATION_EXPLORER_BASE: Record<number, string> = {
   [CCTP_DOMAIN.ethereum]: "https://sepolia.etherscan.io",
@@ -74,6 +83,22 @@ export interface CctpMessageStatusResult {
   status: CctpMessageStatus;
   message?: string;
   attestation?: string;
+  /** Minor units (USDC, 6 decimals) that will actually be minted: burned amount − the CCTP fee Circle executed. Only when Iris decodes it. */
+  mintedUnits?: string;
+}
+
+/**
+ * Circle quotes `minimumFee` in basis points and it can be FRACTIONAL (e.g. 1.3 on Base / Arbitrum). BigInt(1.3) throws
+ * "The number 1.3 cannot be converted to a BigInt because it is not an integer", so a bps value is never passed to BigInt directly:
+ * it is scaled to integer thousandths of a bp and the division rounds UP, so a fee ceiling can never undershoot the quote.
+ * Integer bps give exactly floor-or-ceil of amount * bps / 10_000 (ceil for any remainder).
+ */
+export function cctpFeeFromBps(amountUnits: bigint, bps: number | string): bigint {
+  const n = Number(bps);
+  if (!Number.isFinite(n) || n <= 0) return 0n;
+  const thousandthsOfBps = BigInt(Math.ceil(n * 1000));
+  const divisor = 10_000_000n; // 10_000 (bps → fraction) × 1_000 (thousandths)
+  return (amountUnits * thousandthsOfBps + divisor - 1n) / divisor;
 }
 
 /**
@@ -94,7 +119,14 @@ export async function fetchCctpMessageStatus(sourceDomain: number, burnTxHash: s
     const entry = entries[0];
     const rawStatus = String(entry?.status ?? "").toLowerCase();
     if (rawStatus === "complete" && entry?.attestation) {
-      return { status: "complete", message: entry.message, attestation: entry.attestation };
+      // Decoded body (when Iris provides it): amount burned and the fee Circle executed → what actually lands on Arc.
+      const body = entry?.decodedMessage?.decodedMessageBody;
+      const whole = /^\d+$/;
+      const mintedUnits =
+        whole.test(String(body?.amount ?? "")) && whole.test(String(body?.feeExecuted ?? "0"))
+          ? (BigInt(body.amount) - BigInt(body.feeExecuted ?? "0")).toString()
+          : undefined;
+      return { status: "complete", message: entry.message, attestation: entry.attestation, mintedUnits };
     }
     return { status: "pending" };
   } catch {

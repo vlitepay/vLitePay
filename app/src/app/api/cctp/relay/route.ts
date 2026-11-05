@@ -4,11 +4,17 @@ import { createPublicClient, createWalletClient, http, type Chain } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { sepolia, avalancheFuji, arbitrumSepolia, baseSepolia } from "viem/chains";
 import { messageTransmitterAbi } from "@/lib/abi/messageTransmitter";
-import { CCTP_DOMAIN } from "@/lib/cctp";
+import { ARC_MESSAGE_TRANSMITTER_V2, CCTP_DOMAIN } from "@/lib/cctp";
+import { arcTestnet } from "@/lib/constants";
+import { arcRpcUrlServer } from "@/lib/arc-rpc";
 
 /**
  * POST /api/cctp/relay
- * Body: { burnTxHash: `0x${string}`, destinationDomain: number }
+ * Body: { burnTxHash: `0x${string}`, destinationDomain: number, sourceDomain?: number }
+ *
+ * `sourceDomain` defaults to Arc (26) — the original outbound use (Arc → another chain). Inbound bridging (Base / Ethereum /
+ * Arbitrum / Avalanche → Arc) passes the burn's real source domain and destinationDomain 26; Iris is then asked about THAT source
+ * domain and receiveMessage is submitted on Arc (relayer wallet needs a little Arc USDC for gas; ARC_RPC_URL is used).
  *
  * Fallback path only — used when Circle's Forwarding Service wasn't used
  * for a given burn (e.g. Iris had no fee quote for Arc at burn time). This
@@ -34,8 +40,16 @@ import { CCTP_DOMAIN } from "@/lib/cctp";
 
 const DEST_CHAIN_CONFIG: Record<
   number,
-  { rpcEnvVar: string; messageTransmitterEnvVar: string; viemChain: Chain; label: string }
+  { rpcEnvVar: string; messageTransmitterEnvVar: string; viemChain: Chain; label: string; rpcDefault?: string; messageTransmitterDefault?: string }
 > = {
+  [CCTP_DOMAIN.arc]: {
+    rpcEnvVar: "ARC_RPC_URL",
+    messageTransmitterEnvVar: "ARC_MESSAGE_TRANSMITTER_ADDRESS",
+    viemChain: arcTestnet,
+    label: "Arc Testnet",
+    rpcDefault: arcRpcUrlServer(),
+    messageTransmitterDefault: ARC_MESSAGE_TRANSMITTER_V2,
+  },
   [CCTP_DOMAIN.ethereum]: {
     rpcEnvVar: "ETHEREUM_SEPOLIA_RPC_URL",
     messageTransmitterEnvVar: "ETHEREUM_SEPOLIA_MESSAGE_TRANSMITTER_ADDRESS",
@@ -67,6 +81,15 @@ const IRIS_API_BASE = process.env.NEXT_PUBLIC_IRIS_API_URL || "https://iris-api-
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const { burnTxHash, destinationDomain } = body ?? {};
+  // Burn's source domain: Arc (the original outbound behaviour) unless an inbound caller says otherwise.
+  const sourceDomain: number =
+    typeof body?.sourceDomain === "number" ? body.sourceDomain : CCTP_DOMAIN.arc;
+  if (![CCTP_DOMAIN.arc, CCTP_DOMAIN.base, CCTP_DOMAIN.ethereum, CCTP_DOMAIN.arbitrum, CCTP_DOMAIN.avalanche].includes(sourceDomain as never)) {
+    return NextResponse.json({ status: "error", error: "Unsupported sourceDomain." }, { status: 400 });
+  }
+  if (sourceDomain === destinationDomain) {
+    return NextResponse.json({ status: "error", error: "sourceDomain and destinationDomain must differ." }, { status: 400 });
+  }
 
   if (!burnTxHash || typeof burnTxHash !== "string") {
     return NextResponse.json({ status: "error", error: "burnTxHash required." }, { status: 400 });
@@ -76,8 +99,8 @@ export async function POST(req: NextRequest) {
   }
 
   const config = DEST_CHAIN_CONFIG[destinationDomain];
-  const rpcUrl = process.env[config.rpcEnvVar];
-  const messageTransmitterAddress = process.env[config.messageTransmitterEnvVar];
+  const rpcUrl = process.env[config.rpcEnvVar] || config.rpcDefault;
+  const messageTransmitterAddress = process.env[config.messageTransmitterEnvVar] || config.messageTransmitterDefault;
   const relayerKey = process.env.CCTP_RELAYER_PRIVATE_KEY;
 
   if (!rpcUrl || !messageTransmitterAddress || !relayerKey) {
@@ -90,11 +113,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Step 1: ask Iris for the attestation. Domain is always 26 (Arc) — this
-  // route only ever relays FROM Arc.
+  // Step 1: ask Iris for the attestation, for the burn's SOURCE domain (Arc, 26, for outbound sends; the source chain's own domain
+  // for inbound bridges).
   let messageStatus: { status: string; message?: string; attestation?: string };
   try {
-    const res = await fetch(`${IRIS_API_BASE}/v2/messages/${CCTP_DOMAIN.arc}?transactionHash=${burnTxHash}`, {
+    const res = await fetch(`${IRIS_API_BASE}/v2/messages/${sourceDomain}?transactionHash=${burnTxHash}`, {
       headers: { Accept: "application/json" },
     });
     if (!res.ok) {

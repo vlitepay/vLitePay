@@ -16,6 +16,7 @@ import { describeWalletWriteError } from "@/lib/circleErrors";
 import { TokenIcon } from "@/components/TokenIcon";
 import { RecipientInput } from "./RecipientInput";
 import { ReceiptCard } from "@/components/ReceiptCard";
+import { IRIS_WAIT_MESSAGE, useBringToArc, type BridgeStep } from "@/hooks/useBringToArc";
 import { useNotificationStore } from "@/store/useNotificationStore";
 
 // Treasury for the send fee on these chains: configuration, never a hardcoded address. Referenced literally so Next inlines it.
@@ -27,6 +28,16 @@ const CHAIN_LOGO_SRC: Record<string, string> = {
   arbitrum_sepolia: "/chains/arbitrum.svg",
   ethereum_sepolia: "/chains/ethereum.svg",
   avalanche_fuji: "/chains/avalanche.svg",
+  arc: "/chains/arc.svg",
+};
+
+/** Button label per inbound-bridge step. */
+const BRIDGE_STEP_LABEL: Record<BridgeStep, string> = {
+  approve: "Approving…",
+  burn: "Bridging…",
+  attest: "Waiting for attestation…",
+  mint: "Minting on Arc…",
+  fee: "Finishing up…",
 };
 
 // Same card treatment as the Arc Send tab (SendPanel) so both tabs read as one screen.
@@ -112,6 +123,9 @@ export function OtherChainsPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<{ amount: string; hash: string; to: string; chain: Chain; feeNote?: string } | null>(null);
+  // "Send" (to anyone, on the selected chain) or "Bring to Arc" (inbound CCTP: this chain → your own Arc wallet).
+  const [mode, setMode] = useState<"send" | "bring">("send");
+  const bridgeApi = useBringToArc();
 
   useEffect(() => {
     if (!open) return;
@@ -163,6 +177,37 @@ export function OtherChainsPanel() {
     );
   }
 
+  // Inbound success: the same ReceiptCard family as Send's "Sent!" — no fee line.
+  if (bridgeApi.result) {
+    const r = bridgeApi.result;
+    const mintUrl = r.mintTxHash ? `https://testnet.arcscan.app/tx/${r.mintTxHash}` : undefined;
+    const link = mintUrl ?? r.burnExplorerUrl;
+    return (
+      <ReceiptCard
+        status="success"
+        title="Sent!"
+        subtitle={`USDC from ${r.chainLabel} is now on Arc Testnet.`}
+        rows={[
+          { label: "From", value: r.chainLabel },
+          { label: "To", value: arcAddress ? `Arc Testnet · ${arcAddress.slice(0, 6)}…${arcAddress.slice(-4)}` : "Arc Testnet" },
+          { label: "Amount", value: `${r.amount} USDC` },
+          { label: "Status", value: "Confirmed" },
+        ]}
+        explorerUrl={link}
+        explorerLabel={mintUrl ? "View on Arc Explorer" : `View burn on ${r.chainLabel}`}
+        shareTitle="vLitePay transfer"
+        shareText={`Sent ${r.amount} USDC from ${r.chainLabel} to Arc on vLitePay`}
+        footerNote={r.feeNote}
+        shareUrl={link}
+        onDone={() => {
+          bridgeApi.reset();
+          setAmount("");
+        }}
+        doneLabel="Send another"
+      />
+    );
+  }
+
   // Always a real chain (Base by default) — the full send card is never replaced by an empty "Select a chain".
   const selected = ORDERED_CHAINS.find((c) => c.key === selectedKey) ?? ORDERED_CHAINS[0];
   const chainWallet = wallets[selected.circleBlockchain];
@@ -190,6 +235,27 @@ export function OtherChainsPanel() {
   const valid = !!resolvedAddress && units !== null && enoughBalance && !isSelfSend && !!walletId;
 
   const gasNote = gasNoteFor(selected.circleBlockchain);
+
+  // Inbound ("Bring to Arc"): needs an amount, enough USDC on this chain, and this chain's Circle wallet — no recipient (it's you).
+  const bringValid = units !== null && units > 0n && enoughBalance && !!walletId && !!chainAddress && !!arcAddress;
+  // Preview only: the real platform fee is taken on Arc after the mint, from what actually arrives (≈ the amount less Circle's tiny fee).
+  const bringFee = units !== null && units > 0n ? (units * BigInt(sendFeeBps)) / 10_000n : null;
+  const bringNet = units !== null && units > 0n && bringFee !== null ? units - bringFee : null;
+
+  async function handleBring() {
+    setError(null);
+    if (!walletId || !chainAddress) return setError("No wallet on this chain yet.");
+    if (units === null || units <= 0n) return setError("Enter an amount.");
+    if (balance !== null && units > parseUnits(balance, 6)) return setError("Not enough USDC on this chain.");
+    const done = await bridgeApi.bridge({
+      chainKey: selected.key,
+      walletId,
+      walletAddress: chainAddress as `0x${string}`,
+      amountUnits: units,
+      feeBps: sendFeeBps,
+    });
+    if (done) refresh();
+  }
 
   async function handleSend() {
     setError(null);
@@ -255,13 +321,70 @@ export function OtherChainsPanel() {
     }
   }
 
+  const bring = mode === "bring";
+  const working = busy || bridgeApi.busy;
+  const waitMessageShown = bring && bridgeApi.error === IRIS_WAIT_MESSAGE;
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-4">
-        {/* Card 1 — Send to (same RecipientInput as Arc: Username | Address, QR, recents) */}
-        <div className={clsx(cardClass, "z-30")}>
-          <RecipientInput value={recipientInput} onChange={setRecipientInput} onResolvedAddress={setResolvedAddress} />
+      {/* Send to anyone on this chain, or bring your own USDC from this chain to Arc */}
+      <div className="flex justify-end">
+        <div className="glass-panel-flush rounded-full p-1 flex gap-1 text-xs font-semibold">
+          {(["send", "bring"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              disabled={working}
+              onClick={() => {
+                setMode(m);
+                setError(null);
+              }}
+              className={clsx(
+                "px-3 py-1.5 rounded-full transition",
+                mode === m ? "bg-vlite-navy-light text-white" : "text-ink-muted hover:text-ink-light dark:hover:text-ink-dark"
+              )}
+            >
+              {m === "send" ? "Send" : "Send to Arc"}
+            </button>
+          ))}
         </div>
+      </div>
+
+      {/* A bridge that already burned on the source chain but hasn't minted yet (app closed, or Iris was slow) — resume, never re-burn. */}
+      {bring && bridgeApi.pending && !bridgeApi.busy && (
+        <div className="glass-panel-flush rounded-xl p-3 text-xs space-y-2">
+          <p className="text-ink-muted">
+            A bridge of {(Number(bridgeApi.pending.amountUnits) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 6 })} USDC is waiting to arrive on Arc.
+          </p>
+          <div className="flex gap-3">
+            <button type="button" onClick={() => bridgeApi.resume()} className="font-semibold text-vlite-purple dark:text-vlite-cyan underline">
+              Resume
+            </button>
+            <button type="button" onClick={bridgeApi.dismissPending} className="text-ink-muted underline">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-4">
+        {/* Card 1 — Send: Send to (same RecipientInput as Arc: Username | Address, QR, recents). Bring: destination = your Arc wallet. */}
+        {bring ? (
+          <div className={clsx(cardClass, "z-30 flex items-center justify-between gap-3")}>
+            <span className="text-xs text-ink-muted">To</span>
+            <span className="flex items-center gap-2 text-sm font-medium min-w-0">
+              <ChainLogo chainKey="arc" size={22} />
+              <span className="truncate">Arc Testnet</span>
+              <span className="stat-mono text-xs text-ink-muted shrink-0">
+                {arcAddress ? `${arcAddress.slice(0, 6)}…${arcAddress.slice(-4)}` : ""}
+              </span>
+            </span>
+          </div>
+        ) : (
+          <div className={clsx(cardClass, "z-30")}>
+            <RecipientInput value={recipientInput} onChange={setRecipientInput} onResolvedAddress={setResolvedAddress} />
+          </div>
+        )}
 
         {/* Card 2 — Token (USDC only), chain, amount */}
         <div className={clsx(cardClass, "z-20 space-y-4")}>
@@ -275,7 +398,7 @@ export function OtherChainsPanel() {
           </div>
 
           <div>
-            <label className="text-xs text-ink-muted mb-1.5 block">Chain</label>
+            <label className="text-xs text-ink-muted mb-1.5 block">{bring ? "From chain" : "Chain"}</label>
             <div ref={triggerWrapRef} className="relative">
               <button
                 type="button"
@@ -366,24 +489,63 @@ export function OtherChainsPanel() {
         </div>
 
         {/* Card 3 — Receipt */}
-        <div className={clsx(cardClass, "z-10 text-sm space-y-1.5")}>
-          <div className="flex justify-between">
-            <span className="text-ink-muted">Fee ({(sendFeeBps / 100).toFixed(2)}%)</span>
-            <span className="stat-mono">{fmt(fee ?? 0n)} USDC</span>
+        {bring ? (
+          <div className={clsx(cardClass, "z-10 text-sm space-y-1.5")}>
+            <div className="flex justify-between">
+              <span className="text-ink-muted">Amount to send</span>
+              <span className="stat-mono">{fmt(units !== null && units > 0n ? units : 0n)} USDC</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-ink-muted">Fee ({(sendFeeBps / 100).toFixed(2)}%)</span>
+              <span className="stat-mono">≈ {fmt(bringFee ?? 0n)} USDC</span>
+            </div>
+            <div className="flex justify-between font-semibold">
+              <span>You receive on Arc</span>
+              <span className="stat-mono">≈ {fmt(bringNet ?? 0n)} USDC</span>
+            </div>
+            <p className="text-[11px] text-ink-muted">
+              The fee is paid on Arc after your USDC arrives. Circle&apos;s small network fee (up to 0.10%) is taken from the amount that arrives.
+            </p>
           </div>
-          <div className="flex justify-between font-semibold">
-            <span>Recipient receives</span>
-            <span className="stat-mono">{fmt(net !== null && net > 0n ? net : 0n)} USDC</span>
+        ) : (
+          <div className={clsx(cardClass, "z-10 text-sm space-y-1.5")}>
+            <div className="flex justify-between">
+              <span className="text-ink-muted">Fee ({(sendFeeBps / 100).toFixed(2)}%)</span>
+              <span className="stat-mono">{fmt(fee ?? 0n)} USDC</span>
+            </div>
+            <div className="flex justify-between font-semibold">
+              <span>Recipient receives</span>
+              <span className="stat-mono">{fmt(net !== null && net > 0n ? net : 0n)} USDC</span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {error && <p className="text-sm text-danger">{error}</p>}
-      {isSelfSend && <p className="text-sm text-danger">You can&apos;t send to yourself.</p>}
+      {(bring ? bridgeApi.error : error) && (
+        <p className="text-sm text-danger">
+          {bring ? bridgeApi.error : error}
+          {waitMessageShown && (
+            <>
+              {" "}
+              <button type="button" onClick={() => bridgeApi.resume()} className="underline font-semibold">
+                Retry
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      {!bring && isSelfSend && <p className="text-sm text-danger">You can&apos;t send to yourself.</p>}
+      {bring && error && !bridgeApi.error && <p className="text-sm text-danger">{error}</p>}
 
-      <button onClick={handleSend} disabled={!valid || busy} className="btn-vlite-primary w-full">
-        {busy ? "Confirming send…" : "Send"}
-      </button>
+      {bring ? (
+        <button onClick={handleBring} disabled={!bringValid || working} className="btn-vlite-primary w-full">
+          {bridgeApi.busy && bridgeApi.step ? BRIDGE_STEP_LABEL[bridgeApi.step] : bridgeApi.busy ? "Bridging…" : "Send to Arc"}
+        </button>
+      ) : (
+        <button onClick={handleSend} disabled={!valid || busy} className="btn-vlite-primary w-full">
+          {busy ? "Confirming send…" : "Send"}
+        </button>
+      )}
 
       {/* Warning only — never disables a button. */}
       <p className={clsx("text-[11px]", gasNote ? "text-warning" : "text-ink-muted")}>{gasNote ?? "Gas is sponsored on this chain."}</p>
