@@ -12,7 +12,7 @@ import {
   AppKitSwapResult,
 } from "@/lib/appKitSwap";
 import { getCircleSession } from "@/lib/circleSession";
-import { declareCircleSessionDead, ensureFreshCircleSession, refreshBeforeRetry } from "@/lib/circleTokenRefresh";
+import { ensureFreshCircleSession, refreshBeforeRetry } from "@/lib/circleTokenRefresh";
 import { runCircleSdkChallenge } from "@/lib/circleConnector";
 import { ARC_RPC_URL_CLIENT, isArcRpcFailure } from "@/lib/arc-rpc";
 import {
@@ -32,7 +32,6 @@ import {
   describeWalletWriteError,
   ARC_TOKEN_READ_MESSAGE,
   hasDeadTokenMarker,
-  hasDeviceIdMarker,
   hasHardAuthMarker,
   isDeadCircleSession,
   looksLikeBareRpcWrapper,
@@ -123,9 +122,9 @@ async function runCircleDigitalWalletExecute(body: Record<string, unknown>, cont
         await new Promise((resolve) => setTimeout(resolve, 1500));
         continue;
       }
-      // Refreshed, retried, and Circle still refuses the fresh token as unauthorized/invalid/unknown-device → the session is
-      // proven unusable: clear it, sign the person out (the guard listens) and say "Session expired" once.
-      if (retried && !challengeSeen && (hasHardAuthMarker(err) || hasDeadTokenMarker(err) || hasDeviceIdMarker(err))) throw declareCircleSessionDead();
+      // Refreshed, retried, and Circle still refuses the fresh token as unauthorized/invalid → "Session expired. Sign in again." for
+      // this action only. The stored session is never cleared here (only a dead REFRESH does that) and nobody is signed out.
+      if (retried && !challengeSeen && (hasHardAuthMarker(err) || hasDeadTokenMarker(err))) throw new CircleSessionExpiredError();
       if (retried || challengeSeen || !isRetryableBeforeSigning(err)) throw err;
       retried = true;
       await refreshBeforeRetry();

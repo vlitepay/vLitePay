@@ -238,9 +238,9 @@ export function OtherChainsPanel() {
 
   // Inbound ("Bring to Arc"): needs an amount, enough USDC on this chain, and this chain's Circle wallet — no recipient (it's you).
   const bringValid = units !== null && units > 0n && enoughBalance && !!walletId && !!chainAddress && !!arcAddress;
-  // Preview only: the real platform fee is taken on Arc after the mint, from what actually arrives (≈ the amount less Circle's tiny fee).
+  // Preview only: the amount that arrives is ≈ the amount sent (Circle's network fee is tiny); the platform fee is a separate transfer
+  // on Arc AFTER the mint, ≈ rate × what arrives — it is never deducted before the burn.
   const bringFee = units !== null && units > 0n ? (units * BigInt(sendFeeBps)) / 10_000n : null;
-  const bringNet = units !== null && units > 0n && bringFee !== null ? units - bringFee : null;
 
   async function handleBring() {
     setError(null);
@@ -495,16 +495,19 @@ export function OtherChainsPanel() {
               <span className="text-ink-muted">Amount to send</span>
               <span className="stat-mono">{fmt(units !== null && units > 0n ? units : 0n)} USDC</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-ink-muted">Fee ({(sendFeeBps / 100).toFixed(2)}%)</span>
-              <span className="stat-mono">≈ {fmt(bringFee ?? 0n)} USDC</span>
-            </div>
             <div className="flex justify-between font-semibold">
               <span>You receive on Arc</span>
-              <span className="stat-mono">≈ {fmt(bringNet ?? 0n)} USDC</span>
+              <span className="stat-mono">≈ {fmt(units !== null && units > 0n ? units : 0n)} USDC</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-ink-muted">
+                Platform fee ({(sendFeeBps / 100).toFixed(2)}%)
+                <span className="block text-[11px]">charged on Arc after arrival</span>
+              </span>
+              <span className="stat-mono shrink-0">≈ {fmt(bringFee ?? 0n)} USDC</span>
             </div>
             <p className="text-[11px] text-ink-muted">
-              The fee is paid on Arc after your USDC arrives. Circle&apos;s small network fee (up to 0.10%) is taken from the amount that arrives.
+              Platform fee is taken on Arc after the bridge. Circle may take up to 0.10% from the bridged amount.
             </p>
           </div>
         ) : (

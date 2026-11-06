@@ -2,7 +2,7 @@ import { createConnector } from "wagmi";
 import { arcTestnet } from "./constants";
 import { getCircleSdk } from "./circleSdk";
 import { getCircleSession, setCircleSession } from "./circleSession";
-import { declareCircleSessionDead, refreshCircleSessionDetailed, refreshCircleSessionIfStaleDetailed } from "./circleTokenRefresh";
+import { refreshCircleSessionDetailed, refreshCircleSessionIfStaleDetailed } from "./circleTokenRefresh";
 import { CircleSessionExpiredError, looksLikeStaleCircleSessionError, hasDeviceIdMarker, hasHardAuthMarker } from "./circleErrors";
 
 const CHAIN_ID_HEX = `0x${arcTestnet.id.toString(16)}`;
@@ -210,15 +210,15 @@ async function executeCircleChallenge(
   const session = getCircleSession() ?? initialSession;
 
   async function retryOnceOrGiveUp(cause: unknown): Promise<string> {
-    // The session is cleared only when it is truly dead: Circle rejected the refresh, or a retry with a freshly refreshed token is
-    // STILL refused as unauthorized / invalid-token / unknown device id (nothing a "try again" can fix). A refresh that couldn't be
-    // completed for a transient reason, or any network/RPC failure, never clears it — the person stays signed in.
+    // The session is cleared ONLY when the refresh itself comes back dead (401/403 — see circleTokenRefresh.ts). Nothing here ever
+    // clears it or signs the person out: not a network/RPC failure, not a transient refresh failure, and not an auth-looking error
+    // that survives a SUCCESSFUL refresh (that just ends this one action with a message; the session and the screen stay as they are).
     const asError = cause instanceof Error ? cause : new Error(String(cause ?? "Circle request failed"));
     if (hasRetried) {
-      // The retry ran with a freshly refreshed token. Still refused as unauthorized/invalid/unknown-device → the session is proven
-      // unusable: clear it, sign the person out (the guard listens) and say so once — no endless "Couldn't complete" loop on a
-      // corpse session. Anything else (network, RPC, generic) is rethrown as-is and never reads as an expired session.
-      if (hasHardAuthMarker(asError) || hasDeviceIdMarker(asError)) throw declareCircleSessionDead();
+      // The retry ran with a freshly refreshed token. Still refused as unauthorized/invalid → say "Session expired. Sign in again."
+      // for THIS action only — the stored session is left alone (never cleared after a 200 refresh). Anything else (network, RPC,
+      // device-id, generic) is rethrown as-is and reads as a soft "Couldn't complete. Try again.".
+      if (hasHardAuthMarker(asError)) throw new CircleSessionExpiredError();
       throw asError;
     }
     const refreshResult = await refreshCircleSessionDetailed();

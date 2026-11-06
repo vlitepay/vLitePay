@@ -321,9 +321,10 @@ async function initializeAndCreateWallet(loginResult: EmailLoginResult): Promise
 
     // Give Circle a moment to index the newly created wallet before listing it.
     await new Promise((r) => setTimeout(r, 2000));
-  } else if (initBody?.code !== 155106) {
-    // 155106 = "user already initialized" — not a failure, just means the
-    // user already has a wallet; skip straight to listing it below.
+  } else if (initBody?.code !== 155106 && initRes.status !== 409) {
+    // 155106 / HTTP 409 = "user already initialized" — not a failure, just means the
+    // user already has a wallet; skip straight to listing it below. It never touches the stored session
+    // (a refresh never calls initialize — only a fresh sign-in does).
     throw new Error(initBody?.message || initBody?.error || "Could not initialize Circle wallet");
   }
 

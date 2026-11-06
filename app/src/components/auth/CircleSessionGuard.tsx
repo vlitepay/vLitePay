@@ -49,14 +49,10 @@ export function CircleSessionGuard() {
     }
 
     async function tick() {
-      // The Circle wallet is connected but its session is gone (cleared as dead by a refresh or a signing attempt): nothing can
-      // sign any more, so end the sign-in properly instead of leaving a half-authenticated app that only says "Try again".
-      if (!getCircleSession()) {
-        signOut();
-        return;
-      }
-      // Sign out only when the session is really gone ("dead"). A transient failure (network blip, 5xx, rate limit) keeps the
-      // session and simply tries again on the next tick.
+      if (!getCircleSession()) return;
+      // Sign out ONLY when the refresh itself came back dead (401/403 — the session was just cleared and announced). A refresh that
+      // succeeded ("ok", i.e. HTTP 200 with the new tokens saved) or failed transiently (network blip, 5xx, rate limit) never signs
+      // anyone out; a transient failure simply tries again on the next tick.
       const result = await refreshCircleSessionIfStaleDetailed();
       if (result === "dead") signOut();
     }

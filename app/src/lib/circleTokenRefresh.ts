@@ -1,6 +1,6 @@
 "use client";
 
-import { getCircleSession, setCircleSession } from "./circleSession";
+import { getCircleSession, replaceCircleSessionTokens, setCircleSession } from "./circleSession";
 import { CircleSessionExpiredError } from "./circleErrors";
 
 /**
@@ -33,9 +33,10 @@ export function isCircleSessionStale(): boolean {
 /**
  * Outcome of a refresh attempt:
  *  - "ok":        a fresh userToken/encryptionKey/refreshToken triple was saved.
- *  - "dead":      Circle itself rejected the refresh (a 4xx other than 408/429, in the JSON shape our route returns for a Circle
- *                 error — see isCircleRefreshRejection — so the refresh token is expired, revoked or missing), or there is no
- *                 session. The session has been cleared; the person must sign in again.
+ *  - "dead":      the refresh itself came back 401/403 (or an explicit invalid/expired-token rejection) in the JSON shape our route
+ *                 returns — see isCircleRefreshRejection — or there is no session. The session has been cleared; the person must
+ *                 sign in again. This is the ONLY way the session is ever cleared: never after a 200, never because a later
+ *                 signing attempt failed.
  *  - "transient": a network error, timeout, rate limit, 5xx, missing server key or an unexpected response. Nothing says
  *                 the session is dead, so it is left exactly as it was and the next attempt can still succeed.
  */
@@ -51,33 +52,24 @@ function announceDead() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CIRCLE_SESSION_DEAD_EVENT));
 }
 
-/**
- * For a session PROVEN unusable even though a refresh succeeded: a retry with the freshly refreshed token was still refused as
- * unauthorized / invalid-token / unknown device id. Clears the session, tells the guard to sign the person out, and returns the
- * error to throw ("Session expired. Sign in again."). Used only after the one silent refresh + retry has already failed that way —
- * never for network or 5xx problems — so a soft "Try again" can't loop forever on a corpse session.
- */
-export function declareCircleSessionDead(): CircleSessionExpiredError {
-  announceDead();
-  return new CircleSessionExpiredError();
-}
-
 function isDeadRefreshStatus(status: number): boolean {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
 /**
- * A 4xx only means "this refresh token is dead" when it really came from Circle (or from our route's own validation) — our route
- * always answers in JSON: { error, code } with Circle's numeric `code` for a Circle rejection, or a 400 "…required" when the saved
- * session lacks what a refresh needs. A 4xx that is NOT that shape (an HTML 403/404 from the platform, a WAF, a proxy) says nothing
- * about the refresh token, so it stays "transient" and the session is kept.
+ * "This refresh token is dead": the refresh answered 401 or 403 — or another 4xx that explicitly says the token is invalid / expired /
+ * revoked — AND the answer is the JSON our route always returns ({ error, code }), so a bare HTML 403/404 from the platform, a WAF
+ * or a proxy (which says nothing about the refresh token) stays "transient". Also dead: our route's own 400 "…required" (the saved
+ * session lacks what a refresh needs, so it can never be refreshed). Anything else — a 4xx without that signal, 5xx, 501, network
+ * errors, an empty body — is transient and never clears the session.
  */
 function isCircleRefreshRejection(status: number, body: unknown): boolean {
   if (!body || typeof body !== "object") return false;
-  const b = body as { code?: unknown; error?: unknown };
-  if (typeof b.code === "number") return true; // Circle's own error code, passed through by the route
-  if (status === 401) return true; // unauthorized for this refresh
-  return status === 400 && typeof b.error === "string" && /required/i.test(b.error); // saved session can't ever be refreshed
+  const b = body as { error?: unknown; message?: unknown };
+  if (status === 401 || status === 403) return true;
+  const text = `${typeof b.error === "string" ? b.error : ""} ${typeof b.message === "string" ? b.message : ""}`;
+  if (status === 400 && /required/i.test(text)) return true; // saved session can't ever be refreshed
+  return /(invalid|expired|revoked).{0,30}(refresh|token)|(refresh|token).{0,30}(invalid|expired|revoked)/i.test(text);
 }
 
 // Refresh tokens are single-use, so two refreshes at once (the guard's timer + a signing challenge) would have the second
@@ -139,18 +131,14 @@ async function doRefresh(): Promise<CircleRefreshResult> {
       return "transient";
     }
 
+    // HTTP 200: the refresh WORKED, and Circle has rotated the refresh token. Store the new tokens first, before anything else, and
+    // report "ok" — nothing after a 200 can clear the session or send the person back to sign-in. (A body missing a field is not a
+    // success, so it stays "transient" with the old tokens untouched.)
     const { userToken, encryptionKey, refreshToken } = await res.json();
     if (!userToken || !encryptionKey || !refreshToken) {
       return "transient";
     }
-
-    setCircleSession({
-      ...session,
-      userToken,
-      encryptionKey,
-      refreshToken,
-      issuedAt: Date.now(),
-    });
+    replaceCircleSessionTokens({ userToken, encryptionKey, refreshToken });
     return "ok";
   } catch {
     return "transient";

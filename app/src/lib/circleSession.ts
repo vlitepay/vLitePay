@@ -113,6 +113,32 @@ export function setCircleSession(session: CircleSession | null) {
   }
 }
 
+/**
+ * The ONLY write a successful refresh (HTTP 200) makes. Circle rotates the refresh token on every refresh, so the new triple must
+ * ALWAYS be stored — losing it strands the session on a spent refresh token. Unlike setCircleSession it therefore never throws for
+ * the session's other (unchanged) fields, and it merges into the CURRENT session, not a copy taken before the request. Returns
+ * false only if there is no session any more (the person signed out meanwhile) — a signed-out session is never resurrected.
+ */
+export function replaceCircleSessionTokens(tokens: { userToken: string; encryptionKey: string; refreshToken: string }): boolean {
+  const base = currentSession;
+  if (!base) return false;
+  const next: CircleSession = {
+    ...base,
+    userToken: tokens.userToken,
+    encryptionKey: tokens.encryptionKey,
+    refreshToken: tokens.refreshToken,
+    issuedAt: Date.now(),
+  };
+  currentSession = next;
+  writePersistedSession(next);
+  try {
+    getCircleSdk().setAuthentication({ userToken: next.userToken, encryptionKey: next.encryptionKey });
+  } catch {
+    // The tokens are stored either way; the SDK is re-authenticated from them on the next load or action.
+  }
+  return true;
+}
+
 export function getCircleSession(): CircleSession | null {
   return currentSession;
 }
