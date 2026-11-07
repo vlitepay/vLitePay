@@ -212,13 +212,18 @@ async function executeCircleChallenge(
   async function retryOnceOrGiveUp(cause: unknown): Promise<string> {
     // The session is cleared ONLY when the refresh itself comes back dead (401/403 — see circleTokenRefresh.ts). Nothing here ever
     // clears it or signs the person out: not a network/RPC failure, not a transient refresh failure, and not an auth-looking error
-    // that survives a SUCCESSFUL refresh (that just ends this one action with a message; the session and the screen stay as they are).
+    // that survives a SUCCESSFUL refresh (that ends this one action with "Session expired. Sign in again."; the stored session and the
+    // screen stay as they are — only a dead refresh signs anyone out).
     const asError = cause instanceof Error ? cause : new Error(String(cause ?? "Circle request failed"));
     if (hasRetried) {
-      // The retry ran with a freshly refreshed token. Still refused as unauthorized/invalid → say "Session expired. Sign in again."
-      // for THIS action only — the stored session is left alone (never cleared after a 200 refresh). Anything else (network, RPC,
-      // device-id, generic) is rethrown as-is and reads as a soft "Couldn't complete. Try again.".
-      if (hasHardAuthMarker(asError)) throw new CircleSessionExpiredError();
+      // The retry ran with a freshly refreshed token and Circle STILL refuses it — unauthorized / invalid token, or "device ID not found"
+      // (the device registration this session was made with is gone; a refresh can never repair that). A "Try again" would loop
+      // forever, so say what is true: "Session expired. Sign in again." — for THIS action only; the stored session is left alone.
+      // Anything else (network, RPC, generic) is rethrown as-is and reads as a soft "Couldn't complete. Try again.".
+      if (hasHardAuthMarker(asError) || hasDeviceIdMarker(asError)) {
+        console.warn("[circle-session] action refused after a successful refresh:", asError.message.slice(0, 200));
+        throw new CircleSessionExpiredError();
+      }
       throw asError;
     }
     const refreshResult = await refreshCircleSessionDetailed();

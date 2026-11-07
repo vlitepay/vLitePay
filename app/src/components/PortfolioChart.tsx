@@ -8,6 +8,7 @@ import clsx from "clsx";
 import { ArrowDownUp, CreditCard, Eye, EyeOff, QrCode, Repeat, Send } from "lucide-react";
 import { HomeActionSheet, type SheetTile } from "@/components/HomeActionSheet";
 import { BuyWithCardSheet } from "@/components/transfer/BuyWithCardSheet";
+import { TransferSheet, type TransferSheetKind } from "@/components/transfer/TransferSheet";
 import { useP2PStore } from "@/store/useP2PStore";
 import { TOKENS, TokenSymbol } from "@/lib/constants";
 
@@ -43,10 +44,12 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
   const [range, setRange] = useState<"7d" | "30d">("7d");
   const [sheet, setSheet] = useState<"add" | "transfer" | null>(null);
   const [buyOpen, setBuyOpen] = useState(false);
+  // Deposit / Send / Swap open the same Transfer sheets the Transfer page uses (no navigation), like Buy with card does.
+  const [transferKind, setTransferKind] = useState<TransferSheetKind | null>(null);
 
   // Only a tile navigates — the two card buttons just open a sheet.
   const addTiles: SheetTile[] = [
-    { label: "Deposit", icon: QrCode, tint: "text-violet-400", href: "/transfer?tab=deposit" },
+    { label: "Deposit", icon: QrCode, tint: "text-violet-400", onSelect: () => setTransferKind("deposit") },
     {
       label: "P2P",
       icon: Repeat,
@@ -59,8 +62,8 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
     { label: "Buy with card", icon: CreditCard, tint: "text-vlite-purple", fullWidth: true, onSelect: () => setBuyOpen(true) },
   ];
   const transferTiles: SheetTile[] = [
-    { label: "Send", icon: Send, tint: "text-vlite-purple", href: "/transfer?tab=send" },
-    { label: "Swap", icon: ArrowDownUp, tint: "text-vlite-purple", href: "/transfer?tab=swap" },
+    { label: "Send", icon: Send, tint: "text-vlite-purple", onSelect: () => setTransferKind("send") },
+    { label: "Swap", icon: ArrowDownUp, tint: "text-vlite-purple", onSelect: () => setTransferKind("swap") },
   ];
 
   const allocation = useMemo(() => {
@@ -219,6 +222,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
         onClose={() => setSheet(null)}
       />
       <BuyWithCardSheet open={buyOpen} onClose={() => setBuyOpen(false)} />
+      <TransferSheet kind={transferKind} onClose={() => setTransferKind(null)} />
       <HomeActionSheet
         open={sheet === "transfer"}
         title="Transfer funds"

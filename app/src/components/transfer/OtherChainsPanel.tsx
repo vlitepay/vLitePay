@@ -423,7 +423,8 @@ export function OtherChainsPanel() {
                 menuRect &&
                 createPortal(
                   <AnimatePresence>
-                    <div key="other-chains-backdrop" className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+                    {/* z-[90]/z-[100]: above the Transfer bottom sheets (root z-[80]) — at z-40/z-50 the list opened UNDER the sheet. */}
+                    <div key="other-chains-backdrop" className="fixed inset-0 z-[90]" onClick={() => setOpen(false)} />
                     <motion.div
                       key="other-chains-menu"
                       initial={{ opacity: 0, y: -6, scale: 0.98 }}
@@ -431,7 +432,7 @@ export function OtherChainsPanel() {
                       exit={{ opacity: 0, y: -6, scale: 0.98 }}
                       transition={{ duration: 0.15 }}
                       style={{ position: "fixed", top: menuRect.top, left: menuRect.left, width: menuRect.width }}
-                      className="menu-panel z-50 overflow-hidden py-1"
+                      className="menu-panel z-[100] overflow-hidden py-1"
                     >
                       {ORDERED_CHAINS.map((chain) => (
                         <button

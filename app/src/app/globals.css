@@ -259,6 +259,15 @@
      (components/p2p/CurrencyPairSelector.tsx) and ActiveTradeBanner's
      "View all" card — rather than a separate class. */
 
+  /* Transfer sheets (components/transfer/TransferSheet.tsx): the mounted panel's primary button stays pinned to the bottom of the
+     scrolling sheet body, so the action is never lost under the scroll. The panels themselves are unchanged. */
+  .transfer-sheet-body .btn-vlite-primary {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    box-shadow: 0 -12px 16px -10px rgba(0, 0, 0, 0.28);
+  }
+
   /* Selected/primary chrome uses bg-vlite-navy-light (the muted brand accent). White text is right on the light theme's muted purple,
      but the dark theme's lighter muted cyan needs the deep navy ink — this beats the .text-white those elements carry (2 classes vs 1). */
   .dark .bg-vlite-navy-light {

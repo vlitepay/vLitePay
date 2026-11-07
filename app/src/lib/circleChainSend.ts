@@ -3,8 +3,8 @@
 import { encodeFunctionData } from "viem";
 import { runCircleSdkChallenge } from "./circleConnector";
 import { getCircleSession } from "./circleSession";
-import { refreshCircleSessionIfStaleDetailed } from "./circleTokenRefresh";
-import { CircleSessionExpiredError } from "./circleErrors";
+import { refreshCircleSessionDetailed, refreshCircleSessionIfStaleDetailed } from "./circleTokenRefresh";
+import { CircleSessionExpiredError, hasDeadTokenMarker, hasDeviceIdMarker, hasHardAuthMarker } from "./circleErrors";
 
 const transferAbi = [
   {
@@ -82,6 +82,18 @@ export async function sendCallFromChainWallet(args: {
   to: `0x${string}`;
   data: `0x${string}`;
 }): Promise<`0x${string}`> {
+  return sendCallOnce(args, false);
+}
+
+/** Circle refusing the session itself (not a network/RPC/revert problem): 155104, unauthorized, invalid token, "device ID not found". */
+function looksLikeRefusedSession(err: unknown): boolean {
+  return hasHardAuthMarker(err) || hasDeadTokenMarker(err) || hasDeviceIdMarker(err);
+}
+
+async function sendCallOnce(
+  args: { walletId: string; to: `0x${string}`; data: `0x${string}` },
+  retried: boolean
+): Promise<`0x${string}`> {
   // A dead session ends here with "Session expired. Sign in again."; a transient refresh failure just carries on with current tokens.
   if ((await refreshCircleSessionIfStaleDetailed()) === "dead") throw new CircleSessionExpiredError();
   const session = getCircleSession();
@@ -90,22 +102,39 @@ export async function sendCallFromChainWallet(args: {
   const data = args.data;
   const submittedAt = Date.now();
 
-  const res = await fetch("/api/circle/challenge", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      method: "eth_sendTransaction",
-      params: [{ to: args.to, data, value: "0x0" }],
-      userToken: session.userToken,
-      walletId: args.walletId,
-    }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok || !body?.challengeId) {
-    throw new Error(body?.message || body?.error || "Could not start the transfer.");
+  // Challenge creation + the SDK confirmation step. Nothing is signed or sent until the person confirms, so if Circle refuses the
+  // SESSION here it is safe to refresh once and try again; if it still refuses after a good refresh, a "Try again" would loop forever —
+  // say "Session expired. Sign in again." (the stored session is left alone; only a dead refresh clears it).
+  let result: any;
+  try {
+    const res = await fetch("/api/circle/challenge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        method: "eth_sendTransaction",
+        params: [{ to: args.to, data, value: "0x0" }],
+        userToken: session.userToken,
+        walletId: args.walletId,
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body?.challengeId) {
+      const base = body?.message || body?.error || "Could not start the transfer.";
+      throw new Error(body?.code === 155104 ? `${base} (155104)` : base);
+    }
+    result = await runCircleSdkChallenge(body.challengeId);
+  } catch (err) {
+    if (!looksLikeRefusedSession(err)) throw err;
+    if (retried) {
+      console.warn("[circle-session] transfer refused after a successful refresh:", String((err as Error)?.message).slice(0, 200));
+      throw new CircleSessionExpiredError();
+    }
+    const refreshed = await refreshCircleSessionDetailed();
+    if (refreshed === "dead") throw new CircleSessionExpiredError();
+    if (refreshed === "transient") throw new Error("Network request failed — couldn't refresh your session");
+    return sendCallOnce(args, true);
   }
 
-  const result: any = await runCircleSdkChallenge(body.challengeId);
   const direct = result?.data?.id ?? result?.id ?? result?.data?.transactionId ?? result?.transactionId;
   const transactionId = direct ?? (await findLatestTransactionId(session.userToken, args.walletId, submittedAt));
   if (!transactionId) throw new Error("Could not determine which transaction to track.");

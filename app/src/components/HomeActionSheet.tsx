@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type FocusEventHandler, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -34,6 +34,9 @@ export function HomeActionSheet({
   title,
   tiles = [],
   children,
+  sheetClassName,
+  bodyClassName,
+  onBodyFocus,
   onClose,
 }: {
   open: boolean;
@@ -41,6 +44,12 @@ export function HomeActionSheet({
   tiles?: SheetTile[];
   /** When given, shown instead of the tile grid (e.g. the Buy with card widget). */
   children?: ReactNode;
+  /** Extra classes on the sheet itself (e.g. a fixed height + flex column). Omitted → exactly the original sheet. */
+  sheetClassName?: string;
+  /** Classes for the scrolling body when `children` is given. Omitted → the original max-h-[75dvh] scroll area. */
+  bodyClassName?: string;
+  /** Focus (capture) handler on the body, e.g. to keep a focused amount field in view above the keyboard. */
+  onBodyFocus?: FocusEventHandler<HTMLDivElement>;
   onClose: () => void;
 }) {
   const [mounted, setMounted] = useState(false);
@@ -74,14 +83,17 @@ export function HomeActionSheet({
             transition={{ duration }}
           />
           <motion.div
-            className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-lg rounded-t-2xl border border-black/10 dark:border-white/10 bg-surface-light dark:bg-surface-dark-raised px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+            className={clsx(
+              "absolute inset-x-0 bottom-0 mx-auto w-full max-w-lg rounded-t-2xl border border-black/10 dark:border-white/10 bg-surface-light dark:bg-surface-dark-raised px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
+              sheetClassName
+            )}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ duration, ease: [0.16, 1, 0.3, 1] }}
           >
-            <div className="mx-auto h-1 w-10 rounded-full bg-black/15 dark:bg-white/20" aria-hidden />
-            <div className="relative flex items-center justify-center py-4">
+            <div className="mx-auto h-1 w-10 shrink-0 rounded-full bg-black/15 dark:bg-white/20" aria-hidden />
+            <div className="relative flex shrink-0 items-center justify-center py-4">
               <h2 className="text-base font-semibold">{title}</h2>
               <button
                 onClick={onClose}
@@ -93,7 +105,9 @@ export function HomeActionSheet({
             </div>
 
             {children ? (
-              <div className="max-h-[75dvh] overflow-y-auto">{children}</div>
+              <div className={bodyClassName ?? "max-h-[75dvh] overflow-y-auto"} onFocusCapture={onBodyFocus}>
+                {children}
+              </div>
             ) : (
             <div className="grid grid-cols-2 gap-3">
               {tiles.map((t) => {

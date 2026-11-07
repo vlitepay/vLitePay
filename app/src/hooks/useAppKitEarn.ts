@@ -20,6 +20,7 @@ import {
   CircleSessionExpiredError,
   describeWalletWriteError,
   hasDeadTokenMarker,
+  hasDeviceIdMarker,
   ARC_TOKEN_READ_MESSAGE,
   hasHardAuthMarker,
   isDeadCircleSession,
@@ -136,9 +137,10 @@ async function runCircleDigitalWalletEarnRequest(url: string, body: Record<strin
         continue;
       }
       // Refreshed, retried, and Circle still refuses the fresh token as unauthorized/invalid → auth really is dead.
-      // Refreshed, retried, and Circle still refuses the fresh token as unauthorized/invalid → "Session expired. Sign in again." for
-      // this action only. The stored session is never cleared here (only a dead REFRESH does that) and nobody is signed out.
-      if (retried && !challengeSeen && (hasHardAuthMarker(err) || hasDeadTokenMarker(err))) throw new CircleSessionExpiredError();
+      // Refreshed, retried, and Circle still refuses the fresh token as unauthorized/invalid/"device ID not found" — a refresh can't
+      // repair that, and "Try again" would loop forever → "Session expired. Sign in again." for this action only. The stored session is
+      // never cleared here (only a dead REFRESH does that) and nobody is signed out.
+      if (retried && !challengeSeen && (hasHardAuthMarker(err) || hasDeadTokenMarker(err) || hasDeviceIdMarker(err))) throw new CircleSessionExpiredError();
       if (retried || challengeSeen || !isRetryableBeforeSigning(err)) throw err;
       retried = true;
       await refreshBeforeRetry();
