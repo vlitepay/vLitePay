@@ -49,21 +49,22 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
 
   // Only a tile navigates — the two card buttons just open a sheet.
   const addTiles: SheetTile[] = [
-    { label: "Deposit", icon: QrCode, tint: "text-violet-400", onSelect: () => setTransferKind("deposit") },
+    { label: "Deposit", icon: QrCode, image: "/icons/transfer/deposit.webp", tint: "text-violet-400", onSelect: () => setTransferKind("deposit") },
     {
       label: "P2P",
       icon: Repeat,
+      image: "/icons/transfer/p2p.webp",
       gradient: true,
       href: "/p2p",
       // Land on the Buy side of the existing P2P list.
       onSelect: () => useP2PStore.getState().setTab("buy"),
     },
     // Same shared on-ramp sheet as Transfer → Deposit (sandbox).
-    { label: "Buy with card", icon: CreditCard, tint: "text-vlite-purple", fullWidth: true, onSelect: () => setBuyOpen(true) },
+    { label: "Buy with card", icon: CreditCard, image: "/icons/transfer/buy-card.webp", tint: "text-vlite-purple", fullWidth: true, onSelect: () => setBuyOpen(true) },
   ];
   const transferTiles: SheetTile[] = [
-    { label: "Send", icon: Send, tint: "text-vlite-purple", onSelect: () => setTransferKind("send") },
-    { label: "Swap", icon: ArrowDownUp, tint: "text-vlite-purple", onSelect: () => setTransferKind("swap") },
+    { label: "Send", icon: Send, image: "/icons/transfer/send.webp", tint: "text-vlite-purple", onSelect: () => setTransferKind("send") },
+    { label: "Swap", icon: ArrowDownUp, image: "/icons/transfer/swap.webp", tint: "text-vlite-purple", onSelect: () => setTransferKind("swap") },
   ];
 
   const allocation = useMemo(() => {

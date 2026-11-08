@@ -136,7 +136,28 @@ export default function OfferDetailPage() {
   }
 
   return (
-    <OfferAcceptSheet>
+    <OfferAcceptSheet
+      footer={
+        <div className="space-y-3">
+        {aboveMax && <p className="text-sm text-danger text-center">Above this offer&apos;s max.</p>}
+        {error && <p className="text-sm text-danger text-center">{error}</p>}
+
+        <button onClick={handleAccept} disabled={isOwnOffer || merchantRestricted || !valid || busy || !address} className="btn-vlite-primary w-full">
+          {isOwnOffer
+            ? "This is your offer"
+            : merchantRestricted
+            ? "Merchant restricted"
+            : !address
+            ? "Connect wallet to trade"
+            : busy
+            ? "Confirming…"
+            : needsApproval
+            ? `Approve & Accept Offer`
+            : `Accept Offer`}
+        </button>
+        </div>
+      }
+    >
     <div key={params.id} className="space-y-4 pb-6">
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-panel p-5">
         <div className="flex items-center justify-between">
@@ -205,23 +226,6 @@ export default function OfferDetailPage() {
           ))}
         </div>
       </div>
-
-      {aboveMax && <p className="text-sm text-danger text-center">Above this offer&apos;s max.</p>}
-      {error && <p className="text-sm text-danger text-center">{error}</p>}
-
-      <button onClick={handleAccept} disabled={isOwnOffer || merchantRestricted || !valid || busy || !address} className="btn-vlite-primary w-full">
-        {isOwnOffer
-          ? "This is your offer"
-          : merchantRestricted
-          ? "Merchant restricted"
-          : !address
-          ? "Connect wallet to trade"
-          : busy
-          ? "Confirming…"
-          : needsApproval
-          ? `Approve & Accept Offer`
-          : `Accept Offer`}
-      </button>
 
       <p className="text-[11px] text-ink-muted text-center px-4">
         All amounts above are shown before you confirm — nothing is locked in escrow until you accept.

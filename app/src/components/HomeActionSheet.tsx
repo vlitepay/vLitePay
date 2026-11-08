@@ -6,10 +6,13 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import clsx from "clsx";
 import { X, type LucideIcon } from "lucide-react";
+import { TileArt } from "@/components/TileArt";
 
 export interface SheetTile {
   label: string;
   icon: LucideIcon;
+  /** Optional artwork (e.g. "/icons/transfer/deposit.webp") shown instead of `icon`; `icon` is still the fallback if it can't load. */
+  image?: string;
   /** Tailwind text color for the icon (ignored when `gradient`). */
   tint?: string;
   /** Solid cyan→purple icon chip (same look P2P had in the old shortcut row). */
@@ -37,6 +40,7 @@ export function HomeActionSheet({
   sheetClassName,
   bodyClassName,
   onBodyFocus,
+  footer,
   onClose,
 }: {
   open: boolean;
@@ -50,6 +54,8 @@ export function HomeActionSheet({
   bodyClassName?: string;
   /** Focus (capture) handler on the body, e.g. to keep a focused amount field in view above the keyboard. */
   onBodyFocus?: FocusEventHandler<HTMLDivElement>;
+  /** Pinned below the scrolling body, inside the sheet (e.g. a primary action). Needs a flex-column sheet (see sheetClassName). */
+  footer?: ReactNode;
   onClose: () => void;
 }) {
   const [mounted, setMounted] = useState(false);
@@ -105,22 +111,32 @@ export function HomeActionSheet({
             </div>
 
             {children ? (
-              <div className={bodyClassName ?? "max-h-[75dvh] overflow-y-auto"} onFocusCapture={onBodyFocus}>
-                {children}
-              </div>
+              <>
+                <div className={bodyClassName ?? "max-h-[75dvh] overflow-y-auto"} onFocusCapture={onBodyFocus}>
+                  {children}
+                </div>
+                {footer && <div className="shrink-0 pt-3">{footer}</div>}
+              </>
             ) : (
             <div className="grid grid-cols-2 gap-3">
               {tiles.map((t) => {
                 const inner = (
                   <>
-                    <div
-                      className={clsx(
-                        "h-14 w-14 rounded-2xl flex items-center justify-center",
-                        t.gradient ? "bg-vlite-gradient text-white" : "glass-panel-flush"
-                      )}
-                    >
-                      <t.icon size={28} className={t.gradient ? undefined : t.tint} />
-                    </div>
+                    <TileArt
+                      image={t.image}
+                      size={48}
+                      boxClassName="h-14 w-14"
+                      fallback={
+                        <div
+                          className={clsx(
+                            "h-14 w-14 rounded-2xl flex items-center justify-center",
+                            t.gradient ? "bg-vlite-gradient text-white" : "glass-panel-flush"
+                          )}
+                        >
+                          <t.icon size={28} className={t.gradient ? undefined : t.tint} />
+                        </div>
+                      }
+                    />
                     <span className="text-sm font-semibold">{t.label}</span>
                     {t.caption && <span className="text-[11px] text-ink-muted -mt-2">{t.caption}</span>}
                   </>
