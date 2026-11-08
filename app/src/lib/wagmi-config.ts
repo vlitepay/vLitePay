@@ -56,7 +56,7 @@ export const wagmiConfig = createConfig({
             metadata: {
               name: "vLitePay",
               description: "Premium P2P payments on Arc",
-              url: "https://vlitepay.app",
+              url: "https://app.vlitepay.com",
               icons: ["/logo.png"],
             },
             showQrModal: true,
