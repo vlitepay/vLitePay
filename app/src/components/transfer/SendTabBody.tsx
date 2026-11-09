@@ -39,7 +39,7 @@ export function SendTabBody() {
                   activeView === key ? "bg-vlite-navy-light text-white" : "text-ink-muted"
                 )}
               >
-                {key === "arc" && <Image src="/chains/arc.svg" alt="" width={14} height={14} className="object-contain" />}
+                {key === "arc" && <Image src="/chains/arc.svg" alt="" width={14} height={14} className="object-contain" loading="eager" decoding="sync" unoptimized />}
                 {label}
               </button>
             ))}

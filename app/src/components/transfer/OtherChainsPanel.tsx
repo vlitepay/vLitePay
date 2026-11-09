@@ -89,7 +89,7 @@ function ChainLogo({ chainKey, size }: { chainKey: string; size: number }) {
   if (!src) return null;
   return (
     <span className="shrink-0 inline-flex items-center justify-center" style={{ width: size, height: size }}>
-      <Image src={src} alt="" width={size} height={size} className="object-contain" style={{ width: size, height: size }} />
+      <Image src={src} alt="" width={size} height={size} className="object-contain" style={{ width: size, height: size }} loading="eager" decoding="sync" unoptimized />
     </span>
   );
 }
@@ -493,23 +493,17 @@ export function OtherChainsPanel() {
         {bring ? (
           <div className={clsx(cardClass, "z-10 text-sm space-y-1.5")}>
             <div className="flex justify-between">
-              <span className="text-ink-muted">Amount to send</span>
-              <span className="stat-mono">{fmt(units !== null && units > 0n ? units : 0n)} USDC</span>
+              <span className="text-ink-muted">Fee ({(sendFeeBps / 100).toFixed(2)}%)</span>
+              <span className="stat-mono">≈ {fmt(bringFee ?? 0n)} USDC</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-ink-muted">Provider · up to 0.10%</span>
+              <span className="stat-mono">≈ {fmt(units !== null && units > 0n ? units / 1000n : 0n)} USDC</span>
             </div>
             <div className="flex justify-between font-semibold">
               <span>You receive on Arc</span>
               <span className="stat-mono">≈ {fmt(units !== null && units > 0n ? units : 0n)} USDC</span>
             </div>
-            <div className="flex justify-between gap-3">
-              <span className="text-ink-muted">
-                Platform fee ({(sendFeeBps / 100).toFixed(2)}%)
-                <span className="block text-[11px]">charged on Arc after arrival</span>
-              </span>
-              <span className="stat-mono shrink-0">≈ {fmt(bringFee ?? 0n)} USDC</span>
-            </div>
-            <p className="text-[11px] text-ink-muted">
-              Platform fee is taken on Arc after the bridge. Circle may take up to 0.10% from the bridged amount.
-            </p>
           </div>
         ) : (
           <div className={clsx(cardClass, "z-10 text-sm space-y-1.5")}>

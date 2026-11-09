@@ -6,6 +6,7 @@ import { TOKENS, TokenSymbol } from "@/lib/constants";
 import { formatTokenAmount } from "@/lib/utils";
 import { TokenIcon } from "@/components/TokenIcon";
 import { VaultIcon } from "@/components/marketing/MarketingIcons";
+import { TileArt } from "@/components/TileArt";
 import type { TokenReadStatus } from "@/hooks/useTokenBalances";
 
 export function BalanceList({
@@ -77,11 +78,17 @@ export function BalanceList({
           className="flex items-center justify-between px-5 py-4 transition-colors duration-150 hover:bg-white/40 dark:hover:bg-white/5 rounded-2xl"
         >
           <div className="flex items-center gap-3">
-            <div
-              className="h-10 w-10 shrink-0 rounded-xl flex items-center justify-center bg-vlite-purple/10 text-vlite-purple dark:bg-vlite-cyan/10 dark:text-vlite-cyan"
-              aria-hidden
-            >
-              <VaultIcon size={24} />
+            {/* Same stacked-coins artwork as the Transfer page's Earn tile (public/icons/transfer/earn.webp); the old vault glyph stays as the fallback if it can't load. */}
+            <div className="h-10 w-10 shrink-0 flex items-center justify-center" aria-hidden>
+              <TileArt
+                image="/icons/transfer/earn.webp"
+                size={40}
+                fallback={
+                  <div className="h-10 w-10 shrink-0 rounded-xl flex items-center justify-center bg-vlite-purple/10 text-vlite-purple dark:bg-vlite-cyan/10 dark:text-vlite-cyan">
+                    <VaultIcon size={24} />
+                  </div>
+                }
+              />
             </div>
             <div>
               <p className="font-medium">Earn · {e.asset}</p>

@@ -1,8 +1,9 @@
 import Image from "next/image";
 import clsx from "clsx";
-import { Send, Smartphone, ArrowLeftRight } from "lucide-react";
+import { Send, ArrowLeftRight } from "lucide-react";
 import { EscrowIcon, VaultIcon } from "./MarketingIcons";
 import { RevealGroup } from "./RevealGroup";
+import { TileArt } from "@/components/TileArt";
 
 /**
  * Five full-width, alternating photo/text rows for the marketing landing
@@ -24,24 +25,26 @@ const ROWS = [
     src: "/marketing/send.webp",
     alt: "Sending stablecoins in the vLitePay app",
     title: "Send",
-    blurb: "Pay anyone with just an @username or a wallet address: same chain, or send USDC across chains. Usernames resolve instantly inside the app, so you never have to copy and paste long addresses.",
+    blurb: "Pay @name or a wallet. Same chain, or move USDC across chains with CCTP. If they have a username, they get it in the app — no long address.",
     Icon: Send,
+    icon: "/icons/transfer/send.webp",
   },
   {
     id: "p2p",
     src: "/marketing/p2p.webp",
     alt: "P2P trading in the vLitePay app",
     title: "P2P",
-    blurb: "Buy and sell local cash with merchants. Crypto stays locked until you release. Each trade has a ref, a timer, and ratings. Open a dispute if it goes wrong.",
+    blurb: "Buy and sell local cash with merchants. Crypto sits in escrow until you release. Every trade has a ref, a timer, ratings, and a dispute path if something goes wrong.",
     Icon: EscrowIcon,
+    icon: "/icons/transfer/p2p.webp",
   },
   {
     id: "topup",
     src: "/marketing/merchant.webp",
     alt: "Topping up airtime and data in the vLitePay app",
     title: "Top Up",
-    blurb: "Airtime and data from the USDC or EURC you already hold. Pick the country and the network.",
-    Icon: Smartphone,
+    blurb: "Airtime and data from your existing USDC or EURC balance. You pick the country and the biller; the bill is paid in local currency.",
+    icon: "/icons/transfer/topup.webp",
   },
   {
     id: "swap",
@@ -50,14 +53,20 @@ const ROWS = [
     title: "Swap",
     blurb: "Trade USDC, EURC, and cirBTC in one place. See the quote, check what you pay and receive, then confirm.",
     Icon: ArrowLeftRight,
+    icon: "/icons/transfer/swap.webp",
   },
   {
     id: "earn",
     title: "Earn",
-    blurb: "Optional USDC vaults. Withdraw back to the same wallet. The rate can change. It is not guaranteed.",
+    blurb: "Optional USDC vaults. Withdraw to the same wallet when you want. Yield can move — it is not guaranteed.",
     Icon: VaultIcon,
+    icon: "/icons/transfer/earn.webp",
   },
 ] as const;
+
+// Product icon sizes (were 24px). Art = the app's own Transfer-tile artwork (all five rows); glyph = the line-icon fallback if an image fails to load.
+const ICON_ART_SIZE = 64;
+const ICON_GLYPH_SIZE = 48;
 
 export function MarketingPhotoCarousel() {
   return (
@@ -82,7 +91,11 @@ export function MarketingPhotoCarousel() {
               </div>
             )}
             <div className={clsx("w-full space-y-2", "src" in row && "md:w-1/2")}>
-              <row.Icon size={24} className="text-vlite-cyan" />
+              <TileArt
+                image={"icon" in row ? row.icon : undefined}
+                size={ICON_ART_SIZE}
+                fallback={"Icon" in row ? <row.Icon size={ICON_GLYPH_SIZE} className="text-vlite-cyan" /> : null}
+              />
               <h3 className="font-display text-xl font-semibold">{row.title}</h3>
               <p className="text-sm text-ink-muted">{row.blurb}</p>
             </div>

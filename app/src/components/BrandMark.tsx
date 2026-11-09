@@ -26,6 +26,8 @@ export function BrandMark({
         height={size}
         className="relative rounded-full"
         priority
+        decoding="sync"
+        unoptimized
       />
     </div>
   );

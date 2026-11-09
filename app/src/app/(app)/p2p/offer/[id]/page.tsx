@@ -19,6 +19,7 @@ import { useAllowance } from "@/hooks/useAllowance";
 import { useEscrowActions } from "@/hooks/useEscrowActions";
 import { useProtocolFee } from "@/hooks/useProtocolFee";
 import { useMerchantAvatars } from "@/hooks/useMerchantAvatars";
+import { MerchantAvatar } from "@/components/p2p/MerchantAvatar";
 import { useMerchantApprovals } from "@/hooks/useMerchantApprovals";
 import { useUsernameOf } from "@/hooks/useUsernameRegistry";
 import { useVLiteStore } from "@/store/useVLiteStore";
@@ -162,17 +163,12 @@ export default function OfferDetailPage() {
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-panel p-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-full overflow-hidden shrink-0 bg-vlite-gradient flex items-center justify-center text-white font-semibold">
-              {merchantAvatars[offer.merchant.toLowerCase()] ? (
-                <img
-                  src={merchantAvatars[offer.merchant.toLowerCase()]}
-                  alt={offer.merchant}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                offer.merchant.slice(2, 4).toUpperCase()
-              )}
-            </div>
+            <MerchantAvatar
+              url={merchantAvatars[offer.merchant.toLowerCase()]}
+              alt={offer.merchant}
+              initials={offer.merchant.slice(2, 4).toUpperCase()}
+              className="h-12 w-12"
+            />
             <div>
               <div className="flex items-center gap-1.5 font-medium">
                 {merchantUsername || `${offer.merchant.slice(0, 6)}…${offer.merchant.slice(-4)}`}

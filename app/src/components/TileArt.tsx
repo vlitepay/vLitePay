@@ -32,6 +32,9 @@ export function TileArt({
         height={size}
         className="object-contain"
         style={{ width: size, height: size }}
+        loading="eager"
+        decoding="sync"
+        unoptimized
         onError={() => setFailed(true)}
       />
     </div>

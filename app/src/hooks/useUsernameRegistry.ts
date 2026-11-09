@@ -105,5 +105,36 @@ export function useUsernameActions() {
     });
   }
 
-  return { register, busy, confirming, error };
+  /** Releases the connected wallet's username (contract: releaseUsername). */
+  async function release() {
+    return run(async () => {
+      const hash = await writeContractAsync({
+        address: CONTRACTS.usernameRegistry,
+        abi: usernameRegistryAbi,
+        functionName: "releaseUsername",
+      });
+      await confirm(hash);
+      return hash;
+    });
+  }
+
+  /** Transfers the connected wallet's username to `to` (contract: transferUsername). */
+  async function transfer(to: `0x${string}`) {
+    return run(async () => {
+      const hash = await writeContractAsync({
+        address: CONTRACTS.usernameRegistry,
+        abi: usernameRegistryAbi,
+        functionName: "transferUsername",
+        args: [to],
+      });
+      await confirm(hash);
+      return hash;
+    });
+  }
+
+  function clearError() {
+    setError(null);
+  }
+
+  return { register, release, transfer, clearError, busy, confirming, error };
 }

@@ -48,6 +48,9 @@ function ChainBadge({ chainKey, size = 20 }: { chainKey: string; size?: number }
           height={size}
           className="object-contain"
           style={{ width: size, height: size }}
+          loading="eager"
+          decoding="sync"
+          unoptimized
         />
       </span>
     );

@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { AreaChart, Area, ResponsiveContainer, XAxis, Tooltip } from "recharts";
 import { motion } from "framer-motion";
 import clsx from "clsx";
@@ -51,7 +50,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
   const addTiles: SheetTile[] = [
     { label: "Deposit", icon: QrCode, image: "/icons/transfer/deposit.webp", tint: "text-violet-400", onSelect: () => setTransferKind("deposit") },
     {
-      label: "P2P",
+      label: "P2P Buy",
       icon: Repeat,
       image: "/icons/transfer/p2p.webp",
       gradient: true,
@@ -65,6 +64,16 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
   const transferTiles: SheetTile[] = [
     { label: "Send", icon: Send, image: "/icons/transfer/send.webp", tint: "text-vlite-purple", onSelect: () => setTransferKind("send") },
     { label: "Swap", icon: ArrowDownUp, image: "/icons/transfer/swap.webp", tint: "text-vlite-purple", onSelect: () => setTransferKind("swap") },
+    {
+      label: "P2P Sell",
+      icon: Repeat,
+      image: "/icons/transfer/p2p.webp",
+      gradient: true,
+      fullWidth: true,
+      href: "/p2p",
+      // Land on the Sell side of the existing P2P list.
+      onSelect: () => useP2PStore.getState().setTab("sell"),
+    },
   ];
 
   const allocation = useMemo(() => {
@@ -147,13 +156,15 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
             </button>
           ))}
         </div>
-          <Link
-            href="/transfer?tab=earn"
+          {/* Opens the same Earn sheet Transfer uses, right here on Home (no navigation) — like Deposit / Send / Swap above. */}
+          <button
+            type="button"
             data-tour="earn"
+            onClick={() => setTransferKind("earn")}
             className="rounded-full bg-vlite-navy-light px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90"
           >
             Earn{hasEarn && earnApy !== undefined ? <span className="stat-mono ml-1">{earnApy.toFixed(1)}%</span> : null}
-          </Link>
+          </button>
         </div>
       </div>
 

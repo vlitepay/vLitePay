@@ -4,6 +4,7 @@ import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { ActiveTradeBanner } from "@/components/p2p/ActiveTradeBanner";
 import { AuthGate } from "@/components/auth/AuthGate";
+import { PublicIconPreload } from "@/components/PublicIconPreload";
 
 /**
  * The logged-in app shell — Providers (WagmiProvider, QueryClientProvider,
@@ -20,6 +21,7 @@ import { AuthGate } from "@/components/auth/AuthGate";
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <Providers>
+      <PublicIconPreload />
       <AuthSync />
       <AuthGate>
         <Header />

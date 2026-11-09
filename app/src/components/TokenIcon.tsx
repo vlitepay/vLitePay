@@ -31,6 +31,9 @@ export function TokenIcon({
       height={size}
       className={clsx("rounded-full shrink-0", className)}
       style={{ width: size, height: size }}
+      loading="eager"
+      decoding="sync"
+      unoptimized
     />
   );
 }

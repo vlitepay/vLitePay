@@ -18,6 +18,8 @@ import { formatTokenAmount } from "@/lib/utils";
 import { TradeStatusStepper } from "@/components/p2p/TradeStatusStepper";
 import { TradeTimer } from "@/components/p2p/TradeTimer";
 import { TradeChat } from "@/components/p2p/TradeChat";
+import { TradeMerchantHeader } from "@/components/p2p/TradeMerchantHeader";
+import { useUsernameOf } from "@/hooks/useUsernameRegistry";
 import { DisputeModal } from "@/components/p2p/DisputeModal";
 import { RatingModal } from "@/components/p2p/RatingModal";
 
@@ -63,6 +65,10 @@ export default function TradeDetailPage() {
     if (address.toLowerCase() === trade.cryptoSeller.toLowerCase()) return "seller";
     return null;
   }, [trade, address]);
+
+  // Counterparty row: username when registered, abbreviated address otherwise (hook sits above the early return below).
+  const counterpartyAddress = trade ? (myRole === "buyer" ? trade.cryptoSeller : trade.cryptoBuyer) : undefined;
+  const { data: counterpartyUsername } = useUsernameOf(counterpartyAddress);
 
   // Notify the counterparty of status changes they didn't personally trigger
   // (the actor themselves is notified directly from handleAction below).
@@ -184,8 +190,11 @@ export default function TradeDetailPage() {
         <div className="flex items-center justify-between">
           <span className="text-sm text-ink-muted">{myRole === "buyer" ? "Seller" : "Buyer"}</span>
           <span className="stat-mono text-sm flex items-center gap-1.5">
-            {shortAddr(counterparty)}
-            <button onClick={() => navigator.clipboard.writeText(counterparty)} aria-label="Copy address">
+            {(counterpartyUsername as string | undefined) || shortAddr(counterparty)}
+            <button
+              onClick={() => navigator.clipboard.writeText((counterpartyUsername as string | undefined) || counterparty)}
+              aria-label={counterpartyUsername ? "Copy username" : "Copy address"}
+            >
               <Copy size={12} className="text-ink-muted hover:text-ink-light dark:hover:text-ink-dark" />
             </button>
           </span>
@@ -246,7 +255,17 @@ export default function TradeDetailPage() {
         <DisputeModal tradeId={BigInt(tradeId)} onResolved={refetch} />
       )}
 
-      {myRole && <TradeChat tradeId={tradeId} myRole={myRole} />}
+      {myRole && (
+        <TradeChat
+          tradeId={tradeId}
+          myRole={myRole}
+          header={
+            rawOffer ? (
+              <TradeMerchantHeader merchant={(rawOffer as any).merchant} terms={(rawOffer as any).terms} />
+            ) : undefined
+          }
+        />
+      )}
 
       {settled && myRole && <RatingModal tradeId={BigInt(tradeId)} alreadyRated={hasRated} isOwnTrade={isOwnTrade} onSubmitted={refetchRated} />}
     </div>

@@ -9,6 +9,7 @@ import { TOKENS } from "@/lib/constants";
 import { formatTokenAmount } from "@/lib/utils";
 import { useUsernameOf } from "@/hooks/useUsernameRegistry";
 import type { MerchantRatingSummary } from "@/hooks/useRecentSettledTrades";
+import { MerchantAvatar } from "@/components/p2p/MerchantAvatar";
 
 function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
@@ -58,13 +59,12 @@ export function OfferCard({
         className="glass-panel flex items-center justify-between p-4 hover:-translate-y-0.5 transition-transform block"
       >
         <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-full overflow-hidden shrink-0 bg-vlite-gradient flex items-center justify-center text-white font-semibold">
-            {avatarUrl ? (
-              <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
-            ) : (
-              shortAddr(offer.merchant).slice(2, 4).toUpperCase()
-            )}
-          </div>
+          <MerchantAvatar
+            url={avatarUrl}
+            alt={displayName}
+            initials={shortAddr(offer.merchant).slice(2, 4).toUpperCase()}
+            className="h-11 w-11"
+          />
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-medium text-sm truncate max-w-[140px]">{displayName}</span>

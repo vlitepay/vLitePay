@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { useAccount } from "wagmi";
 import { Paperclip, Send, Landmark, X } from "lucide-react";
@@ -29,7 +29,16 @@ const CHAT_POLL_INTERVAL_MS = 8_000;
  *     disappears) but a clear inline error explains it wasn't saved to the
  *     cloud, per this step's explicit "don't pretend it succeeded" rule.
  */
-export function TradeChat({ tradeId, myRole }: { tradeId: number; myRole: "buyer" | "seller" }) {
+export function TradeChat({
+  tradeId,
+  myRole,
+  header,
+}: {
+  tradeId: number;
+  myRole: "buyer" | "seller";
+  /** Rendered at the top of the scrollable message area (scrolls away with the messages — not pinned). */
+  header?: ReactNode;
+}) {
   const { address } = useAccount();
   const messages = useP2PStore((s) => s.messagesByTrade[tradeId] ?? []);
   const addMessage = useP2PStore((s) => s.addMessage);
@@ -127,10 +136,11 @@ export function TradeChat({ tradeId, myRole }: { tradeId: number; myRole: "buyer
   }
 
   return (
-    <div className="glass-panel flex flex-col h-80">
+    <div className="glass-panel flex flex-col h-[70dvh] min-h-[26rem]">
       <div className="px-4 py-3 border-b border-white/15 dark:border-white/5 text-sm font-medium">Trade chat</div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3">
+        {header}
         {messages.length === 0 && (
           <p className="text-xs text-ink-muted text-center mt-8">
             Say hi, confirm payment details, and attach a screenshot once you've sent the fiat.
