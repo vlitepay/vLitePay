@@ -22,4 +22,5 @@ export const PUBLIC_ICON_PATHS: readonly string[] = [
   "/icons/transfer/buy-card.webp",
   "/icons/transfer/cashout.webp",
   "/icons/transfer/username.webp",
+  "/icons/transfer/topup.webp",
 ];
