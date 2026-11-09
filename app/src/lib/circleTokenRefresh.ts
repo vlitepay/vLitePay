@@ -161,6 +161,27 @@ export async function refreshCircleSessionIfStaleDetailed(): Promise<CircleRefre
   return refreshCircleSessionDetailed();
 }
 
+/**
+ * How old a stored session may be when the app wakes (tab visible again, page restored from the back/forward cache, window
+ * focused) before it is refreshed right away. Shorter than CIRCLE_TOKEN_STALE_MS on purpose: mobile browsers suspend timers while
+ * the app is backgrounded, so the periodic check can't be relied on there, and a wake is the one moment we can still act before the
+ * person's next tap hits a dead token.
+ */
+export const CIRCLE_WAKE_REFRESH_AGE_MS = 30 * 60 * 1000;
+
+/**
+ * Wake-up variant of refreshCircleSessionIfStaleDetailed: refreshes when the stored session is older than `maxAgeMs` (or can't be
+ * aged / refreshed at all). Goes through the same single in-flight refresh as every other caller, so a burst of wake events
+ * (visibilitychange + pageshow + focus fire together) spends the single-use refresh token only once. Same result contract:
+ * only "dead" ever clears the session.
+ */
+export async function refreshCircleSessionIfOlderThanDetailed(maxAgeMs: number): Promise<CircleRefreshResult> {
+  const session = getCircleSession();
+  if (!session) return "dead";
+  if (session.issuedAt && session.refreshToken && Date.now() - session.issuedAt <= maxAgeMs) return "ok";
+  return refreshCircleSessionDetailed();
+}
+
 /** Boolean form of the above: true if the session is fine as-is or was refreshed; false otherwise (no session, dead, or a transient failure). */
 export async function refreshCircleSessionIfStale(): Promise<boolean> {
   return (await refreshCircleSessionIfStaleDetailed()) === "ok";

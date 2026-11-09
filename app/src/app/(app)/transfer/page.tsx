@@ -64,7 +64,7 @@ function TransferGallery() {
   }
 
   return (
-    <div className="space-y-5 animate-slide-up pb-6">
+    <div className="space-y-5 animate-slide-up">
       <section className="space-y-3">
         <p className="px-1 text-sm font-medium text-ink-muted">Move money</p>
         <div className="grid grid-cols-3 gap-3">{MOVE_MONEY.map(renderCard)}</div>

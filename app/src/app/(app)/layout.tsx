@@ -24,8 +24,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <PublicIconPreload />
       <AuthSync />
       <AuthGate>
-        <Header />
-        <main className="mx-auto max-w-md md:max-w-4xl px-4 pb-28 md:pb-12 pt-4">{children}</main>
+        {/* Header + main fill at least the full dynamic viewport (main grows), so the page never ends short of the screen.
+            Bottom padding = the fixed BottomNav's footprint (nav + its margin) + the device safe-area inset — content ends
+            just above the tab bar, with no extra slack beneath it. BottomNav / ActiveTradeBanner stay fixed siblings. */}
+        <div className="flex min-h-dvh flex-col">
+          <Header />
+          <main className="mx-auto w-full max-w-md md:max-w-4xl flex-1 px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-12 pt-4">
+            {children}
+          </main>
+        </div>
         <ActiveTradeBanner />
         <BottomNav />
       </AuthGate>
