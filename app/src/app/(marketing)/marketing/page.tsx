@@ -60,7 +60,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What does a top-up need?",
-    a: "The phone number and the network. A gift card will need the product and where it should be delivered. vLitePay does not keep a bank account.",
+    a: "The phone number and the network. vLitePay does not keep a bank account.",
   },
   {
     q: "Can the rate on Earn change?",
@@ -151,7 +151,7 @@ export default function MarketingLandingPage() {
         <section id="about" className="scroll-mt-8 space-y-3">
           <h2 className="font-display text-2xl font-semibold">About</h2>
           <p className="text-sm md:text-base text-ink-muted">
-            vLitePay is a non-custodial wallet for USDC, EURC, and cirBTC. Pay a username, trade local cash in escrow, and buy airtime and data from the same balance. Buy USDC with card. Direct bank cash-out is coming. vLitePay does not hold your funds and is not a bank.
+            vLitePay is a non-custodial wallet for USDC, EURC, and cirBTC. Pay a username, trade local cash in escrow, and buy airtime and data from the same balance. Buy USDC with card. vLitePay does not hold your funds and is not a bank.
           </p>
         </section>
 
