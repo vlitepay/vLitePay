@@ -139,6 +139,46 @@ export function replaceCircleSessionTokens(tokens: { userToken: string; encrypti
   return true;
 }
 
+/**
+ * Adopts the persisted session when ANOTHER tab / app instance of this same wallet has since refreshed it.
+ *
+ * Why this exists: `currentSession` lives in this page's memory, while localStorage is shared by every tab. Circle refresh tokens
+ * are single-use and rotate on every refresh, so if a second instance refreshed while this page was backgrounded or frozen (very
+ * common on phones — a second tab, a wallet/OAuth redirect coming back in a new tab, the browser restoring a suspended tab), this
+ * page's copy holds an already-spent refresh token. Refreshing with it is rejected and looks exactly like a dead session, even
+ * though the stored session is perfectly valid. Reading through to storage first removes that false "Session expired".
+ *
+ * Only ever moves FORWARD to a strictly newer session for the same wallet — it never clears, never switches account, and never
+ * resurrects a session this page has signed out of.
+ */
+export function syncCircleSessionFromStorage(): CircleSession | null {
+  const base = currentSession;
+  if (!base) return null;
+  const persisted = readPersistedSession();
+  if (
+    persisted &&
+    persisted.refreshToken !== base.refreshToken &&
+    persisted.issuedAt > base.issuedAt &&
+    persisted.address.toLowerCase() === base.address.toLowerCase() &&
+    persisted.walletId === base.walletId
+  ) {
+    currentSession = persisted;
+    try {
+      getCircleSdk().setAuthentication({ userToken: persisted.userToken, encryptionKey: persisted.encryptionKey });
+    } catch {
+      // Re-authenticated from the stored tokens on the next load or action.
+    }
+  }
+  return currentSession;
+}
+
+// Another tab saved a newer session (refresh) → follow it right away, not only at the next refresh attempt.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === STORAGE_KEY) syncCircleSessionFromStorage();
+  });
+}
+
 export function getCircleSession(): CircleSession | null {
   return currentSession;
 }

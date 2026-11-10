@@ -8,6 +8,8 @@ import { useReadContract } from "wagmi";
 import { CONTRACTS } from "@/lib/constants";
 import { p2pEscrowAbi } from "@/lib/abi/p2pEscrow";
 import { useResolveUsername } from "@/hooks/useUsernameRegistry";
+import { useMerchantAvatars } from "@/hooks/useMerchantAvatars";
+import { MerchantAvatar } from "@/components/p2p/MerchantAvatar";
 import type { ProfileRow } from "@/lib/types/database";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -38,6 +40,63 @@ function parseSocials(value: unknown): SocialLinkLike[] {
 
 function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
+}
+
+// Shared, persisted cache of what the overlay shows for a searched address (profile row + Verified Merchant status), so a result
+// renders complete on the first frame — avatar, username and badge — instead of appearing bare and filling in after two network
+// round trips. Same pattern as hooks/useMerchantAvatars.ts: in-memory first, localStorage for reloads, background revalidation.
+const SEARCH_CACHE_KEY = "vlitepay-search-profiles-v1";
+const SEARCH_PROFILE_TTL_MS = 60 * 1000;
+const SEARCH_CACHE_MAX = 40;
+const searchProfiles = new Map<string, { row: ProfileRow | null; t: number }>();
+const searchMerchants = new Map<string, boolean>();
+const searchListeners = new Set<() => void>();
+let searchCacheLoaded = false;
+
+function loadSearchCache() {
+  if (searchCacheLoaded || typeof window === "undefined") return;
+  searchCacheLoaded = true;
+  try {
+    const raw = window.localStorage.getItem(SEARCH_CACHE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as {
+      profiles?: Record<string, { row: ProfileRow | null; t: number }>;
+      merchants?: Record<string, boolean>;
+    };
+    for (const [a, e] of Object.entries(parsed.profiles ?? {})) if (e && typeof e.t === "number") searchProfiles.set(a, e);
+    for (const [a, m] of Object.entries(parsed.merchants ?? {})) if (typeof m === "boolean") searchMerchants.set(a, m);
+  } catch {
+    // Corrupt/blocked storage — start empty.
+  }
+}
+
+function persistSearchCache() {
+  if (typeof window === "undefined") return;
+  try {
+    const profiles = Object.fromEntries(
+      Array.from(searchProfiles.entries())
+        .sort((a, b) => b[1].t - a[1].t)
+        .slice(0, SEARCH_CACHE_MAX)
+        // Only the public display fields ever touch localStorage; data: avatars can be huge, so those stay in memory only.
+        .map(([a, e]) => [
+          a,
+          {
+            t: e.t,
+            row: e.row
+              ? ({
+                  avatar_url: e.row.avatar_url?.startsWith("data:") ? null : e.row.avatar_url,
+                  bio: e.row.bio,
+                  socials: e.row.socials,
+                } as unknown as ProfileRow)
+              : null,
+          },
+        ])
+    );
+    const merchants = Object.fromEntries(Array.from(searchMerchants.entries()).slice(-SEARCH_CACHE_MAX));
+    window.localStorage.setItem(SEARCH_CACHE_KEY, JSON.stringify({ profiles, merchants }));
+  } catch {
+    // Quota/blocked — the in-memory cache still works.
+  }
 }
 
 /**
@@ -84,27 +143,41 @@ export function SearchOverlay() {
   const { data: resolved } = useResolveUsername(looksLikeUsername ? username : "");
   const resolvedAddress = resolved && resolved !== ZERO_ADDRESS ? (resolved as `0x${string}`) : null;
 
-  const [profileRow, setProfileRow] = useState<ProfileRow | null>(null);
+  loadSearchCache();
+  const [, bumpCache] = useState(0);
   useEffect(() => {
-    if (!resolvedAddress) {
-      setProfileRow(null);
-      return;
-    }
-    let cancelled = false;
+    const onChange = () => bumpCache((v) => v + 1);
+    searchListeners.add(onChange);
+    return () => {
+      searchListeners.delete(onChange);
+    };
+  }, []);
+
+  const addrKey = resolvedAddress ? resolvedAddress.toLowerCase() : null;
+  useEffect(() => {
+    if (!resolvedAddress || !addrKey) return;
+    // Cached and fresh: nothing to fetch. Cached but stale: it is already on screen; refresh in the background.
+    const cached = searchProfiles.get(addrKey);
+    if (cached && Date.now() - cached.t < SEARCH_PROFILE_TTL_MS) return;
     // Same GET /api/profile read useProfileStore.ts's loadFromSupabase
-    // already uses — no new backend path.
+    // already uses — no new backend path. Not cancelled on purpose: the result still warms the cache.
     fetch(`/api/profile?wallet=${encodeURIComponent(resolvedAddress)}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
-        if (!cancelled) setProfileRow((json?.profile as ProfileRow | null) ?? null);
+        if (!json) return;
+        searchProfiles.set(addrKey, { row: (json.profile as ProfileRow | null) ?? null, t: Date.now() });
+        persistSearchCache();
+        searchListeners.forEach((l) => l());
       })
       .catch(() => {
-        if (!cancelled) setProfileRow(null);
+        // Keep whatever is cached.
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [resolvedAddress]);
+  }, [resolvedAddress, addrKey]);
+  const profileRow = addrKey ? (searchProfiles.get(addrKey)?.row ?? null) : null;
+
+  // Avatar: the shared persisted avatar cache first (already warm for anyone seen in P2P/search), the profile row's URL as backup.
+  const cachedAvatars = useMerchantAvatars([resolvedAddress ?? undefined]);
+  const avatarUrl = (addrKey ? cachedAvatars[addrKey] : undefined) ?? profileRow?.avatar_url ?? null;
 
   // Same isApprovedMerchant view MyShop/useMerchantStatus.ts already reads
   // — same ABI/function, just for the searched address instead of the
@@ -117,6 +190,15 @@ export function SearchOverlay() {
     args: [resolvedAddress ?? ZERO_ADDRESS],
     query: { enabled: !!resolvedAddress && !!CONTRACTS.p2pEscrow },
   });
+
+  // Live read wins; until it lands, the last known status for this address keeps the badge on screen (no flash in/out).
+  useEffect(() => {
+    if (addrKey && typeof isApprovedMerchant === "boolean" && searchMerchants.get(addrKey) !== isApprovedMerchant) {
+      searchMerchants.set(addrKey, isApprovedMerchant);
+      persistSearchCache();
+    }
+  }, [addrKey, isApprovedMerchant]);
+  const showVerified = typeof isApprovedMerchant === "boolean" ? isApprovedMerchant : !!(addrKey && searchMerchants.get(addrKey));
 
   const socials = parseSocials(profileRow?.socials);
 
@@ -180,20 +262,19 @@ export function SearchOverlay() {
                 (resolvedAddress ? (
                   <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-4 space-y-3">
                     <div className="flex items-center gap-3">
-                      <div className="h-12 w-12 rounded-full overflow-hidden shrink-0 bg-vlite-gradient flex items-center justify-center text-white font-semibold">
-                        {profileRow?.avatar_url ? (
-                          <img src={profileRow.avatar_url} alt={username} className="h-full w-full object-cover" />
-                        ) : (
-                          shortAddr(resolvedAddress).slice(2, 4).toUpperCase()
-                        )}
-                      </div>
+                      <MerchantAvatar
+                        url={avatarUrl}
+                        alt={username}
+                        initials={shortAddr(resolvedAddress).slice(2, 4).toUpperCase()}
+                        className="h-12 w-12"
+                      />
                       <div className="min-w-0">
                         <span className="font-semibold text-sm truncate block">@{username}</span>
                         <p className="text-xs text-ink-muted stat-mono">{shortAddr(resolvedAddress)}</p>
                       </div>
                     </div>
 
-                    {!!isApprovedMerchant && (
+                    {showVerified && (
                       <p className="text-xs font-medium text-success flex items-center gap-1">
                         <ShieldCheck size={12} /> Verified Merchant
                       </p>

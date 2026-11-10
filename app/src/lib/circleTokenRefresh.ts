@@ -1,6 +1,6 @@
 "use client";
 
-import { getCircleSession, replaceCircleSessionTokens, setCircleSession } from "./circleSession";
+import { getCircleSession, replaceCircleSessionTokens, setCircleSession, syncCircleSessionFromStorage } from "./circleSession";
 import { CircleSessionExpiredError } from "./circleErrors";
 
 /**
@@ -19,7 +19,8 @@ import { CircleSessionExpiredError } from "./circleErrors";
 const CIRCLE_TOKEN_STALE_MS = 45 * 60 * 1000;
 
 export function isCircleSessionStale(): boolean {
-  const session = getCircleSession();
+  // Another tab may already have refreshed (see syncCircleSessionFromStorage) — judge staleness by the newest stored session.
+  const session = syncCircleSessionFromStorage();
   if (!session) return false;
   // A session missing either of these can't be refreshed at all (both are
   // required by /api/circle/token/refresh) — treat it as stale immediately
@@ -105,7 +106,9 @@ async function refreshWithOneQuietRetry(): Promise<CircleRefreshResult> {
 }
 
 async function doRefresh(): Promise<CircleRefreshResult> {
-  const session = getCircleSession();
+  // Always send the NEWEST refresh token. A page that was frozen/backgrounded may hold one that another tab has already spent
+  // (single-use, rotates on refresh); sending that would be rejected and wrongly read as a dead session.
+  const session = syncCircleSessionFromStorage();
   if (!session) return "dead";
 
   try {
@@ -122,9 +125,12 @@ async function doRefresh(): Promise<CircleRefreshResult> {
     if (!res.ok) {
       const errorBody = await res.json().catch(() => null);
       if (isDeadRefreshStatus(res.status) && isCircleRefreshRejection(res.status, errorBody)) {
-        // If another tab/flow already saved a newer token while this was in flight, the session is fine.
-        const current = getCircleSession();
+        // If another tab/flow already saved a newer token while this was in flight, the session is fine — including a tab
+        // that refreshed and stored its result in localStorage (read through to storage, not just this page's memory).
+        const current = syncCircleSessionFromStorage();
         if (current && current.refreshToken !== session.refreshToken) return "ok";
+        // Status + Circle's code only (never any token) so a real rejection can be told apart from a bug in the field.
+        console.warn("[circle] session refresh rejected", res.status, (errorBody as { code?: unknown } | null)?.code ?? "");
         announceDead();
         return "dead";
       }
@@ -176,7 +182,7 @@ export const CIRCLE_WAKE_REFRESH_AGE_MS = 30 * 60 * 1000;
  * only "dead" ever clears the session.
  */
 export async function refreshCircleSessionIfOlderThanDetailed(maxAgeMs: number): Promise<CircleRefreshResult> {
-  const session = getCircleSession();
+  const session = syncCircleSessionFromStorage();
   if (!session) return "dead";
   if (session.issuedAt && session.refreshToken && Date.now() - session.issuedAt <= maxAgeMs) return "ok";
   return refreshCircleSessionDetailed();

@@ -241,6 +241,9 @@ export function OtherChainsPanel() {
   // Preview only: the amount that arrives is ≈ the amount sent (Circle's network fee is tiny); the platform fee is a separate transfer
   // on Arc AFTER the mint, ≈ rate × what arrives — it is never deducted before the burn.
   const bringFee = units !== null && units > 0n ? (units * BigInt(sendFeeBps)) / 10_000n : null;
+  // Display only: Circle's provider fee is "up to 0.10%", shown at that cap. "You receive on Arc" is what is left after BOTH fees.
+  const bringProviderFee = units !== null && units > 0n ? units / 1000n : null;
+  const bringNet = units !== null && units > 0n ? units - (bringFee ?? 0n) - (bringProviderFee ?? 0n) : null;
 
   async function handleBring() {
     setError(null);
@@ -498,11 +501,11 @@ export function OtherChainsPanel() {
             </div>
             <div className="flex justify-between">
               <span className="text-ink-muted">Provider · up to 0.10%</span>
-              <span className="stat-mono">≈ {fmt(units !== null && units > 0n ? units / 1000n : 0n)} USDC</span>
+              <span className="stat-mono">≈ {fmt(bringProviderFee ?? 0n)} USDC</span>
             </div>
             <div className="flex justify-between font-semibold">
               <span>You receive on Arc</span>
-              <span className="stat-mono">≈ {fmt(units !== null && units > 0n ? units : 0n)} USDC</span>
+              <span className="stat-mono">≈ {fmt(bringNet !== null && bringNet > 0n ? bringNet : 0n)} USDC</span>
             </div>
           </div>
         ) : (
