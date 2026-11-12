@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useState } from "react";
 import { useAccount } from "wagmi";
 import { formatUnits } from "viem";
@@ -162,7 +163,7 @@ export function MyOfferCard({ offer, onChanged, restricted = false }: { offer: O
               {approveBusy ? "Approving…" : "Approve"}
             </button>
           </div>
-          {approveError && <p className="text-xs text-danger">{approveError}</p>}
+          <ErrorNotice message={approveError} />
         </div>
       )}
 
@@ -191,7 +192,7 @@ export function MyOfferCard({ offer, onChanged, restricted = false }: { offer: O
                 </p>
               </div>
 
-              {actionError && <p className="text-xs text-danger text-center">{actionError}</p>}
+              <ErrorNotice message={actionError} />
 
               <div className="flex gap-2">
                 <button

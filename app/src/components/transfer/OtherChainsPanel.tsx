@@ -16,8 +16,9 @@ import { describeWalletWriteError } from "@/lib/circleErrors";
 import { TokenIcon } from "@/components/TokenIcon";
 import { RecipientInput } from "./RecipientInput";
 import { ReceiptCard } from "@/components/ReceiptCard";
-import { IRIS_WAIT_MESSAGE, useBringToArc, type BridgeStep } from "@/hooks/useBringToArc";
-import { useNotificationStore } from "@/store/useNotificationStore";
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
+import { IRIS_WAIT_MESSAGE, useBringToArc } from "@/hooks/useBringToArc";
+import { notify } from "@/lib/notify";
 
 // Treasury for the send fee on these chains: configuration, never a hardcoded address. Referenced literally so Next inlines it.
 const TREASURY_ADDRESS = process.env.NEXT_PUBLIC_TREASURY_ADDRESS;
@@ -29,15 +30,6 @@ const CHAIN_LOGO_SRC: Record<string, string> = {
   ethereum_sepolia: "/chains/ethereum.svg",
   avalanche_fuji: "/chains/avalanche.svg",
   arc: "/chains/arc.svg",
-};
-
-/** Button label per inbound-bridge step. */
-const BRIDGE_STEP_LABEL: Record<BridgeStep, string> = {
-  approve: "Approving…",
-  burn: "Bridging…",
-  attest: "Waiting for attestation…",
-  mint: "Minting on Arc…",
-  fee: "Finishing up…",
 };
 
 // Same card treatment as the Arc Send tab (SendPanel) so both tabs read as one screen.
@@ -126,6 +118,41 @@ export function OtherChainsPanel() {
   // "Send" (to anyone, on the selected chain) or "Bring to Arc" (inbound CCTP: this chain → your own Arc wallet).
   const [mode, setMode] = useState<"send" | "bring">("send");
   const bridgeApi = useBringToArc();
+
+  // Send to Arc succeeded → one history entry + notification, the same call and shape normal Arc Send uses (notify: Home → Recent,
+  // the bell, and a push if allowed). The receipt stored is exactly the one the green card below shows. Once per burn tx.
+  const notifiedBringRef = useRef<string | null>(null);
+  useEffect(() => {
+    const r = bridgeApi.result;
+    if (!r || notifiedBringRef.current === r.burnTxHash) return;
+    notifiedBringRef.current = r.burnTxHash;
+    const mintUrl = r.mintTxHash ? `https://testnet.arcscan.app/tx/${r.mintTxHash}` : undefined;
+    const link = mintUrl ?? r.burnExplorerUrl;
+    notify({
+      category: "send",
+      title: "Transfer sent",
+      message: `${r.amount} USDC from ${r.chainLabel} is now on Arc.`,
+      href: "/transfer",
+      receipt: {
+        status: "success",
+        title: "Sent!",
+        subtitle: `USDC from ${r.chainLabel} is now on Arc Testnet.`,
+        rows: [
+          { label: "From", value: r.chainLabel },
+          { label: "To", value: arcAddress ? `Arc Testnet · ${arcAddress.slice(0, 6)}…${arcAddress.slice(-4)}` : "Arc Testnet" },
+          { label: "Amount", value: `${r.amount} USDC` },
+          { label: "Status", value: "Confirmed" },
+        ],
+        explorerUrl: link,
+        explorerLabel: mintUrl ? "View on Arc Explorer" : `View burn on ${r.chainLabel}`,
+        shareTitle: "vLitePay transfer",
+        shareText: `Sent ${r.amount} USDC from ${r.chainLabel} to Arc on vLitePay`,
+        shareUrl: link,
+        footerNote: r.feeNote,
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bridgeApi.result]);
 
   useEffect(() => {
     if (!open) return;
@@ -288,9 +315,9 @@ export function OtherChainsPanel() {
         ? `${resolvedAddress.slice(0, 6)}…${resolvedAddress.slice(-4)}`
         : recipientInput.trim() || `${resolvedAddress.slice(0, 6)}…${resolvedAddress.slice(-4)}`;
       setReceipt({ amount: fmt(net), hash, to, chain: selected, feeNote });
-      // One quiet history entry in the same store/shape as Arc Send's, so Home → Recent lists it with amount + time and reopens this
-      // receipt. It is marked read straight away (no unread badge, no push) — the notification bell itself is not touched.
-      useNotificationStore.getState().add({
+      // Same call Arc Send and Send to Arc use: Home → Recent, the notification bell (unread) and a native push if the person has
+      // allowed it. The stored receipt is exactly the one the green card shows.
+      notify({
         category: "send",
         title: "Transfer sent",
         message: `${fmt(net)} USDC sent to ${to} on ${selected.label}.`,
@@ -311,9 +338,6 @@ export function OtherChainsPanel() {
           shareUrl: `${selected.explorerTxUrl}${hash}`,
         },
       });
-      // add() prepends, so the entry just written is first; mark it read.
-      const { notifications, markRead } = useNotificationStore.getState();
-      if (notifications[0]) markRead(notifications[0].id);
       setRecipientInput("");
       setAmount("");
       refresh();
@@ -522,25 +546,22 @@ export function OtherChainsPanel() {
         )}
       </div>
 
-      {(bring ? bridgeApi.error : error) && (
+      {/* Errors go to the top banner. The one exception is the soft "still confirming" wait message, which keeps its inline Retry. */}
+      <ErrorNotice message={waitMessageShown ? null : bring ? bridgeApi.error : error} />
+      {waitMessageShown && (
         <p className="text-sm text-danger">
-          {bring ? bridgeApi.error : error}
-          {waitMessageShown && (
-            <>
-              {" "}
-              <button type="button" onClick={() => bridgeApi.resume()} className="underline font-semibold">
-                Retry
-              </button>
-            </>
-          )}
+          {bridgeApi.error}{" "}
+          <button type="button" onClick={() => bridgeApi.resume()} className="underline font-semibold">
+            Retry
+          </button>
         </p>
       )}
       {!bring && isSelfSend && <p className="text-sm text-danger">You can&apos;t send to yourself.</p>}
-      {bring && error && !bridgeApi.error && <p className="text-sm text-danger">{error}</p>}
+      <ErrorNotice message={bring && !bridgeApi.error ? error : null} />
 
       {bring ? (
         <button onClick={handleBring} disabled={!bringValid || working} className="btn-vlite-primary w-full">
-          {bridgeApi.busy && bridgeApi.step ? BRIDGE_STEP_LABEL[bridgeApi.step] : bridgeApi.busy ? "Bridging…" : "Send to Arc"}
+          {bridgeApi.busy ? "Confirming send…" : "Send to Arc"}
         </button>
       ) : (
         <button onClick={handleSend} disabled={!valid || busy} className="btn-vlite-primary w-full">

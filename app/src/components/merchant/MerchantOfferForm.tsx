@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useState } from "react";
 import { parseUnits } from "viem";
 import clsx from "clsx";
@@ -166,7 +167,7 @@ export function MerchantOfferForm({ onCreated }: { onCreated?: () => void }) {
         </p>
       )}
 
-      {(error || approveError) && <p className="text-sm text-danger">{error || approveError}</p>}
+      <ErrorNotice message={error || approveError} />
 
       <button onClick={handleSubmit} disabled={!valid || isBusy} className="btn-vlite-primary w-full">
         {isBusy

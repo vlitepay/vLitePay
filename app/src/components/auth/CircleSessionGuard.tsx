@@ -6,7 +6,8 @@ import { useVLiteStore } from "@/store/useVLiteStore";
 import { getCircleSession } from "@/lib/circleSession";
 import {
   CIRCLE_SESSION_DEAD_EVENT,
-  CIRCLE_WAKE_REFRESH_AGE_MS,
+  CIRCLE_RETURN_REFRESH_MIN_AGE_MS,
+  CIRCLE_VISIBLE_REFRESH_INTERVAL_MS,
   refreshCircleSessionIfOlderThanDetailed,
   refreshCircleSessionIfStaleDetailed,
 } from "@/lib/circleTokenRefresh";
@@ -64,17 +65,26 @@ export function CircleSessionGuard() {
 
     tick();
     const interval = setInterval(tick, CIRCLE_REFRESH_CHECK_INTERVAL_MS);
-    // Mobile browsers suspend timers while the app is backgrounded, so the interval above can't keep the token alive there.
-    // When the app wakes — tab visible again, page restored from the back/forward cache, window focused — refresh immediately if
-    // the stored session is older than 30 minutes (well inside the ~60 minute token life), instead of waiting for the next
-    // interval or the person's next action. Same dead-only sign-out rule as tick(); a transient failure leaves the session alone.
+    // Return-from-background refresh. Mobile browsers freeze timers while the app is backgrounded, so the interval above never runs
+    // there. Whenever the app comes back — tab visible again, window focused, page restored from the back/forward cache, or a frozen
+    // page resumed (Chrome's "resume") — refresh straight away, before the person can tap anything, if the last successful refresh
+    // was more than 10 minutes ago. A refresh that is already running is shared (single in-flight attempt), so the burst of events a
+    // single return fires costs one request. Sign out ONLY on a dead verdict (refresh answered 401/403 or an explicit
+    // invalid/expired-token error); network errors, 5xx and rate limits leave the session exactly as it was.
     async function wake() {
       if (document.visibilityState !== "visible") return;
       if (!getCircleSession()) return;
-      const result = await refreshCircleSessionIfOlderThanDetailed(CIRCLE_WAKE_REFRESH_AGE_MS);
+      const result = await refreshCircleSessionIfOlderThanDetailed(CIRCLE_RETURN_REFRESH_MIN_AGE_MS);
       if (result === "dead") signOut();
     }
+    // Proactive refresh while the page is open and visible: every 20 minutes, skipped if a refresh already happened in the last
+    // 10 minutes (e.g. one just fired on return). Timers don't run while a phone has the page frozen — that case is the wake
+    // handler above — but while the person is actually using the app this keeps the token well inside its lifetime.
+    const proactive = setInterval(() => {
+      void wake();
+    }, CIRCLE_VISIBLE_REFRESH_INTERVAL_MS);
     document.addEventListener("visibilitychange", wake);
+    document.addEventListener("resume", wake);
     window.addEventListener("pageshow", wake);
     window.addEventListener("focus", wake);
     // Connection returned: keep the existing behaviour (refresh if past the normal staleness window).
@@ -84,7 +94,9 @@ export function CircleSessionGuard() {
     return () => {
       cancelled = true;
       clearInterval(interval);
+      clearInterval(proactive);
       document.removeEventListener("visibilitychange", wake);
+      document.removeEventListener("resume", wake);
       window.removeEventListener("pageshow", wake);
       window.removeEventListener("focus", wake);
       window.removeEventListener("online", tick);

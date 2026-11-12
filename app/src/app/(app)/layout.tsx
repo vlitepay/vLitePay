@@ -5,6 +5,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { ActiveTradeBanner } from "@/components/p2p/ActiveTradeBanner";
 import { AuthGate } from "@/components/auth/AuthGate";
 import { PublicIconPreload } from "@/components/PublicIconPreload";
+import { ErrorToaster } from "@/components/shared/ErrorToaster";
 
 /**
  * The logged-in app shell — Providers (WagmiProvider, QueryClientProvider,
@@ -22,6 +23,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <Providers>
       <PublicIconPreload />
+      <ErrorToaster />
       <AuthSync />
       <AuthGate>
         {/* Header + main fill at least the full dynamic viewport (main grows), so the page never ends short of the screen.

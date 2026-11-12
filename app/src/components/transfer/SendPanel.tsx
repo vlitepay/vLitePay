@@ -16,6 +16,7 @@ import { formatTokenAmount } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { ReceiptCard } from "@/components/ReceiptCard";
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { fetchCctpMessageStatus, destinationExplorerTxUrl, CCTP_DOMAIN } from "@/lib/cctp";
 
 // Reuses the P2P protocol fee reader's shape — sendFeeBps is a sibling config
@@ -376,7 +377,7 @@ export function SendPanel() {
         </div>
       </div>
 
-      {error && <p className="text-sm text-danger">{error}</p>}
+      <ErrorNotice message={error} />
       {isSelfSend && <p className="text-sm text-danger">You can't send to yourself.</p>}
 
       <button onClick={handleSend} disabled={!valid || busy} className="btn-vlite-primary w-full">

@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useState } from "react";
 import { useAccount } from "wagmi";
 import { Store, Clock, ShieldCheck } from "lucide-react";
@@ -59,7 +60,7 @@ export default function MyShopPage() {
             <div className="w-full max-w-xs mx-auto">
               <MerchantContactNote />
             </div>
-            {error && <p className="text-sm text-danger">{error}</p>}
+            <ErrorNotice message={error} />
             <button
               onClick={async () => {
                 const hash = await applyForMerchant();

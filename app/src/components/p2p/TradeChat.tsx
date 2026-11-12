@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { useAccount } from "wagmi";
@@ -227,7 +228,7 @@ export function TradeChat({
         </div>
       )}
 
-      {sendError && <p className="px-4 pb-1 text-[11px] text-danger">{sendError}</p>}
+      <ErrorNotice message={sendError} />
 
       <div className="p-3 border-t border-white/15 dark:border-white/5 flex items-center gap-2">
         <input

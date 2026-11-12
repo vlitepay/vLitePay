@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useReadContract, useAccount } from "wagmi";
@@ -141,7 +142,7 @@ export default function OfferDetailPage() {
       footer={
         <div className="space-y-3">
         {aboveMax && <p className="text-sm text-danger text-center">Above this offer&apos;s max.</p>}
-        {error && <p className="text-sm text-danger text-center">{error}</p>}
+        <ErrorNotice message={error} />
 
         <button onClick={handleAccept} disabled={isOwnOffer || merchantRestricted || !valid || busy || !address} className="btn-vlite-primary w-full">
           {isOwnOffer

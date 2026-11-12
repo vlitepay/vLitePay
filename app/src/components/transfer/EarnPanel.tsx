@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useAccount, useDisconnect } from "wagmi";
+import { useAccount } from "wagmi";
 import clsx from "clsx";
 import { Info, Loader2, ShieldCheck } from "lucide-react";
 import { TOKENS, TokenSymbol } from "@/lib/constants";
@@ -15,14 +15,7 @@ import { notify } from "@/lib/notify";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { ReceiptCard } from "@/components/ReceiptCard";
 import { ARC_TOKEN_READ_MESSAGE } from "@/lib/circleErrors";
-
-// Same rule as AppKitSwapPanel.tsx — kept as its own copy rather than a shared import so this file doesn't reach into
-// transfer/AppKitSwapPanel.tsx. The sign-in prompt shows ONLY for the hook's dead-session verdict ("Session expired. Sign in again.").
-const SESSION_EXPIRED_SUBSTRINGS = ["session expired"];
-function isSessionExpiredError(message: string): boolean {
-  const lower = message.toLowerCase();
-  return SESSION_EXPIRED_SUBSTRINGS.some((s) => lower.includes(s));
-}
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 
 /**
  * Circle App Kit Earn (docs: https://docs.arc.network/app-kit/references/sdk-reference,
@@ -42,13 +35,6 @@ function isSessionExpiredError(message: string): boolean {
  */
 export function EarnPanel() {
   const { isConnected, connector } = useAccount();
-  const { disconnect } = useDisconnect();
-  const authMethod = useVLiteStore((s) => s.authMethod);
-  const clearAuth = useVLiteStore((s) => s.clearAuth);
-  function handleSignOut() {
-    if (isConnected) disconnect();
-    if (authMethod === "circle-email") clearAuth();
-  }
 
   const { balances, refetch: refetchBalances } = useTokenBalances();
   const { vaults: allVaults, loading: vaultsLoading, error: vaultsError } = useEarnVaults();
@@ -119,13 +105,6 @@ export function EarnPanel() {
 
   function renderEarnError() {
     if (!error) return null;
-    if (isSessionExpiredError(error)) {
-      return (
-        <button onClick={handleSignOut} className="text-sm text-danger underline text-left">
-          Session expired. Sign in again.
-        </button>
-      );
-    }
     // A failed Arc USDC read is a soft failure: a quiet hint with a retry, never a red block. Confirm stays usable (it is gated on
     // the balances already loaded, not on this message).
     if (error === ARC_TOKEN_READ_MESSAGE) {
@@ -138,7 +117,8 @@ export function EarnPanel() {
         </p>
       );
     }
-    return <p className="text-sm text-danger">{error}</p>;
+    // Everything else (including a dead session, which gets the banner's Sign in button) goes to the top banner.
+    return <ErrorNotice message={error} />;
   }
 
   const decimals = selectedVault ? (TOKENS[selectedVault.asset as TokenSymbol]?.decimals ?? 6) : 6;

@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import Link from "next/link";
 import { Store, Clock, ShieldCheck, ChevronRight } from "lucide-react";
 import { useMerchantStatus } from "@/hooks/useMerchantStatus";
@@ -59,7 +60,7 @@ export function MerchantApplicationCard() {
         </button>
       </div>
       <MerchantContactNote />
-      {error && <p className="text-xs text-danger">{error}</p>}
+      <ErrorNotice message={error} />
     </div>
   );
 }

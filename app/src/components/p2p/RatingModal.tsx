@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Star, PartyPopper } from "lucide-react";
@@ -112,7 +113,7 @@ export function RatingModal({
               className="w-full mt-3 rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan resize-none"
             />
 
-            {error && <p className="text-xs text-danger">{error}</p>}
+            <ErrorNotice message={error} />
             {isOwnTrade && <p className="text-xs text-ink-muted">You can't rate your own trade.</p>}
 
             <div className="flex gap-2 w-full mt-2">

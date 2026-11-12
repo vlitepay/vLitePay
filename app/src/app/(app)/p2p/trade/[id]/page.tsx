@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAccount, useReadContract } from "wagmi";
 import { formatUnits } from "viem";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, Copy, ExternalLink } from "lucide-react";
 import { useTrade } from "@/hooks/useTrade";
 import { useHasRated } from "@/hooks/useHasRated";
@@ -49,6 +50,8 @@ export default function TradeDetailPage() {
   const isOwnTrade =
     !!address && !!rawOffer && (rawOffer as any).merchant?.toLowerCase() === address.toLowerCase();
   const { markFiatSent, releaseFunds, cancelTrade, busy, busyAction, confirming, error } = useEscrowActions();
+  // "Confirm release" dialog — the Release funds button opens it; only its own Release funds button runs the release.
+  const [confirmRelease, setConfirmRelease] = useState(false);
   const setActiveTradeId = useVLiteStore((s) => s.setActiveTradeId);
   const markFirstActionComplete = useVLiteStore((s) => s.markFirstActionComplete);
 
@@ -209,7 +212,7 @@ export default function TradeDetailPage() {
         </a>
       </motion.div>
 
-      {error && <p className="text-sm text-danger text-center">{error}</p>}
+      <ErrorNotice message={error} />
 
       {/* --- Role-based actions ---
           markFiatSent/releaseFunds/cancelTrade all share one
@@ -232,13 +235,59 @@ export default function TradeDetailPage() {
       )}
 
       {trade.status === TradeStatus.FiatMarked && myRole === "seller" && (
-        <button
-          onClick={() => handleAction("release")}
-          disabled={busy && busyAction === "releaseFunds"}
-          className="btn-vlite-primary w-full"
-        >
-          {busy && busyAction === "releaseFunds" ? "Confirming…" : "Release funds"}
-        </button>
+        <>
+          <button
+            onClick={() => setConfirmRelease(true)}
+            disabled={busy && busyAction === "releaseFunds"}
+            className="btn-vlite-primary w-full"
+          >
+            {busy && busyAction === "releaseFunds" ? "Confirming…" : "Release funds"}
+          </button>
+          <AnimatePresence>
+            {confirmRelease && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="confirm-release-title"
+                className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end md:items-center justify-center p-4"
+                onClick={() => setConfirmRelease(false)}
+              >
+                <motion.div
+                  initial={{ opacity: 0, y: 40, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 40, scale: 0.96 }}
+                  transition={{ type: "spring", damping: 22, stiffness: 260 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="glass-panel w-full max-w-sm p-6 space-y-4"
+                >
+                  <h3 id="confirm-release-title" className="font-semibold text-lg">
+                    Confirm release
+                  </h3>
+                  <p className="text-sm text-ink-muted">
+                    Have you received the payment in your bank app? Releasing will send the crypto to the buyer. This cannot be undone.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => {
+                        setConfirmRelease(false);
+                        handleAction("release");
+                      }}
+                      className="btn-vlite-primary flex-1"
+                    >
+                      Release funds
+                    </button>
+                    <button onClick={() => setConfirmRelease(false)} className="btn-vlite-secondary flex-1">
+                      Cancel
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </>
       )}
 
       {trade.status === TradeStatus.Locked && myRole && (

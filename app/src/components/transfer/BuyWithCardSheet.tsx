@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { Loader2 } from "lucide-react";
@@ -141,7 +142,7 @@ function OnrampFlow({ address, onClose }: { address: `0x${string}`; onClose: () 
     return (
       <div className="space-y-3">
         <p className="text-[11px] text-ink-muted">Sandbox / test mode only — use test payment details, no real funds.</p>
-        {errorMsg && <p className="text-xs text-danger">{errorMsg}</p>}
+        <ErrorNotice message={errorMsg} />
         <button
           type="button"
           onClick={() => {

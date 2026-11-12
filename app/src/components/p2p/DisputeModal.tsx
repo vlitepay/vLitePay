@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertOctagon, Paperclip, X, FileCheck2, Loader2 } from "lucide-react";
@@ -203,8 +204,8 @@ export function DisputeModal({ tradeId, onResolved }: { tradeId: bigint; onResol
                 </button>
               )}
 
-              {uploadStatus === "error" && uploadError && <p className="text-xs text-danger mt-2">{uploadError}</p>}
-              {error && <p className="text-xs text-danger mt-2">{error}</p>}
+              <ErrorNotice message={uploadStatus === "error" ? uploadError : null} />
+              <ErrorNotice message={error} />
 
               <button
                 onClick={handleSubmit}

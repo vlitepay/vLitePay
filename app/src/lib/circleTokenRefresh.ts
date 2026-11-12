@@ -124,13 +124,22 @@ async function doRefresh(): Promise<CircleRefreshResult> {
 
     if (!res.ok) {
       const errorBody = await res.json().catch(() => null);
-      if (isDeadRefreshStatus(res.status) && isCircleRefreshRejection(res.status, errorBody)) {
+      const dead = isDeadRefreshStatus(res.status) && isCircleRefreshRejection(res.status, errorBody);
+      // Every rejection, dead or transient, with the exact status + Circle's code/message (never a token) so a phone session that
+      // drops can be read straight from its console.
+      const eb = (errorBody ?? {}) as { code?: unknown; error?: unknown; message?: unknown };
+      console.warn(
+        "[circle] session refresh rejected",
+        `status=${res.status}`,
+        `code=${eb.code ?? ""}`,
+        `error=${typeof eb.error === "string" ? eb.error : typeof eb.message === "string" ? eb.message : ""}`,
+        dead ? "-> dead (signing out)" : "-> transient (session kept)"
+      );
+      if (dead) {
         // If another tab/flow already saved a newer token while this was in flight, the session is fine — including a tab
         // that refreshed and stored its result in localStorage (read through to storage, not just this page's memory).
         const current = syncCircleSessionFromStorage();
         if (current && current.refreshToken !== session.refreshToken) return "ok";
-        // Status + Circle's code only (never any token) so a real rejection can be told apart from a bug in the field.
-        console.warn("[circle] session refresh rejected", res.status, (errorBody as { code?: unknown } | null)?.code ?? "");
         announceDead();
         return "dead";
       }
@@ -174,6 +183,18 @@ export async function refreshCircleSessionIfStaleDetailed(): Promise<CircleRefre
  * person's next tap hits a dead token.
  */
 export const CIRCLE_WAKE_REFRESH_AGE_MS = 30 * 60 * 1000;
+
+/**
+ * Return-from-background: how long ago the last successful refresh (or login) may be before a wake event refreshes again. Deliberately
+ * SHORT (10 minutes) — a phone that was backgrounded for any real stretch had its timers frozen, so every wake past this age
+ * refreshes immediately instead of waiting for a clock that never ran. The floor only stops a quick tab flick (focus +
+ * visibilitychange + pageshow firing together, or switching away and straight back) from rotating the single-use refresh token for
+ * nothing.
+ */
+export const CIRCLE_RETURN_REFRESH_MIN_AGE_MS = 10 * 60 * 1000;
+
+/** While the page is visible, refresh on this cadence (guarded by the same minimum age, so a refresh that just happened isn't repeated). */
+export const CIRCLE_VISIBLE_REFRESH_INTERVAL_MS = 20 * 60 * 1000;
 
 /**
  * Wake-up variant of refreshCircleSessionIfStaleDetailed: refreshes when the stored session is older than `maxAgeMs` (or can't be

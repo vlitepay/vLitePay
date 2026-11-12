@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useAccount, useDisconnect } from "wagmi";
 import { ArrowDownUp, ChevronRight, Info, Loader2 } from "lucide-react";
 import { APPKIT_SWAP_TOKENS, AppKitSwapToken, TOKENS } from "@/lib/constants";
 import { TokenIcon } from "@/components/TokenIcon";
@@ -11,16 +10,7 @@ import { formatTokenAmount } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { ReceiptCard } from "@/components/ReceiptCard";
-
-// The sign-in prompt shows ONLY for the hook's own dead-session verdict ("Session expired. Sign in again." — see
-// lib/circleErrors.ts). Stale-looking auth text, "401" or a network failure no longer counts: those read "Couldn't complete.
-// Try again." / "Network busy. Try again." and leave the person signed in.
-const SESSION_EXPIRED_SUBSTRINGS = ["session expired"];
-
-function isSessionExpiredError(message: string): boolean {
-  const lower = message.toLowerCase();
-  return SESSION_EXPIRED_SUBSTRINGS.some((s) => lower.includes(s));
-}
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 
 /** Arc explorer link for a tx hash — the same base URL Send and Earn receipts use. Undefined when there is no hash. */
 function arcTxUrl(hash?: string): string | undefined {
@@ -50,29 +40,11 @@ export function AppKitSwapPanel() {
   const { quote, quoting, getQuote, executeSwap, swapping, error, result, reset } = useAppKitSwap();
   const markFirstActionComplete = useVLiteStore((s) => s.markFirstActionComplete);
 
-  // Same sign-out logic as the header account menu's "Sign out" (see
-  // WalletConnectButton.tsx's handleLogout) — kept here rather than shared,
-  // since this is only reachable from the one optional tap target below and
-  // touches none of the actual session-refresh internals.
-  const { isConnected } = useAccount();
-  const { disconnect } = useDisconnect();
-  const authMethod = useVLiteStore((s) => s.authMethod);
-  const clearAuth = useVLiteStore((s) => s.clearAuth);
-  function handleSignOut() {
-    if (isConnected) disconnect();
-    if (authMethod === "circle-email") clearAuth();
-  }
-
+  // Errors show in the app-wide top banner (components/shared/ErrorToaster.tsx). A dead session is the hook's own
+  // "Session expired. Sign in again." verdict and gets the banner's Sign in button; stale-looking auth text, "401" or a network
+  // failure read "Couldn't complete. Try again." / "Network busy. Try again." and leave the person signed in.
   function renderSwapError() {
-    if (!error) return null;
-    if (isSessionExpiredError(error)) {
-      return (
-        <button onClick={handleSignOut} className="text-sm text-danger underline text-left">
-          Session expired. Sign in again.
-        </button>
-      );
-    }
-    return <p className="text-sm text-danger">{error}</p>;
+    return <ErrorNotice message={error} />;
   }
 
   const [fromToken, setFromToken] = useState<AppKitSwapToken>("USDC");

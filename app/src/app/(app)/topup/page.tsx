@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useEffect, useMemo, useState } from "react";
 import { parseUnits } from "viem";
 import { useAccount } from "wagmi";
@@ -321,7 +322,7 @@ export default function TopUpPage() {
       </div>
 
         <>
-          {error && <p className="text-sm text-danger">{error}</p>}
+          <ErrorNotice message={error} />
           <button onClick={handleSubmit} disabled={!valid || busy} className="btn-vlite-primary w-full">
             {busy ? (step === "paying" ? "Confirming payment…" : "Contacting provider…") : mode === "data" ? "Buy data" : "Buy airtime"}
           </button>

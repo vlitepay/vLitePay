@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useState } from "react";
 import { useAccount, useReadContract } from "wagmi";
 import { useQueryClient } from "@tanstack/react-query";
@@ -235,7 +236,7 @@ export function UsernameCard() {
                   </p>
                 ))}
               {feeLine && <p className="text-xs text-ink-muted">Fee: {feeLine}</p>}
-              {error && <p className="text-xs text-danger">{error}</p>}
+              <ErrorNotice message={error} />
               <div className="flex gap-2">
                 <button
                   onClick={handleChange}
@@ -257,7 +258,7 @@ export function UsernameCard() {
                 Release @{myUsername}? It will no longer point to your wallet and anyone can claim it. People will need your address to
                 send you money.
               </p>
-              {error && <p className="text-xs text-danger">{error}</p>}
+              <ErrorNotice message={error} />
               <div className="flex gap-2">
                 <button onClick={handleRelease} disabled={working} className="btn-vlite-primary !py-2 !px-4 text-sm flex-1">
                   {working && pending === "release" ? waitLabel("Releasing") : "Confirm release"}
@@ -296,7 +297,7 @@ export function UsernameCard() {
                   This wallet already has @{recipientExisting as string} — it will be replaced by @{myUsername}.
                 </p>
               )}
-              {error && <p className="text-xs text-danger">{error}</p>}
+              <ErrorNotice message={error} />
               <div className="flex gap-2">
                 <button
                   onClick={handleTransfer}
@@ -334,7 +335,7 @@ export function UsernameCard() {
               {draftAvailable ? "Available" : "Already taken"}
             </p>
           )}
-          {error && <p className="text-xs text-danger">{error}</p>}
+          <ErrorNotice message={error} />
         </div>
       )}
     </div>
