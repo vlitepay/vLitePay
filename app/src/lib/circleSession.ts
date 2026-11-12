@@ -53,10 +53,10 @@ function isCircleSession(value: unknown): value is CircleSession {
   );
 }
 
-function readPersistedSession(): CircleSession | null {
+function readFrom(kind: "localStorage" | "sessionStorage"): CircleSession | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window[kind].getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return isCircleSession(parsed) ? parsed : null;
@@ -65,18 +65,75 @@ function readPersistedSession(): CircleSession | null {
   }
 }
 
+/**
+ * localStorage is the source of truth. If it is empty or blocked (some mobile/in-app browsers and private modes drop or refuse
+ * it), fall back to this tab's sessionStorage mirror, which survives reloads and the OS discarding a backgrounded tab.
+ */
+function readPersistedSession(): CircleSession | null {
+  return readFrom("localStorage") ?? readFrom("sessionStorage");
+}
+
+let persistWarned = false;
+
 function writePersistedSession(session: CircleSession | null) {
   if (typeof window === "undefined") return;
-  try {
-    if (session) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-    } else {
-      window.localStorage.removeItem(STORAGE_KEY);
+  if (!session) {
+    for (const kind of ["localStorage", "sessionStorage"] as const) {
+      try {
+        window[kind].removeItem(STORAGE_KEY);
+      } catch {
+        // Storage unavailable — nothing to remove.
+      }
     }
-  } catch {
-    // localStorage unavailable (private browsing, storage full/blocked,
-    // etc.) — the in-memory session below still works for this tab.
+    return;
   }
+  const json = JSON.stringify(session);
+  let savedLocally = false;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, json);
+    // Read it straight back: some mobile webviews accept the write and silently drop it.
+    savedLocally = window.localStorage.getItem(STORAGE_KEY) === json;
+  } catch {
+    // localStorage unavailable (private browsing, storage full/blocked, etc.).
+  }
+  try {
+    window.sessionStorage.setItem(STORAGE_KEY, json);
+  } catch {
+    // Mirror is best-effort.
+  }
+  if (!savedLocally && !persistWarned) {
+    persistWarned = true;
+    console.warn("[circle] session could not be saved to localStorage — relying on this tab's session mirror only");
+  }
+  if (savedLocally) requestDurableStorage();
+}
+
+let durableRequested = false;
+
+/** Ask the browser not to evict this origin's storage under pressure (Chrome/Android, Safari 17+). Best-effort, once. */
+function requestDurableStorage() {
+  if (durableRequested || typeof navigator === "undefined") return;
+  durableRequested = true;
+  try {
+    void navigator.storage?.persist?.();
+  } catch {
+    // Not supported — harmless.
+  }
+}
+
+// Set when ANOTHER tab removes the stored session (an explicit sign-out there). A browser wiping storage on its own fires no such
+// event, which is exactly how the two cases are told apart below.
+let clearedElsewhere = false;
+
+/**
+ * If this page still holds a session in memory but the stored copy has vanished (the browser evicted/cleared storage while the
+ * app sat in the background), put it back so the next load — and the next tab — still finds it. Never runs after another tab
+ * signed out, and never writes anything when there is no session in memory, so it can't resurrect a signed-out session.
+ */
+function healPersistedSession() {
+  if (!currentSession || clearedElsewhere) return;
+  if (readFrom("localStorage")) return;
+  writePersistedSession(currentSession);
 }
 
 let currentSession: CircleSession | null = readPersistedSession();
@@ -85,10 +142,16 @@ let currentSession: CircleSession | null = readPersistedSession();
 // session can actually execute a signing challenge later, not just report
 // an address.
 if (currentSession) {
-  getCircleSdk().setAuthentication({
-    userToken: currentSession.userToken,
-    encryptionKey: currentSession.encryptionKey,
-  });
+  try {
+    getCircleSdk().setAuthentication({
+      userToken: currentSession.userToken,
+      encryptionKey: currentSession.encryptionKey,
+    });
+  } catch {
+    // The session itself is restored either way; the SDK is re-authenticated from it on the next action.
+  }
+  // Restored from the tab mirror because localStorage was empty? Put it back in localStorage too.
+  healPersistedSession();
 }
 
 /**
@@ -106,6 +169,7 @@ export function setCircleSession(session: CircleSession | null) {
     throw new Error("Circle returned an incomplete session (missing refresh token or device id) — please sign in again.");
   }
   currentSession = session;
+  if (session) clearedElsewhere = false; // a fresh sign-in in this tab supersedes another tab's earlier sign-out
   writePersistedSession(session);
 
   if (session) {
@@ -175,8 +239,16 @@ export function syncCircleSessionFromStorage(): CircleSession | null {
 // Another tab saved a newer session (refresh) → follow it right away, not only at the next refresh attempt.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key === STORAGE_KEY) syncCircleSessionFromStorage();
+    if (e.key === null || e.key === STORAGE_KEY) {
+      clearedElsewhere = e.newValue === null;
+      if (!clearedElsewhere) syncCircleSessionFromStorage();
+    }
   });
+  // The page is leaving the foreground (tab switch, app switch, OS about to freeze or kill it): make sure the stored copy is intact.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") healPersistedSession();
+  });
+  window.addEventListener("pagehide", healPersistedSession);
 }
 
 export function getCircleSession(): CircleSession | null {

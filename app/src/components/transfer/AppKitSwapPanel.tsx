@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownUp, ChevronRight, Info, Loader2 } from "lucide-react";
+import { ArrowDownUp, ChevronDown, Info, Loader2 } from "lucide-react";
 import { APPKIT_SWAP_TOKENS, AppKitSwapToken, TOKENS } from "@/lib/constants";
 import { TokenIcon } from "@/components/TokenIcon";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
@@ -13,8 +13,9 @@ import { ReceiptCard } from "@/components/ReceiptCard";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
 
 /** Arc explorer link for a tx hash — the same base URL Send and Earn receipts use. Undefined when there is no hash. */
-function arcTxUrl(hash?: string): string | undefined {
-  return hash ? `https://testnet.arcscan.app/tx/${hash}` : undefined;
+function arcTxUrl(hash?: string, kitExplorerUrl?: string): string | undefined {
+  // The tx hash is the source of truth; the kit's own explorer link is only the fallback when no hash could be read from its result.
+  return hash ? `https://testnet.arcscan.app/tx/${hash}` : kitExplorerUrl || undefined;
 }
 
 /**
@@ -96,11 +97,11 @@ export function AppKitSwapPanel() {
           { label: "You received", value: `${result.amountOut} ${result.tokenOut}` },
           { label: "Status", value: "Confirmed" },
         ],
-        explorerUrl: arcTxUrl(result.txHash),
+        explorerUrl: arcTxUrl(result.txHash, result.explorerUrl),
         explorerLabel: "View on Arc Explorer",
         shareTitle: "vLitePay swap",
         shareText: `Swapped ${result.amountIn} ${result.tokenIn} → ${result.amountOut} ${result.tokenOut} on vLitePay`,
-        shareUrl: arcTxUrl(result.txHash),
+        shareUrl: arcTxUrl(result.txHash, result.explorerUrl),
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -153,7 +154,7 @@ export function AppKitSwapPanel() {
   if (result) {
     // Hash → "View on Arc Explorer" + a shareable link, built exactly like Send's and Earn's receipts. No hash → the success receipt
     // simply has no explorer link (it is never turned into a failure). No fee line either way.
-    const explorerLink = arcTxUrl(result.txHash);
+    const explorerLink = arcTxUrl(result.txHash, result.explorerUrl);
     return (
       <ReceiptCard
         status="success"
@@ -192,7 +193,7 @@ export function AppKitSwapPanel() {
             aria-expanded={picker === side}
             className="p-1 text-ink-muted"
           >
-            <ChevronRight size={18} />
+            <ChevronDown size={18} className={`transition-transform ${picker === side ? "rotate-180" : ""}`} />
           </button>
         </div>
         {picker === side && (

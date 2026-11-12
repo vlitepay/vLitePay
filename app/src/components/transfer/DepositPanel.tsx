@@ -58,7 +58,7 @@ export function DepositPanel() {
         >
           <TokenIcon symbol={token} size={24} />
           <span className="font-semibold text-sm">{token}</span>
-          <ChevronDown size={16} className="text-ink-muted" />
+          <ChevronDown size={16} className={clsx("text-ink-muted transition-transform", menuOpen && "rotate-180")} />
         </button>
         {menuOpen && (
           <div className="menu-panel absolute left-1/2 -translate-x-1/2 top-full mt-2 z-30 w-44 p-1 space-y-0.5 text-left" role="listbox">

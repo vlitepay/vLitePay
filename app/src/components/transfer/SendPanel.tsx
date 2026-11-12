@@ -312,7 +312,7 @@ export function SendPanel() {
           >
             <TokenIcon symbol={token} size={24} />
             <span className="font-semibold text-sm">{token}</span>
-            <ChevronDown size={16} className="text-ink-muted" />
+            <ChevronDown size={16} className={clsx("text-ink-muted transition-transform", tokenMenuOpen && "rotate-180")} />
           </button>
           {tokenMenuOpen && (
             <div className="menu-panel absolute right-0 top-full mt-2 z-30 w-44 p-1 space-y-0.5" role="listbox">
