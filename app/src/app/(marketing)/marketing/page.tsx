@@ -52,7 +52,7 @@ const FAQ: { q: string; a: string }[] = [
   { q: "Who holds the balance?", a: "You do. vLitePay never takes the keys." },
   {
     q: "Who pays the cash in a trade?",
-    a: "The merchant does. vLitePay only locks the crypto until that trade is finished.",
+    a: "The merchant/buyer does. vLitePay only locks the crypto until that trade is finished.",
   },
   {
     q: "Can a payment be reversed?",
