@@ -64,6 +64,7 @@ export default function OfferDetailPage() {
 
   const [amount, setAmount] = useState("");
   const [useAlternateTimer, setUseAlternateTimer] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
 
   // "isDepositor" means the current user is the one locking crypto into escrow when
   // accepting this offer — i.e. the maker/seller side of the fee model, who pays the
@@ -186,7 +187,19 @@ export default function OfferDetailPage() {
         </div>
 
         {offer.terms && (
-          <p className="text-sm text-ink-muted mt-4 rounded-2xl bg-white/40 dark:bg-white/5 p-3">{offer.terms}</p>
+          <div className="mt-4 rounded-2xl bg-white/40 dark:bg-white/5 p-3">
+            {/* About two lines by default; "More" only appears when the note is long enough to be cut. */}
+            <p className={clsx("text-sm text-ink-muted", !termsOpen && "line-clamp-2")}>{offer.terms}</p>
+            {(offer.terms.length > 90 || offer.terms.includes("\n")) && (
+              <button
+                type="button"
+                onClick={() => setTermsOpen((v) => !v)}
+                className="mt-1 text-xs font-semibold text-vlite-purple dark:text-vlite-cyan hover:underline"
+              >
+                {termsOpen ? "Less" : "More"}
+              </button>
+            )}
+          </div>
         )}
       </motion.div>
 

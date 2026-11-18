@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AreaChart, Area, ResponsiveContainer, XAxis, Tooltip } from "recharts";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import clsx from "clsx";
-import { ArrowDownUp, CreditCard, Eye, EyeOff, QrCode, Repeat, Send } from "lucide-react";
+import { ArrowDownUp, Check, ChevronDown, CreditCard, Eye, EyeOff, QrCode, Repeat, Send } from "lucide-react";
 import { HomeActionSheet, type SheetTile } from "@/components/HomeActionSheet";
 import { BuyWithCardSheet } from "@/components/transfer/BuyWithCardSheet";
 import { TransferSheet, type TransferSheetKind } from "@/components/transfer/TransferSheet";
 import { useP2PStore } from "@/store/useP2PStore";
-import { TOKENS, TokenSymbol } from "@/lib/constants";
+import { FIAT_CURRENCIES, TOKENS, TokenSymbol } from "@/lib/constants";
+import { useExchangeRates } from "@/hooks/useExchangeRates";
+import { useDisplayCurrencyStore } from "@/store/useDisplayCurrencyStore";
 
 interface PortfolioChartProps {
   totalUsd: number;
@@ -28,19 +30,49 @@ function formatUsd(v: number) {
   return v.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 }
 
-function CustomTooltip({ active, payload }: any) {
+/** Portfolio total in `currency`, e.g. 1,749.34 USD -> "$1,749.34", or NGN -> "₦2,711,477.00". Falls back to plain USD if the code can't be formatted. */
+function formatMoney(valueUsd: number, currency: string, fiatPerUsd: number) {
+  try {
+    return (valueUsd * fiatPerUsd).toLocaleString("en-US", { style: "currency", currency, currencyDisplay: "narrowSymbol", maximumFractionDigits: 2 });
+  } catch {
+    return formatUsd(valueUsd);
+  }
+}
+
+function CustomTooltip({ active, payload, format }: any) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
     <div className="glass-panel px-3 py-2 text-xs">
       <div className="text-ink-muted">{new Date(point.timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</div>
-      <div className="stat-mono font-semibold">{formatUsd(point.valueUsd)}</div>
+      <div className="stat-mono font-semibold">{format(point.valueUsd)}</div>
     </div>
   );
 }
 
 export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnApy, history, hidden, onToggleHidden }: PortfolioChartProps) {
-  const [range, setRange] = useState<"7d" | "30d">("7d");
+  // Chart is collapsed until asked for; no period pills (it always shows the recent line the card used to open on).
+  const [chartOpen, setChartOpen] = useState(false);
+  const [currencyOpen, setCurrencyOpen] = useState(false);
+  const currencyRef = useRef<HTMLDivElement>(null);
+  // Close the currency list on any tap/click outside it (the card is transformed by its hover/tap animation, so a fixed full-screen backdrop would not cover the page).
+  useEffect(() => {
+    if (!currencyOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (currencyRef.current && !currencyRef.current.contains(e.target as Node)) setCurrencyOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [currencyOpen]);
+  const preferredCurrency = useDisplayCurrencyStore((s) => s.currency);
+  const setPreferredCurrency = useDisplayCurrencyStore((s) => s.setCurrency);
+  const { rates } = useExchangeRates();
+  // Display only. The big total uses the preferred currency when a real (non-fallback) rate for it is available; otherwise it stays
+  // in USD (the "In USD terms" line is always there either way). Never a guessed rate.
+  const liveRate = rates.fiatSource !== "fallback" ? rates.fiat[preferredCurrency] : undefined;
+  const displayCurrency = preferredCurrency !== "USD" && liveRate && liveRate > 0 ? preferredCurrency : "USD";
+  const displayRate = displayCurrency === "USD" ? 1 : (liveRate as number);
+  const formatDisplay = (valueUsd: number) => formatMoney(valueUsd, displayCurrency, displayRate);
   const [sheet, setSheet] = useState<"add" | "transfer" | null>(null);
   const [buyOpen, setBuyOpen] = useState(false);
   // Deposit / Send / Swap open the same Transfer sheets the Transfer page uses (no navigation), like Buy with card does.
@@ -84,19 +116,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
     return slices;
   }, [balances, prices]);
 
-  const data = history[range];
-  // A flat fallback line (used when there isn't enough real history yet —
-  // see app/page.tsx) has an identical first and last value, which reads as
-  // "flat", not "down" — treated as its own neutral state below rather than
-  // defaulting to red the way a plain boolean comparison used to.
-  const first = data[0]?.valueUsd ?? totalUsd;
-  const last = data[data.length - 1]?.valueUsd ?? totalUsd;
-  const changeUsd = last - first;
-  const trend: "up" | "down" | "flat" = Math.abs(changeUsd) < 0.005 ? "flat" : changeUsd > 0 ? "up" : "down";
-  // Real percent only: change over the range's first recorded value. No
-  // usable baseline (or a flat/fallback line) -> null, shown with no arrow.
-  const changePct = trend !== "flat" && first > 0 ? (Math.abs(changeUsd) / first) * 100 : null;
-  const changePctLabel = changePct === null ? null : changePct < 0.1 ? "<0.1%" : `${changePct.toFixed(1)}%`;
+  const data = history["7d"];
   const hasEarn = earnUsdc > 0;
 
   return (
@@ -127,35 +147,56 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
               {hidden ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
           </p>
-          <p className="stat-mono text-3xl md:text-4xl font-bold mt-1">{hidden ? "••••••" : formatUsd(totalUsd)}</p>
-          {!hidden && (
-            <p
-              className={clsx(
-                "text-xs font-medium mt-1",
-                trend === "up" ? "text-success" : trend === "down" ? "text-danger" : "text-ink-muted"
-              )}
-            >
-              {changePctLabel !== null && `${trend === "up" ? "▲" : "▼"} ${changePctLabel} `}
-              {range === "7d" ? "past 7 days" : "past 30 days"}
-            </p>
-          )}
+          <p className="stat-mono text-3xl md:text-4xl font-bold mt-1">{hidden ? "••••••" : formatDisplay(totalUsd)}</p>
+          <p className="text-xs text-ink-muted mt-1 stat-mono">In USD terms: {hidden ? "••••••" : formatUsd(totalUsd)}</p>
         </div>
 
         <div className="flex flex-col items-end gap-2">
-        <div className="flex gap-1 glass-panel-flush rounded-full p-1">
-          {(["7d", "30d"] as const).map((r) => (
+          <div className="relative" ref={currencyRef}>
             <button
-              key={r}
-              onClick={() => setRange(r)}
-              className={clsx(
-                "px-3 py-1.5 rounded-full text-xs font-semibold transition-colors",
-                range === r ? "bg-vlite-navy-light text-white" : "text-ink-muted hover:text-ink-light dark:hover:text-ink-dark"
-              )}
+              type="button"
+              onClick={() => setCurrencyOpen((v) => !v)}
+              aria-haspopup="listbox"
+              aria-expanded={currencyOpen}
+              aria-label="Display currency"
+              className="flex items-center gap-1 glass-panel-flush rounded-full px-3 py-1 text-xs font-semibold"
             >
-              {r}
+              {displayCurrency}
+              <ChevronDown size={12} className={clsx("transition-transform", currencyOpen && "rotate-180")} />
             </button>
-          ))}
-        </div>
+            <AnimatePresence>
+              {currencyOpen && (
+                <>
+                  <motion.ul
+                    role="listbox"
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.12 }}
+                    className="absolute right-0 top-full mt-1.5 z-30 w-52 max-h-48 overflow-y-auto glass-panel p-1"
+                  >
+                    {FIAT_CURRENCIES.map((f) => (
+                      <li key={f.code} role="option" aria-selected={preferredCurrency === f.code}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPreferredCurrency(f.code);
+                            setCurrencyOpen(false);
+                          }}
+                          className="w-full flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-white/40 dark:hover:bg-white/5"
+                        >
+                          <span aria-hidden>{f.flag}</span>
+                          <span className="font-semibold">{f.code}</span>
+                          <span className="text-xs text-ink-muted truncate">{f.label}</span>
+                          {preferredCurrency === f.code && <Check size={14} className="ml-auto shrink-0 text-vlite-cyan" />}
+                        </button>
+                      </li>
+                    ))}
+                  </motion.ul>
+                </>
+              )}
+            </AnimatePresence>
+          </div>
           {/* Opens the same Earn sheet Transfer uses, right here on Home (no navigation) — like Deposit / Send / Swap above. */}
           <button
             type="button"
@@ -168,30 +209,52 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
         </div>
       </div>
 
-      <div className={clsx("relative h-[92px] mt-4 -mx-2 transition-[filter] duration-200", hidden && "blur-md select-none")}>
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-            <defs>
-              <linearGradient id="vlitePayAreaFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#22D3EE" stopOpacity={0.3} />
-                <stop offset="100%" stopColor="#7C3AED" stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
-            <XAxis dataKey="timestamp" hide />
-            {!hidden && <Tooltip content={<CustomTooltip />} />}
-            <Area
-              type="monotone"
-              dataKey="valueUsd"
-              stroke="#6366F1"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="url(#vlitePayAreaFill)"
-              animationDuration={700}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+      <button
+        type="button"
+        onClick={() => setChartOpen((v) => !v)}
+        aria-expanded={chartOpen}
+        className="relative mt-3 flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-ink-light dark:hover:text-ink-dark transition-colors"
+      >
+        {chartOpen ? "Hide chart" : "Show chart"}
+        <ChevronDown size={14} className={clsx("transition-transform", chartOpen && "rotate-180")} />
+      </button>
+      <AnimatePresence initial={false}>
+        {chartOpen && (
+          <motion.div
+            key="chart"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="relative overflow-hidden"
+          >
+          <div className={clsx("relative h-[92px] mt-4 -mx-2 transition-[filter] duration-200", hidden && "blur-md select-none")}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="vlitePayAreaFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#22D3EE" stopOpacity={0.3} />
+                    <stop offset="100%" stopColor="#7C3AED" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <XAxis dataKey="timestamp" hide />
+                {!hidden && <Tooltip content={<CustomTooltip format={formatDisplay} />} />}
+                <Area
+                  type="monotone"
+                  dataKey="valueUsd"
+                  stroke="#6366F1"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="url(#vlitePayAreaFill)"
+                  animationDuration={700}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className={clsx("relative flex flex-wrap items-center gap-x-2 gap-y-1 mt-3", hidden && "blur-md select-none")}>
         {allocation.map((a, i) => {
