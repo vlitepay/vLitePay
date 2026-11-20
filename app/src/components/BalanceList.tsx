@@ -8,6 +8,7 @@ import { TokenIcon } from "@/components/TokenIcon";
 import { VaultIcon } from "@/components/marketing/MarketingIcons";
 import { TileArt } from "@/components/TileArt";
 import type { TokenReadStatus } from "@/hooks/useTokenBalances";
+import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
 
 export function BalanceList({
   balances,
@@ -26,6 +27,8 @@ export function BalanceList({
   earn?: { key: string; asset: TokenSymbol; amount: number; shares: string | null }[];
 }) {
   const symbols = Object.keys(TOKENS) as TokenSymbol[];
+  // Secondary line = value in the same currency as the portfolio total (USD when that is the display currency or no live rate exists).
+  const { format } = useDisplayCurrency();
 
   return (
     <div className="glass-panel overflow-hidden divide-y divide-white/20 dark:divide-white/5">
@@ -59,7 +62,7 @@ export function BalanceList({
                 <>
                   <p className="stat-mono font-semibold">{hidden ? "••••" : formatTokenAmount(amount, symbol)}</p>
                   <p className="text-xs text-ink-muted stat-mono">
-                    {hidden ? "••••" : usd.toLocaleString("en-US", { style: "currency", currency: "USD" })}
+                    {hidden ? "••••" : format(usd)}
                   </p>
                 </>
               )}
@@ -98,7 +101,7 @@ export function BalanceList({
           <div className="text-right">
             <p className="stat-mono font-semibold">{hidden ? "••••" : formatTokenAmount(e.amount, e.asset)}</p>
             <p className="text-xs text-ink-muted stat-mono">
-              {hidden ? "••••" : (e.amount * prices[e.asset]).toLocaleString("en-US", { style: "currency", currency: "USD" })}
+              {hidden ? "••••" : format(e.amount * prices[e.asset])}
             </p>
           </div>
         </motion.div>

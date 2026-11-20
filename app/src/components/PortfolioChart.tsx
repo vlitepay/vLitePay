@@ -10,7 +10,7 @@ import { BuyWithCardSheet } from "@/components/transfer/BuyWithCardSheet";
 import { TransferSheet, type TransferSheetKind } from "@/components/transfer/TransferSheet";
 import { useP2PStore } from "@/store/useP2PStore";
 import { FIAT_CURRENCIES, TOKENS, TokenSymbol } from "@/lib/constants";
-import { useExchangeRates } from "@/hooks/useExchangeRates";
+import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
 import { useDisplayCurrencyStore } from "@/store/useDisplayCurrencyStore";
 
 interface PortfolioChartProps {
@@ -24,19 +24,6 @@ interface PortfolioChartProps {
   history: { "7d": { timestamp: number; valueUsd: number }[]; "30d": { timestamp: number; valueUsd: number }[] };
   hidden: boolean;
   onToggleHidden: () => void;
-}
-
-function formatUsd(v: number) {
-  return v.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
-}
-
-/** Portfolio total in `currency`, e.g. 1,749.34 USD -> "$1,749.34", or NGN -> "₦2,711,477.00". Falls back to plain USD if the code can't be formatted. */
-function formatMoney(valueUsd: number, currency: string, fiatPerUsd: number) {
-  try {
-    return (valueUsd * fiatPerUsd).toLocaleString("en-US", { style: "currency", currency, currencyDisplay: "narrowSymbol", maximumFractionDigits: 2 });
-  } catch {
-    return formatUsd(valueUsd);
-  }
 }
 
 function CustomTooltip({ active, payload, format }: any) {
@@ -64,15 +51,9 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
   }, [currencyOpen]);
-  const preferredCurrency = useDisplayCurrencyStore((s) => s.currency);
   const setPreferredCurrency = useDisplayCurrencyStore((s) => s.setCurrency);
-  const { rates } = useExchangeRates();
-  // Display only. The big total uses the preferred currency when a real (non-fallback) rate for it is available; otherwise it stays
-  // in USD (the "In USD terms" line is always there either way). Never a guessed rate.
-  const liveRate = rates.fiatSource !== "fallback" ? rates.fiat[preferredCurrency] : undefined;
-  const displayCurrency = preferredCurrency !== "USD" && liveRate && liveRate > 0 ? preferredCurrency : "USD";
-  const displayRate = displayCurrency === "USD" ? 1 : (liveRate as number);
-  const formatDisplay = (valueUsd: number) => formatMoney(valueUsd, displayCurrency, displayRate);
+  // Display only; same currency/rate source as the asset rows below (hooks/useDisplayCurrency.ts).
+  const { preferred: preferredCurrency, currency: displayCurrency, format: formatDisplay } = useDisplayCurrency();
   const [sheet, setSheet] = useState<"add" | "transfer" | null>(null);
   const [buyOpen, setBuyOpen] = useState(false);
   // Deposit / Send / Swap open the same Transfer sheets the Transfer page uses (no navigation), like Buy with card does.
@@ -148,7 +129,6 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
             </button>
           </p>
           <p className="stat-mono text-3xl md:text-4xl font-bold mt-1">{hidden ? "••••••" : formatDisplay(totalUsd)}</p>
-          <p className="text-xs text-ink-muted mt-1 stat-mono">In USD terms: {hidden ? "••••••" : formatUsd(totalUsd)}</p>
         </div>
 
         <div className="flex flex-col items-end gap-2">
