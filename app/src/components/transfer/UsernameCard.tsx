@@ -195,7 +195,7 @@ export function UsernameCard() {
       {hasUsername ? (
         <div className="space-y-3">
           <p className="text-sm">
-            You're <span className="font-semibold">@{myUsername}</span> — share it instead of your address.
+            You're <span className="font-semibold">@{myUsername}</span> share it instead of your address.
           </p>
 
           {mode === null && (
