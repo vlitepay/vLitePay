@@ -21,6 +21,7 @@ import { useEscrowActions } from "@/hooks/useEscrowActions";
 import { useProtocolFee } from "@/hooks/useProtocolFee";
 import { useMerchantAvatars } from "@/hooks/useMerchantAvatars";
 import { MerchantAvatar } from "@/components/p2p/MerchantAvatar";
+import { parseTerms } from "@/lib/paymentMethods";
 import { useMerchantApprovals } from "@/hooks/useMerchantApprovals";
 import { useUsernameOf } from "@/hooks/useUsernameRegistry";
 import { useVLiteStore } from "@/store/useVLiteStore";
@@ -138,6 +139,9 @@ export default function OfferDetailPage() {
     );
   }
 
+  // Human terms without the trailing PAY: line, plus the accepted payment-method labels from it (none for older offers).
+  const { text: termsText, methods: payMethods } = parseTerms(offer.terms);
+
   return (
     <OfferAcceptSheet
       footer={
@@ -186,11 +190,11 @@ export default function OfferDetailPage() {
           </span>
         </div>
 
-        {offer.terms && (
+        {termsText && (
           <div className="mt-4 rounded-2xl bg-white/40 dark:bg-white/5 p-3">
             {/* About two lines by default; "More" only appears when the note is long enough to be cut. */}
-            <p className={clsx("text-sm text-ink-muted", !termsOpen && "line-clamp-2")}>{offer.terms}</p>
-            {(offer.terms.length > 90 || offer.terms.includes("\n")) && (
+            <p className={clsx("text-sm text-ink-muted", !termsOpen && "line-clamp-2")}>{termsText}</p>
+            {(termsText.length > 90 || termsText.includes("\n")) && (
               <button
                 type="button"
                 onClick={() => setTermsOpen((v) => !v)}
@@ -199,6 +203,18 @@ export default function OfferDetailPage() {
                 {termsOpen ? "Less" : "More"}
               </button>
             )}
+        {payMethods.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {payMethods.map((m) => (
+              <span
+                key={m}
+                className="rounded-full border border-white/30 dark:border-white/10 bg-white/50 dark:bg-white/5 px-3 py-1 text-xs font-medium"
+              >
+                {m}
+              </span>
+            ))}
+          </div>
+        )}
           </div>
         )}
       </motion.div>

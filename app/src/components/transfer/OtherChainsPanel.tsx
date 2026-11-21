@@ -516,8 +516,8 @@ export function OtherChainsPanel() {
           </div>
         </div>
 
-        {/* Card 3 — Receipt */}
-        {bring ? (
+        {/* Card 3 — Receipt (only once there is an amount; no zero fee rows before that) */}
+        {units !== null && units > 0n && (bring ? (
           <div className={clsx(cardClass, "z-10 text-sm space-y-1.5")}>
             <div className="flex justify-between">
               <span className="text-ink-muted">Fee ({(sendFeeBps / 100).toFixed(2)}%)</span>
@@ -543,7 +543,7 @@ export function OtherChainsPanel() {
               <span className="stat-mono">{fmt(net !== null && net > 0n ? net : 0n)} USDC</span>
             </div>
           </div>
-        )}
+        ))}
       </div>
 
       {/* Errors go to the top banner. The one exception is the soft "still confirming" wait message, which keeps its inline Retry. */}

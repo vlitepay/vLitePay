@@ -364,17 +364,19 @@ export function SendPanel() {
 
         </div>
 
-        {/* Card 3 — Receipt */}
-        <div className={clsx(cardClass, "z-10 text-sm space-y-1.5")}>
-          <div className="flex justify-between">
-            <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
-            <span className="stat-mono">{formatTokenAmount(fee, token)} {token}</span>
+        {/* Card 3 — Receipt (only once there is an amount; no zero fee rows before that) */}
+        {numericAmount > 0 && (
+          <div className={clsx(cardClass, "z-10 text-sm space-y-1.5")}>
+            <div className="flex justify-between">
+              <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
+              <span className="stat-mono">{formatTokenAmount(fee, token)} {token}</span>
+            </div>
+            <div className="flex justify-between font-semibold">
+              <span>Recipient receives</span>
+              <span className="stat-mono">{formatTokenAmount(Math.max(netAmount, 0), token)} {token}</span>
+            </div>
           </div>
-          <div className="flex justify-between font-semibold">
-            <span>Recipient receives</span>
-            <span className="stat-mono">{formatTokenAmount(Math.max(netAmount, 0), token)} {token}</span>
-          </div>
-        </div>
+        )}
       </div>
 
       <ErrorNotice message={error} />

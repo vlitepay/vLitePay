@@ -10,8 +10,9 @@ import { OfferSide } from "@/lib/types/p2p";
 import { useMerchantActions } from "@/hooks/useMerchantActions";
 import { useAllowance } from "@/hooks/useAllowance";
 import { useEscrowActions } from "@/hooks/useEscrowActions";
+import { PAYMENT_METHODS, buildTerms, parseTerms, sanitizePaymentLabel } from "@/lib/paymentMethods";
 
-export function MerchantOfferForm({ onCreated }: { onCreated?: () => void }) {
+export function MerchantOfferForm({ onCreated, initialTerms }: { onCreated?: () => void; /** Existing on-chain terms (editing): the PAY: line becomes chips, only the human text lands in the textarea. */ initialTerms?: string }) {
   const { createOffer, busy, error } = useMerchantActions();
 
   const [side, setSide] = useState<OfferSide>(OfferSide.MerchantSells);
@@ -20,7 +21,19 @@ export function MerchantOfferForm({ onCreated }: { onCreated?: () => void }) {
   const [rate, setRate] = useState("");
   const [min, setMin] = useState("");
   const [max, setMax] = useState("");
-  const [terms, setTerms] = useState("");
+  const initial = parseTerms(initialTerms);
+  const [terms, setTerms] = useState(initial.text);
+  // Accepted payment methods: chips for the known ones; any other saved label comes back as "Other" with its text.
+  const initialKnown = initial.methods.filter((m) => (PAYMENT_METHODS as readonly string[]).includes(m) && m !== "Other");
+  const initialCustom = initial.methods.filter((m) => !(PAYMENT_METHODS as readonly string[]).includes(m));
+  const [methods, setMethods] = useState<string[]>([...initialKnown, ...(initialCustom.length || initial.methods.includes("Other") ? ["Other"] : [])]);
+  const [otherLabel, setOtherLabel] = useState(initialCustom[0] ?? "");
+
+  // Labels written on-chain: "Other" becomes the merchant's own short name when they typed one (names only, never account numbers).
+  const selectedLabels = methods.map((m) => (m === "Other" ? sanitizePaymentLabel(otherLabel) || "Other" : m));
+  function toggleMethod(m: string) {
+    setMethods((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
+  }
 
   const decimals = TOKENS[token].decimals;
   const valid = Number(rate) > 0 && Number(min) > 0 && Number(max) >= Number(min);
@@ -50,12 +63,14 @@ export function MerchantOfferForm({ onCreated }: { onCreated?: () => void }) {
     const rateScaled = parseUnits(rate, 18); // rate is fiat-per-token, scaled 1e18 in the contract
     const minUnits = parseUnits(min, decimals);
 
-    const hash = await createOffer(side, TOKENS[token].address, fiat, rateScaled, minUnits, maxUnits, terms);
+    const hash = await createOffer(side, TOKENS[token].address, fiat, rateScaled, minUnits, maxUnits, buildTerms(terms, selectedLabels));
     if (hash) {
       setRate("");
       setMin("");
       setMax("");
       setTerms("");
+      setMethods([]);
+      setOtherLabel("");
       onCreated?.();
     }
   }
@@ -158,6 +173,41 @@ export function MerchantOfferForm({ onCreated }: { onCreated?: () => void }) {
           placeholder="e.g. Fast release, online 9am-9pm WAT"
           className="w-full mt-1 rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan resize-none"
         />
+      </div>
+
+      <div>
+        <label className="text-xs text-ink-muted">Accepted payment methods</label>
+        <div className="flex flex-wrap gap-2 mt-1.5">
+          {PAYMENT_METHODS.map((m) => {
+            const on = methods.includes(m);
+            return (
+              <button
+                key={m}
+                type="button"
+                onClick={() => toggleMethod(m)}
+                aria-pressed={on}
+                className={clsx(
+                  "rounded-full px-3 py-1.5 text-xs font-medium border transition-colors",
+                  on
+                    ? "bg-vlite-navy-light text-white border-transparent"
+                    : "bg-white/50 dark:bg-white/5 border-white/30 dark:border-white/10 text-ink-muted"
+                )}
+              >
+                {m}
+              </button>
+            );
+          })}
+        </div>
+        {methods.includes("Other") && (
+          <input
+            value={otherLabel}
+            onChange={(e) => setOtherLabel(e.target.value)}
+            maxLength={24}
+            placeholder="Method name (optional)"
+            className="w-full mt-2 rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+          />
+        )}
+        <p className="text-[11px] text-ink-muted mt-1.5">Names only. Never put account numbers here.</p>
       </div>
 
       {side === OfferSide.MerchantSells && (

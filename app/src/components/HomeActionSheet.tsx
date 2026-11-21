@@ -90,7 +90,7 @@ export function HomeActionSheet({
           />
           <motion.div
             className={clsx(
-              "absolute inset-x-0 bottom-0 mx-auto w-full max-w-lg rounded-t-2xl border border-black/10 dark:border-white/10 bg-surface-light dark:bg-surface-dark-raised px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
+              "absolute inset-x-0 bottom-0 mx-auto w-full max-w-lg rounded-t-3xl border border-black/10 dark:border-white/10 bg-surface-light dark:bg-surface-dark-raised px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
               sheetClassName
             )}
             initial={{ y: "100%" }}

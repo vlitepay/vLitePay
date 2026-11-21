@@ -16,6 +16,7 @@ const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 export function OfferList() {
   const selectedToken = useP2PStore((s) => s.selectedToken);
+  const tab = useP2PStore((s) => s.tab);
   const selectedFiat = useP2PStore((s) => s.selectedFiat);
   const offerSide = useP2PStore((s) => s.offerSideForTab());
   const [search, setSearch] = useState("");
@@ -108,7 +109,7 @@ export function OfferList() {
           <p className="text-xs text-ink-muted max-w-[220px]">Try a different username, merchant address, or amount.</p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {filteredOffers.map((offer, i) => (
             <OfferCard
               key={offer.id.toString()}
@@ -116,6 +117,7 @@ export function OfferList() {
               index={i}
               avatarUrl={avatars[offer.merchant.toLowerCase()]}
               rating={getMerchantRating(offer.merchant)}
+              action={tab}
             />
           ))}
         </div>

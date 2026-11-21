@@ -10,19 +10,17 @@
        component using font-sans/font-mono, need no changes. */
     --font-inter: "Inter", system-ui, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-    /* Light-mode secondary/muted text — darker than the dark-mode value
-       below for readability against the light background; see
+    /* Light-mode secondary/muted text — one step darker than before for readability against the light background; see
        tailwind.config.ts's ink.muted. */
-    --ink-muted: #5A5F72;
+    --ink-muted: #4A4F62;
     /* Selected/primary chrome fill (tailwind: vlite.navy-light) — light theme: soft muted purple #7566C9 (the full vlite.purple
        #7C3AED was too vivid for a solid fill). White text on it is ~5:1. */
     --vlite-accent-rgb: 117 102 201;
   }
 
   .dark {
-    /* Exact original shared value, unchanged, so dark mode's muted text
-       looks pixel-identical to before this change. */
-    --ink-muted: #8A8FA3;
+    /* Dark-mode secondary/muted text — one step lighter than before for readability (still well below primary text). */
+    --ink-muted: #A3A8BB;
     /* Dark theme: soft muted cyan #56AABE — same hue family as the BottomNav Transfer icon / chart line (#22D3EE), with the
        saturation pulled down so a solid fill isn't neon. Deep-navy text on it is ~6:1. */
     --vlite-accent-rgb: 86 170 190;
@@ -377,6 +375,14 @@
 
   .stat-mono {
     @apply font-mono tabular-nums tracking-tight;
+  }
+
+  /* Amount fields: a plain solid zero. IBM Plex Mono's zero is dotted; Inter's is a plain oval, and tabular figures keep digits
+     the same width. The font's own glyphs, nothing custom drawn. Display numbers elsewhere keep the mono face. */
+  input.stat-mono,
+  input[inputmode="decimal"] {
+    font-family: var(--font-inter);
+    font-variant-numeric: tabular-nums;
   }
 
   .pill {

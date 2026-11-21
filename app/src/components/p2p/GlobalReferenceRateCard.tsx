@@ -135,12 +135,12 @@ export function GlobalReferenceRateCard() {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-      className="glass-panel relative overflow-hidden p-4"
+      className="glass-panel relative overflow-hidden p-3.5"
     >
       <div className="vlite-halo -top-20 -right-16 h-48 w-48 rounded-full" aria-hidden />
 
       {/* Header */}
-      <div className="relative flex items-center gap-2 mb-3">
+      <div className="relative flex items-center gap-2 mb-2">
         <h2 className="font-display font-semibold text-sm sm:text-base">Global Reference Rate</h2>
         <span className="pill bg-vlite-gold/15 text-vlite-gold text-[10px] font-semibold uppercase tracking-wide">Guide only</span>
       </div>
@@ -237,7 +237,7 @@ export function GlobalReferenceRateCard() {
       </div>
 
       {/* Footer: timestamp + one-line disclaimer — no provider names */}
-      <div className="relative mt-3 pt-3 border-t border-white/15 dark:border-white/5 space-y-1.5">
+      <div className="relative mt-2.5 pt-2.5 border-t border-white/15 dark:border-white/5 space-y-1.5">
         <p className="text-[11px] text-ink-muted">
           {rates.lastUpdated > 0 ? `Updated ${formatDistanceToNow(rates.lastUpdated, { addSuffix: true })}` : "Using cached reference rates"}
         </p>
