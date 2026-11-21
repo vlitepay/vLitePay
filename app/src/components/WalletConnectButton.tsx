@@ -82,7 +82,7 @@ export function WalletConnectButton() {
             >
               <div className="px-4 py-3 border-b border-white/15 dark:border-white/5">
                 {username && <p className="text-sm font-semibold truncate">{username}</p>}
-                <p className="text-xs text-ink-muted stat-mono truncate">{shortAddress(displayAddress)}</p>
+                <p className="text-xs text-ink-muted tech-mono truncate">{shortAddress(displayAddress)}</p>
               </div>
 
               <div className="py-1">

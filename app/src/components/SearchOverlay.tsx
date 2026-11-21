@@ -270,7 +270,7 @@ export function SearchOverlay() {
                       />
                       <div className="min-w-0">
                         <span className="font-semibold text-sm truncate block">@{username}</span>
-                        <p className="text-xs text-ink-muted stat-mono">{shortAddr(resolvedAddress)}</p>
+                        <p className="text-xs text-ink-muted tech-mono">{shortAddr(resolvedAddress)}</p>
                       </div>
                     </div>
 

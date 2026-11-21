@@ -85,7 +85,7 @@ export function ReceiptCard({
           {rows.map((row, i) => (
             <div className="flex justify-between gap-3" key={i}>
               <span className="text-ink-muted shrink-0">{row.label}</span>
-              <span className={"text-right" + (row.mono ? " stat-mono break-all" : " font-medium")}>{row.value}</span>
+              <span className={"text-right" + (row.mono ? " tech-mono break-all" : " font-medium")}>{row.value}</span>
             </div>
           ))}
         </div>

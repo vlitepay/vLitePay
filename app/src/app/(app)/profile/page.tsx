@@ -111,7 +111,7 @@ export default function ProfilePage() {
             <AvatarUpload />
             <div>
               <p className="font-display text-lg font-semibold">{username ? `@${username}` : shortAddr(address!)}</p>
-              {username && <p className="text-xs text-ink-muted stat-mono">{shortAddr(address!)}</p>}
+              {username && <p className="text-xs text-ink-muted tech-mono">{shortAddr(address!)}</p>}
             </div>
             <BioEditor />
           </motion.div>

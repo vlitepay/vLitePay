@@ -96,7 +96,7 @@ export function DepositPanel() {
 
       <div>
         {username && <p className="font-semibold">@{username}</p>}
-        <p className="stat-mono text-sm text-ink-muted break-all mt-1">{address}</p>
+        <p className="tech-mono text-sm text-ink-muted break-all mt-1">{address}</p>
       </div>
 
       <button onClick={copy} className="btn-vlite-secondary mx-auto !py-2 text-sm">

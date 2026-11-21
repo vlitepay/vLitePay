@@ -27,7 +27,8 @@
   }
 
   body {
-    @apply bg-surface-light text-ink-light dark:bg-surface-dark dark:text-ink-dark antialiased;
+    /* tabular-nums: every figure in the app gets equal-width digits (Inter's zero is already a plain solid oval). */
+    @apply bg-surface-light text-ink-light dark:bg-surface-dark dark:text-ink-dark antialiased tabular-nums;
     background-image: theme("backgroundImage.vlite-mesh");
     background-attachment: fixed;
   }
@@ -373,12 +374,19 @@
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
   }
 
+  /* All monetary / quantitative figures (amounts, balances, fees, rates, limits, percentages, quotes): Inter with tabular figures,
+     so zero is a plain solid oval and digits are equal width. The font's own glyphs, nothing custom drawn. IBM Plex Mono's dotted
+     zero is no longer used for figures. (Class name kept so every existing figure picks this up without per-file edits.) */
   .stat-mono {
+    @apply font-sans tabular-nums tracking-tight;
+  }
+
+  /* Pure technical strings only (addresses, transaction hashes, order ids, phone numbers): keep the monospace face. */
+  .tech-mono {
     @apply font-mono tabular-nums tracking-tight;
   }
 
-  /* Amount fields: a plain solid zero. IBM Plex Mono's zero is dotted; Inter's is a plain oval, and tabular figures keep digits
-     the same width. The font's own glyphs, nothing custom drawn. Display numbers elsewhere keep the mono face. */
+  /* Decimal amount inputs: same treatment (kept explicit so an input can never fall back to another face). */
   input.stat-mono,
   input[inputmode="decimal"] {
     font-family: var(--font-inter);

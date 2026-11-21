@@ -18,7 +18,7 @@ function MerchantRow({ address, onRestrict }: { address: `0x${string}`; onRestri
   const { data: username } = useUsernameOf(address);
   return (
     <div className="glass-panel flex items-center justify-between p-3.5">
-      <p className={username ? "text-sm font-medium" : "stat-mono text-sm"}>{username ? `@${username}` : shortAddr(address)}</p>
+      <p className={username ? "text-sm font-medium" : "tech-mono text-sm"}>{username ? `@${username}` : shortAddr(address)}</p>
       {onRestrict && (
         <button onClick={onRestrict} className="btn-vlite-icon h-8 w-8" aria-label="Restrict">
           <Ban size={14} className="text-danger" />
