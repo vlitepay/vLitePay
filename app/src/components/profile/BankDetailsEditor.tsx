@@ -39,7 +39,7 @@ export function BankDetailsEditor() {
       </div>
 
       <p className="text-[11px] text-ink-muted">
-        Used to speed up P2P trades with merchants — shared only when you choose to share it in a trade chat.
+        Used to speed up P2P trades with merchants. shared only when you choose to share it in a trade chat.
       </p>
 
       {profile.bankAccounts.length > 0 && (
