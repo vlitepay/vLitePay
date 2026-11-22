@@ -243,7 +243,7 @@ export function GlobalReferenceRateCard() {
         </p>
         <p className="flex items-start gap-1.5 text-[11px] text-ink-muted">
           <Info size={12} className="shrink-0 mt-0.5" />
-          Merchants set their own rates — this is a guide, not a trading price.
+          Merchants set their own rates, this is a guide, not a trading price.
         </p>
       </div>
     </motion.div>
