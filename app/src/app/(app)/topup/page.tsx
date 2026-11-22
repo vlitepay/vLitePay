@@ -332,7 +332,7 @@ export default function TopUpPage() {
         </>
 
       <p className="text-[11px] text-ink-muted text-center px-6">
-        Sandbox mode — no real airtime or data is delivered on Arc Testnet.
+        Sandbox mode: no real airtime or data is delivered.
       </p>
     </div>
   );
