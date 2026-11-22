@@ -1,11 +1,12 @@
 "use client";
 
+import { PaymentChip } from "@/components/p2p/PaymentChip";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useState } from "react";
 import { useAccount } from "wagmi";
 import { formatUnits } from "viem";
 import { AnimatePresence, motion } from "framer-motion";
-import { Eye, Repeat, TrendingUp, ShieldAlert, Trash2 } from "lucide-react";
+import { Eye, Pencil, Repeat, TrendingUp, ShieldAlert, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { Offer, OfferSide } from "@/lib/types/p2p";
 import { TOKENS } from "@/lib/constants";
@@ -14,6 +15,8 @@ import { useMerchantActions } from "@/hooks/useMerchantActions";
 import { useAllowance } from "@/hooks/useAllowance";
 import { useEscrowActions } from "@/hooks/useEscrowActions";
 import { useDeletedOffersStore } from "@/store/useDeletedOffersStore";
+import { MerchantOfferForm } from "@/components/merchant/MerchantOfferForm";
+import { parseTerms } from "@/lib/paymentMethods";
 
 export function MyOfferCard({ offer, onChanged, restricted = false }: { offer: Offer; onChanged?: () => void; restricted?: boolean }) {
   const { pauseOffer, resumeOffer, busy, error: actionError } = useMerchantActions();
@@ -31,6 +34,7 @@ export function MyOfferCard({ offer, onChanged, restricted = false }: { offer: O
     }).catch(() => {});
   }
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const token = TOKENS[offer.tokenSymbol];
 
@@ -83,6 +87,22 @@ export function MyOfferCard({ offer, onChanged, restricted = false }: { offer: O
     if (approved) await refetchAllowance();
   }
 
+  // Same form as "Post a new offer", prefilled; saves through updateOffer, then the list refreshes.
+  if (editing) {
+    return (
+      <MerchantOfferForm
+        editOffer={offer}
+        onDone={() => {
+          setEditing(false);
+          onChanged?.();
+        }}
+        onCancel={() => setEditing(false)}
+      />
+    );
+  }
+
+  const payMethods = parseTerms(offer.terms).methods;
+
   return (
     <div className="glass-panel p-4 space-y-3">
       <div className="flex items-center justify-between">
@@ -105,6 +125,13 @@ export function MyOfferCard({ offer, onChanged, restricted = false }: { offer: O
             {formatTokenAmount(Number(formatUnits(offer.minAmount, token.decimals)), offer.tokenSymbol)}–
             {formatTokenAmount(Number(formatUnits(offer.maxAmount, token.decimals)), offer.tokenSymbol)}
           </p>
+          {payMethods.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-1.5">
+              {payMethods.map((m) => (
+                <PaymentChip key={m} label={m} />
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <button
@@ -116,6 +143,14 @@ export function MyOfferCard({ offer, onChanged, restricted = false }: { offer: O
             )}
           >
             {offer.paused ? "Resume" : "Pause"}
+          </button>
+          <button
+            onClick={() => setEditing(true)}
+            disabled={busy}
+            aria-label="Edit offer"
+            className="glass-panel-flush hover:bg-white/60 dark:hover:bg-white/10 text-ink-muted h-[30px] w-[30px] flex items-center justify-center rounded-full transition"
+          >
+            <Pencil size={13} />
           </button>
           <button
             onClick={() => setConfirmingDelete(true)}

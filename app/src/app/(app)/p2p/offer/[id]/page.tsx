@@ -1,5 +1,6 @@
 "use client";
 
+import { PaymentChip } from "@/components/p2p/PaymentChip";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -206,12 +207,7 @@ export default function OfferDetailPage() {
         {payMethods.length > 0 && (
           <div className="flex flex-wrap gap-2 mt-2">
             {payMethods.map((m) => (
-              <span
-                key={m}
-                className="rounded-full border border-white/30 dark:border-white/10 bg-white/50 dark:bg-white/5 px-3 py-1 text-xs font-medium"
-              >
-                {m}
-              </span>
+              <PaymentChip key={m} label={m} size="md" />
             ))}
           </div>
         )}

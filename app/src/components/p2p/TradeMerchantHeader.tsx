@@ -1,5 +1,6 @@
 "use client";
 
+import { PaymentChip } from "@/components/p2p/PaymentChip";
 import { ShieldCheck } from "lucide-react";
 import { MerchantAvatar } from "@/components/p2p/MerchantAvatar";
 import { useMerchantAvatars } from "@/hooks/useMerchantAvatars";
@@ -36,12 +37,7 @@ export function TradeMerchantHeader({ merchant, terms }: { merchant: `0x${string
       {payMethods.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {payMethods.map((m) => (
-            <span
-              key={m}
-              className="rounded-full border border-white/30 dark:border-white/10 bg-white/50 dark:bg-white/5 px-3 py-1 text-xs font-medium"
-            >
-              {m}
-            </span>
+            <PaymentChip key={m} label={m} size="md" />
           ))}
         </div>
       )}

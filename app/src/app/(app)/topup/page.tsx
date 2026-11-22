@@ -303,21 +303,24 @@ export default function TopUpPage() {
             </div>
           </div>
 
-            <div className="border-t border-black/10 dark:border-white/10 pt-3 space-y-1.5 text-sm">
-              <div className="flex justify-between">
-                <span className="text-ink-muted">{mode === "data" ? "Package amount" : "Top-up amount"}</span>
-                <span className="stat-mono">${numericUsd.toFixed(2)}</span>
+            {/* Summary only once an operator is chosen and there is a real amount (airtime amount or data package) — no $0.00 rows before that. */}
+            {selectedOperator && numericUsd > 0 && (
+              <div className="border-t border-black/10 dark:border-white/10 pt-3 space-y-1.5 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-ink-muted">{mode === "data" ? "Package amount" : "Top-up amount"}</span>
+                  <span className="stat-mono">${numericUsd.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
+                  <span className="stat-mono">${fee.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between font-semibold border-t border-white/15 dark:border-white/5 pt-1.5">
+                  <span>Total charged</span>
+                  <span className="stat-mono">{formatTokenAmount(totalTokenAmount, token)} {token}</span>
+                </div>
+                <p className="text-xs text-ink-muted">Your {token} balance: {formatTokenAmount(balances[token] ?? 0, token)}</p>
               </div>
-              <div className="flex justify-between">
-                <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
-                <span className="stat-mono">${fee.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between font-semibold border-t border-white/15 dark:border-white/5 pt-1.5">
-                <span>Total charged</span>
-                <span className="stat-mono">{formatTokenAmount(totalTokenAmount, token)} {token}</span>
-              </div>
-              <p className="text-xs text-ink-muted">Your {token} balance: {formatTokenAmount(balances[token] ?? 0, token)}</p>
-            </div>
+            )}
         </fieldset>
       </div>
 

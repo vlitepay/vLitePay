@@ -2,26 +2,39 @@
 
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { useState } from "react";
-import { parseUnits } from "viem";
+import { formatUnits, parseUnits } from "viem";
 import clsx from "clsx";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { TOKENS, TokenSymbol, FIAT_CURRENCIES, FiatCode } from "@/lib/constants";
-import { OfferSide } from "@/lib/types/p2p";
+import { Offer, OfferSide } from "@/lib/types/p2p";
 import { useMerchantActions } from "@/hooks/useMerchantActions";
 import { useAllowance } from "@/hooks/useAllowance";
 import { useEscrowActions } from "@/hooks/useEscrowActions";
-import { PAYMENT_METHODS, buildTerms, parseTerms, sanitizePaymentLabel } from "@/lib/paymentMethods";
+import { PAYMENT_METHOD_DEFS, PAYMENT_METHODS, buildTerms, parseTerms, sanitizePaymentLabel } from "@/lib/paymentMethods";
 
-export function MerchantOfferForm({ onCreated, initialTerms }: { onCreated?: () => void; /** Existing on-chain terms (editing): the PAY: line becomes chips, only the human text lands in the textarea. */ initialTerms?: string }) {
-  const { createOffer, busy, error } = useMerchantActions();
+export function MerchantOfferForm({
+  onCreated,
+  editOffer,
+  onDone,
+  onCancel,
+}: {
+  onCreated?: () => void;
+  /** Edit mode: the same form prefilled from an existing offer (rate, min, max, terms with the PAY trailer turned into chips) that
+   * saves through P2PEscrow.updateOffer. Side, token and fiat are fixed on-chain, so they are shown but not editable. */
+  editOffer?: Offer;
+  onDone?: () => void;
+  onCancel?: () => void;
+}) {
+  const { createOffer, updateOffer, busy, error } = useMerchantActions();
+  const editing = !!editOffer;
 
-  const [side, setSide] = useState<OfferSide>(OfferSide.MerchantSells);
-  const [token, setToken] = useState<TokenSymbol>("USDC");
-  const [fiat, setFiat] = useState<FiatCode>(FIAT_CURRENCIES[0].code);
-  const [rate, setRate] = useState("");
-  const [min, setMin] = useState("");
-  const [max, setMax] = useState("");
-  const initial = parseTerms(initialTerms);
+  const [side, setSide] = useState<OfferSide>(editOffer?.side ?? OfferSide.MerchantSells);
+  const [token, setToken] = useState<TokenSymbol>(editOffer?.tokenSymbol ?? "USDC");
+  const [fiat, setFiat] = useState<FiatCode>((editOffer?.fiatCurrency as FiatCode | undefined) ?? FIAT_CURRENCIES[0].code);
+  const [rate, setRate] = useState(editOffer ? formatUnits(editOffer.rate, 18) : "");
+  const [min, setMin] = useState(editOffer ? formatUnits(editOffer.minAmount, TOKENS[editOffer.tokenSymbol].decimals) : "");
+  const [max, setMax] = useState(editOffer ? formatUnits(editOffer.maxAmount, TOKENS[editOffer.tokenSymbol].decimals) : "");
+  const initial = parseTerms(editOffer?.terms);
   const [terms, setTerms] = useState(initial.text);
   // Accepted payment methods: chips for the known ones; any other saved label comes back as "Other" with its text.
   const initialKnown = initial.methods.filter((m) => (PAYMENT_METHODS as readonly string[]).includes(m) && m !== "Other");
@@ -63,6 +76,12 @@ export function MerchantOfferForm({ onCreated, initialTerms }: { onCreated?: () 
     const rateScaled = parseUnits(rate, 18); // rate is fiat-per-token, scaled 1e18 in the contract
     const minUnits = parseUnits(min, decimals);
 
+    if (editOffer) {
+      const saved = await updateOffer(editOffer.id, rateScaled, minUnits, maxUnits, buildTerms(terms, selectedLabels));
+      if (saved) onDone?.();
+      return;
+    }
+
     const hash = await createOffer(side, TOKENS[token].address, fiat, rateScaled, minUnits, maxUnits, buildTerms(terms, selectedLabels));
     if (hash) {
       setRate("");
@@ -80,9 +99,17 @@ export function MerchantOfferForm({ onCreated, initialTerms }: { onCreated?: () 
   return (
     <div className="glass-panel p-5 space-y-4">
       <h3 className="font-semibold flex items-center gap-2">
-        <Plus size={16} className="text-vlite-cyan" /> Post a new offer
+        {editing ? <Pencil size={16} className="text-vlite-cyan" /> : <Plus size={16} className="text-vlite-cyan" />}
+        {editing ? "Edit offer" : "Post a new offer"}
       </h3>
 
+      {editing && (
+        <p className="text-xs text-ink-muted">
+          {side === OfferSide.MerchantSells ? "Selling" : "Buying"} {token} · {fiat}. Side, token and currency can't be changed on an existing offer.
+        </p>
+      )}
+
+      {!editing && (
       <div className="glass-panel-flush rounded-2xl p-1 flex">
         {[
           { label: "I'm selling crypto", value: OfferSide.MerchantSells },
@@ -100,7 +127,9 @@ export function MerchantOfferForm({ onCreated, initialTerms }: { onCreated?: () 
           </button>
         ))}
       </div>
+      )}
 
+      {!editing && (
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="text-xs text-ink-muted">Token</label>
@@ -131,6 +160,7 @@ export function MerchantOfferForm({ onCreated, initialTerms }: { onCreated?: () 
           </select>
         </div>
       </div>
+      )}
 
       <div>
         <label className="text-xs text-ink-muted">Rate ({fiat} per 1 {token})</label>
@@ -178,22 +208,20 @@ export function MerchantOfferForm({ onCreated, initialTerms }: { onCreated?: () 
       <div>
         <label className="text-xs text-ink-muted">Accepted payment methods</label>
         <div className="flex flex-wrap gap-2 mt-1.5">
-          {PAYMENT_METHODS.map((m) => {
-            const on = methods.includes(m);
+          {PAYMENT_METHOD_DEFS.map((d) => {
+            const on = methods.includes(d.label);
             return (
               <button
-                key={m}
+                key={d.id}
                 type="button"
-                onClick={() => toggleMethod(m)}
+                onClick={() => toggleMethod(d.label)}
                 aria-pressed={on}
                 className={clsx(
                   "rounded-full px-3 py-1.5 text-xs font-medium border transition-colors",
-                  on
-                    ? "bg-vlite-navy-light text-white border-transparent"
-                    : "bg-white/50 dark:bg-white/5 border-white/30 dark:border-white/10 text-ink-muted"
+                  on ? clsx(d.chipClass, "ring-1 ring-current") : "bg-white/50 dark:bg-white/5 border-white/30 dark:border-white/10 text-ink-muted"
                 )}
               >
-                {m}
+                {d.label}
               </button>
             );
           })}
@@ -219,15 +247,28 @@ export function MerchantOfferForm({ onCreated, initialTerms }: { onCreated?: () 
 
       <ErrorNotice message={error || approveError} />
 
-      <button onClick={handleSubmit} disabled={!valid || isBusy} className="btn-vlite-primary w-full">
-        {isBusy
-          ? needsApproval
-            ? "Approving…"
-            : "Posting…"
-          : needsApproval
-          ? "Approve & Post Offer"
-          : "Post Offer"}
-      </button>
+      <div className="flex gap-2">
+        <button onClick={handleSubmit} disabled={!valid || isBusy} className="btn-vlite-primary flex-1">
+          {isBusy
+            ? needsApproval
+              ? "Approving…"
+              : editing
+              ? "Saving…"
+              : "Posting…"
+            : needsApproval
+            ? editing
+              ? "Approve & Save"
+              : "Approve & Post Offer"
+            : editing
+            ? "Save changes"
+            : "Post Offer"}
+        </button>
+        {editing && (
+          <button onClick={onCancel} disabled={isBusy} className="btn-vlite-secondary">
+            Cancel
+          </button>
+        )}
+      </div>
     </div>
   );
 }

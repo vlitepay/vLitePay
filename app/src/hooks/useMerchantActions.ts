@@ -78,6 +78,20 @@ export function useMerchantActions() {
     });
   }
 
+  /** Edits an existing offer's rate, limits and terms in place (P2PEscrow.updateOffer — merchant only). */
+  async function updateOffer(offerId: bigint, rate: bigint, minAmount: bigint, maxAmount: bigint, terms: string) {
+    return run(async () => {
+      const hash = await writeContractAsync({
+        address: CONTRACTS.p2pEscrow,
+        abi: p2pEscrowAbi,
+        functionName: "updateOffer",
+        args: [offerId, rate, minAmount, maxAmount, terms],
+      });
+      await confirm(hash);
+      return hash;
+    });
+  }
+
   async function pauseOffer(offerId: bigint) {
     return run(async () => {
       const hash = await writeContractAsync({
@@ -104,5 +118,5 @@ export function useMerchantActions() {
     });
   }
 
-  return { busy, confirming, error, applyForMerchant, createOffer, pauseOffer, resumeOffer };
+  return { busy, confirming, error, applyForMerchant, createOffer, updateOffer, pauseOffer, resumeOffer };
 }
