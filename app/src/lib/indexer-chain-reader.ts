@@ -15,13 +15,15 @@ import type { OfferRowInput, TradeRowInput, DisputeRowInput, DepositRowInput } f
  * frontend hooks — same scan limits (OFFER_SCAN_LIMIT/TRADE_SCAN_LIMIT),
  * same "nextId then scan backwards" shape as useOffers.ts/
  * useDisputedTrades.ts — rather than inventing a different discovery
- * strategy server-side. The event-driven part (readIndexerWindow below)
- * walks fixed 10-block windows from ONE persisted cursor and reads only
- * TradeLocked (a P2P trade, once its offer is taken) plus incoming
- * USDC/EURC/cirBTC Transfers to user addresses — NEVER from block 0 (Arc's
- * public testnet RPC prunes history and rejects that outright). On a rate
- * limit (or any scan error) it logs, stops the run and leaves the cursor
- * where it is; it never skips ahead.
+ * strategy server-side. The event-driven part (the "streams" below) walks
+ * small fixed block windows from a persisted cursor PER STREAM and reads
+ * only: the P2PEscrow trade events (TradeLocked, FiatMarkedSent,
+ * TradeReleased, TradeReleasedCrossChain — one address-filtered
+ * eth_getLogs per window) and incoming USDC/EURC/cirBTC Transfers to user
+ * addresses (one eth_getLogs per token per window) — NEVER from block 0
+ * (Arc's public testnet RPC prunes history and rejects that outright). On a
+ * rate limit (or any scan error) a stream logs it, stops, and leaves ITS
+ * cursor where it is; it never skips ahead, and the other streams carry on.
  *
  * Same Arc Testnet publicClient construction already used in
  * lib/verify-trade-participant.ts, kept as its own instance here rather
@@ -169,43 +171,42 @@ export async function readDisputesFromChain(): Promise<DisputeRowInput[]> {
 }
 
 /**
- * How far back a key's FIRST scan starts if it has no persisted cursor
- * yet (see prepareIndexerRun/readCursor below) and INDEXER_FROM_BLOCK isn't
- * set — Arc's public testnet RPC prunes history, so starting from block 0
- * fails outright with "pruned history unavailable" rather than just being
- * slow. Only relevant once per cursor key, ever — every run after a key's
- * first successful scan reads from its persisted cursor instead.
+ * How far back a stream's FIRST scan starts if it has no persisted cursor
+ * yet (and no consolidated "indexer:main" cursor to seed from) and
+ * INDEXER_FROM_BLOCK isn't set — Arc's public testnet RPC prunes history, so
+ * starting from block 0 fails outright with "pruned history unavailable"
+ * rather than just being slow. Only relevant once per stream, ever.
  */
-const DEFAULT_LOG_SCAN_BLOCKS = 50_000n;
+const DEFAULT_FIRST_SCAN_LOOKBACK_BLOCKS = 50_000n;
 
 /**
- * Arc's public testnet RPC is strict: wide
- * eth_getLogs ranges are rejected and it rate-limits hard. So the log scan
- * walks FIXED 10-block windows (also Alchemy's free-tier eth_getLogs cap),
- * one event per request (never an OR'd multi-event topics[0] filter). There
- * is deliberately no env override — nothing here can widen the window.
+ * eth_getLogs span. Arc's public testnet RPC is strict (wide ranges are rejected, and it rate-limits hard), and Alchemy's free tier
+ * caps eth_getLogs at 10 blocks, so the default is 10. INDEXER_LOG_SCAN_BLOCKS may change it, but never above 50.
  */
-const LOG_CHUNK_BLOCKS = 10n;
+const DEFAULT_LOG_SCAN_BLOCKS = 10;
+const MAX_LOG_SCAN_BLOCKS = 50;
+
+function logScanBlocks(): bigint {
+  const raw = Number(process.env.INDEXER_LOG_SCAN_BLOCKS);
+  const n = Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : DEFAULT_LOG_SCAN_BLOCKS;
+  return BigInt(Math.min(n, MAX_LOG_SCAN_BLOCKS));
+}
 
 async function resolveLatestBlock(): Promise<bigint> {
   return publicClient.getBlockNumber();
 }
 
-/**
- * The ONE persistent cursor (table: indexer_cursor — see
- * supabase/indexer_cursor.sql), row id INDEXER_CURSOR_KEY. Its last_block
- * is the last block whose 10-block window was fully scanned for every
- * stream AND whose rows were written. It only ever moves forward, one
- * finished window at a time, and is never advanced past a window that
- * failed. INDEXER_FROM_BLOCK is ONLY consulted when no cursor exists yet.
- * Supabase not configured (no service-role key) degrades safely: the
- * cursor can't persist, so every run behaves like a first run.
- */
 function untypedAdmin(): SupabaseClient | null {
   const admin = getSupabaseAdmin();
   return admin ? (admin as unknown as SupabaseClient) : null;
 }
 
+/**
+ * Persistent cursors (table: indexer_cursor — see supabase/indexer_cursor.sql, which already allows one row per stream key). Each
+ * stream's last_block is the last block whose window was fully scanned AND whose rows were written. It only ever moves forward,
+ * one finished window at a time, and is never advanced past a window that failed. Supabase not configured (no service-role key)
+ * degrades safely: cursors can't persist, so every run behaves like a first run.
+ */
 async function readCursor(key: string): Promise<bigint | null> {
   const admin = untypedAdmin();
   if (!admin) return null;
@@ -219,16 +220,21 @@ async function readCursor(key: string): Promise<bigint | null> {
   }
 }
 
-async function writeCursor(key: string, lastBlock: bigint): Promise<void> {
+async function writeCursor(key: string, lastBlock: bigint): Promise<boolean> {
   const admin = untypedAdmin();
-  if (!admin) return;
+  if (!admin) return false;
   try {
     const { error } = await admin
       .from("indexer_cursor")
       .upsert({ id: key, last_block: lastBlock.toString(), updated_at: new Date().toISOString() }, { onConflict: "id" });
-    if (error) console.warn(`[indexer-chain-reader] writeCursor(${key}) failed:`, error.message);
+    if (error) {
+      console.warn(`[indexer-chain-reader] writeCursor(${key}) failed:`, error.message);
+      return false;
+    }
+    return true;
   } catch (err) {
     console.warn(`[indexer-chain-reader] writeCursor(${key}) threw:`, err instanceof Error ? err.message : err);
+    return false;
   }
 }
 
@@ -237,17 +243,17 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Run-level stop. Thrown by readIndexerWindow on ANY failure — a rate
- * limit above all — and caught by the sync route, which ends the run
- * right there. The cursor is NOT moved, so the next run retries this very
- * window first. There is no retry, no halving and no skip-ahead.
+ * Stream-level stop. Thrown by readStreamWindow on ANY failure — a rate limit above all — and caught by the sync route, which ends
+ * THAT stream's run right there (the other streams still run). Its cursor is NOT moved, so the next run retries this very window
+ * first. There is no retry, no halving and no skip-ahead.
  */
 export class IndexerStopError extends Error {
   constructor(
     message: string,
     public readonly rateLimited: boolean,
     public readonly fromBlock: bigint,
-    public readonly toBlock: bigint
+    public readonly toBlock: bigint,
+    public readonly stream: string = ""
   ) {
     super(message);
     this.name = "IndexerStopError";
@@ -260,11 +266,11 @@ const RATE_LIMIT_ERROR_PATTERN = /rate.?limit|-32005|\b429\b/i;
 /** Proactive pause between every eth_getLogs call. */
 const INTER_CALL_SLEEP_MS = 400;
 
-/** The single cursor row. */
-const INDEXER_CURSOR_KEY = "indexer:main";
+/** Pre-streams there was ONE cursor for everything; it is read once, only to seed a stream that has no cursor of its own yet. */
+const CONSOLIDATED_CURSOR_KEY = "indexer:main";
 
-/** Per-stream cursor rows from before there was one cursor; read ONCE to seed the new cursor so nothing is rescanned from scratch or missed. */
-const LEGACY_CURSOR_KEYS = ["p2p:TradeLocked", "deposit:USDC", "deposit:EURC", "deposit:cirBTC"] as const;
+/** The only P2PEscrow events this indexer reads — each names a tradeId whose current row is then re-read from the chain. */
+const P2P_TRADE_EVENTS = new Set(["TradeLocked", "FiatMarkedSent", "TradeReleased", "TradeReleasedCrossChain"]);
 
 const erc20TransferEventAbi = [
   {
@@ -278,39 +284,53 @@ const erc20TransferEventAbi = [
   },
 ] as const;
 
-export interface IndexerRun {
-  latestBlock: bigint;
+/** One scan stream with its own cursor: the P2P trade events, or one token's incoming transfers. */
+export interface IndexerStream {
+  /** Cursor row id in indexer_cursor, e.g. "indexer:p2p:escrow" or "indexer:deposit:USDC". */
+  id: string;
+  kind: "p2p" | "deposit";
+  token?: TokenSymbol;
   /** Last fully processed block; the next window starts at cursor + 1. */
   cursor: bigint;
-  /** Addresses a Transfer must NOT be to (our own contracts + treasury) so Send/Swap/Top Up/CCTP payments aren't indexed as deposits. */
+}
+
+export interface IndexerRun {
+  latestBlock: bigint;
+  streams: IndexerStream[];
+  /** Addresses a Transfer must NOT be to (our own contracts, treasury, the zero address) so Send/Swap/Top Up/CCTP payments and burns aren't indexed as deposits. */
   excluded: Set<string>;
 }
 
-/** Resolves the latest block, the single cursor, and the exclusion set — once per run. */
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+
+/** Resolves the latest block, each stream's cursor, and the exclusion set — once per run. */
 export async function prepareIndexerRun(): Promise<IndexerRun> {
   const latestBlock = await resolveLatestBlock();
 
-  let cursor = await readCursor(INDEXER_CURSOR_KEY);
-  if (cursor === null) {
-    const fromBlockEnv = process.env.INDEXER_FROM_BLOCK;
-    const firstStart = fromBlockEnv
-      ? BigInt(fromBlockEnv)
-      : latestBlock > DEFAULT_LOG_SCAN_BLOCKS
-        ? latestBlock - DEFAULT_LOG_SCAN_BLOCKS
-        : 0n;
-    // Seed from the old per-stream cursors: the lowest one, so no stream loses blocks (re-reading is harmless — every write is an idempotent upsert).
-    let seed = firstStart - 1n;
-    const legacy = (await Promise.all(LEGACY_CURSOR_KEYS.map((k) => readCursor(k)))).filter((c): c is bigint => c !== null);
-    if (legacy.length === LEGACY_CURSOR_KEYS.length) {
-      seed = legacy.reduce((min, c) => (c < min ? c : min));
-    } else if (legacy.length > 0) {
-      seed = legacy.reduce((min, c) => (c < min ? c : min), seed);
-    }
-    cursor = seed < -1n ? -1n : seed;
+  const fromBlockEnv = process.env.INDEXER_FROM_BLOCK;
+  const firstStart = fromBlockEnv
+    ? BigInt(fromBlockEnv)
+    : latestBlock > DEFAULT_FIRST_SCAN_LOOKBACK_BLOCKS
+      ? latestBlock - DEFAULT_FIRST_SCAN_LOOKBACK_BLOCKS
+      : 0n;
+
+  // A stream with no cursor of its own starts where the old single cursor got to (re-reading is harmless — every write is an
+  // idempotent upsert), else at the first-scan default. The old per-event rows ("p2p:TradeLocked", "deposit:USDC", ...) are
+  // deliberately NOT read: they are stale from before the single cursor and may point at pruned history.
+  const consolidated = await readCursor(CONSOLIDATED_CURSOR_KEY);
+  const seed = consolidated !== null ? consolidated : firstStart - 1n < -1n ? -1n : firstStart - 1n;
+
+  const defs: Omit<IndexerStream, "cursor">[] = [];
+  if (CONTRACTS.p2pEscrow) defs.push({ id: "indexer:p2p:escrow", kind: "p2p" });
+  for (const symbol of Object.keys(TOKENS) as TokenSymbol[]) {
+    if (TOKENS[symbol].address) defs.push({ id: `indexer:deposit:${symbol}`, kind: "deposit", token: symbol });
   }
+  const streams: IndexerStream[] = await Promise.all(
+    defs.map(async (d) => ({ ...d, cursor: (await readCursor(d.id)) ?? seed }))
+  );
 
   const excluded = new Set(
-    [CONTRACTS.p2pEscrow, CONTRACTS.sendWithFee, CONTRACTS.tokenMessenger, CONTRACTS.fxEscrow, CONTRACTS.permit2]
+    [CONTRACTS.p2pEscrow, CONTRACTS.sendWithFee, CONTRACTS.tokenMessenger, CONTRACTS.fxEscrow, CONTRACTS.permit2, ZERO_ADDRESS]
       .filter((a): a is `0x${string}` => !!a)
       .map((a) => a.toLowerCase())
   );
@@ -323,88 +343,93 @@ export async function prepareIndexerRun(): Promise<IndexerRun> {
     }
   }
 
-  return { latestBlock, cursor, excluded };
+  return { latestBlock, streams, excluded };
 }
 
-/** Moves the single cursor forward. Call only AFTER the window's rows were written. */
-export async function commitIndexerCursor(lastBlock: bigint): Promise<void> {
-  await writeCursor(INDEXER_CURSOR_KEY, lastBlock);
+/** Moves ONE stream's cursor forward. Call only AFTER that window's rows were written. Returns false if it could not be saved. */
+export async function commitStreamCursor(stream: IndexerStream, lastBlock: bigint): Promise<boolean> {
+  const saved = await writeCursor(stream.id, lastBlock);
+  if (saved) stream.cursor = lastBlock;
+  return saved;
 }
 
-/** The next window: at most 10 blocks, never past the latest block. */
-export function nextIndexerWindow(run: IndexerRun): { fromBlock: bigint; toBlock: bigint } | null {
-  const fromBlock = run.cursor + 1n;
+/**
+ * The stream's next window: concrete fromBlock and toBlock, toBlock = min(from + span - 1, latest) — never a bare "latest", never
+ * wider than INDEXER_LOG_SCAN_BLOCKS (default 10, hard max 50). null when the stream is caught up.
+ */
+export function nextStreamWindow(run: IndexerRun, stream: IndexerStream): { fromBlock: bigint; toBlock: bigint } | null {
+  const fromBlock = stream.cursor + 1n;
   if (fromBlock > run.latestBlock) return null;
-  const toBlock = fromBlock + LOG_CHUNK_BLOCKS - 1n > run.latestBlock ? run.latestBlock : fromBlock + LOG_CHUNK_BLOCKS - 1n;
+  const span = logScanBlocks();
+  const toBlock = fromBlock + span - 1n > run.latestBlock ? run.latestBlock : fromBlock + span - 1n;
   return { fromBlock, toBlock };
 }
 
 /**
- * Scans ONE window and returns only what gets a row:
- *  - trades: a P2P trade, once the offer has been taken (TradeLocked). Its
- *    row is the trade's current on-chain state, fetched by id.
- *  - deposits: an incoming USDC / EURC / cirBTC Transfer to a user Arc
- *    address (never to our own contracts or the treasury).
- * Nothing else is read, so Send, Swap and Top Up payments are never
- * indexed. No notifications of any kind are created here.
+ * Scans ONE window of ONE stream and returns only what gets a row:
+ *  - p2p: every trade named by TradeLocked / FiatMarkedSent / TradeReleased / TradeReleasedCrossChain in the window (one
+ *    address-filtered eth_getLogs on the escrow, decoded here). The row is the trade's current on-chain state, fetched by id.
+ *  - deposit: an incoming USDC / EURC / cirBTC Transfer to a user Arc address (never to our own contracts, the treasury or the zero address).
+ * Nothing else is read, so offers, disputes, merchant applications and Send/Swap/Top Up/CCTP payments are never indexed. No
+ * notifications of any kind are created here.
  *
- * Streams run one after another (never in parallel), one eth_getLogs per
- * stream. ANY error — a rate limit first of all — is logged and thrown as
- * IndexerStopError; the caller stops the run and leaves the cursor alone.
+ * ANY error — a rate limit first of all — is logged and thrown as IndexerStopError; the caller stops this stream and leaves its cursor alone.
  */
-export async function readIndexerWindow(
+export async function readStreamWindow(
   run: IndexerRun,
+  stream: IndexerStream,
   fromBlock: bigint,
   toBlock: bigint
 ): Promise<{ trades: TradeRowInput[]; deposits: DepositRowInput[] }> {
-  const fail = (err: unknown, stream: string): never => {
+  const fail = (err: unknown, what: string): never => {
     const message = err instanceof Error ? err.message : String(err);
     const rateLimited = RATE_LIMIT_ERROR_PATTERN.test(message);
     console.warn(
-      `[indexer] ${rateLimited ? "RATE LIMITED" : "scan failed"} on ${stream} ${fromBlock}-${toBlock}; cursor stays at ${run.cursor}, stopping this run:`,
+      `[indexer] ${rateLimited ? "RATE LIMITED" : "scan failed"} on ${what} ${fromBlock}-${toBlock}; ${stream.id} cursor stays at ${stream.cursor}, stopping this stream:`,
       message
     );
-    throw new IndexerStopError(message, rateLimited, fromBlock, toBlock);
+    throw new IndexerStopError(message, rateLimited, fromBlock, toBlock, stream.id);
   };
 
-  const tradeIds = new Set<number>();
-  const deposits: DepositRowInput[] = [];
-
   try {
-    if (CONTRACTS.p2pEscrow) {
+    if (stream.kind === "p2p") {
+      if (!CONTRACTS.p2pEscrow) return { trades: [], deposits: [] };
       const logs = await publicClient
-        .getContractEvents({ address: CONTRACTS.p2pEscrow, abi: p2pEscrowAbi, eventName: "TradeLocked", fromBlock, toBlock })
-        .catch((e) => fail(e, "p2p:TradeLocked"));
-      for (const log of logs as any[]) tradeIds.add(Number(log.args.tradeId));
+        .getContractEvents({ address: CONTRACTS.p2pEscrow, abi: p2pEscrowAbi, fromBlock, toBlock })
+        .catch((e) => fail(e, "p2p:escrow-events"));
       await sleep(INTER_CALL_SLEEP_MS);
-    }
-
-    for (const symbol of Object.keys(TOKENS) as TokenSymbol[]) {
-      const address = TOKENS[symbol].address;
-      if (!address) continue;
-      const logs = await publicClient
-        .getContractEvents({ address, abi: erc20TransferEventAbi, eventName: "Transfer", fromBlock, toBlock })
-        .catch((e) => fail(e, `deposit:${symbol}`));
-      for (const l of logs as any[]) {
-        if (run.excluded.has((l.args.to as string).toLowerCase())) continue;
-        deposits.push({
-          tx_hash: l.transactionHash as string,
-          log_index: Number(l.logIndex),
-          token_address: address,
-          token_symbol: symbol,
-          from_address: l.args.from as string,
-          to_address: l.args.to as string,
-          amount: (l.args.value as bigint).toString(),
-          block_number: (l.blockNumber as bigint).toString(),
-        });
+      const tradeIds = new Set<number>();
+      for (const log of logs as any[]) {
+        if (P2P_TRADE_EVENTS.has(log.eventName) && log.args?.tradeId !== undefined) tradeIds.add(Number(log.args.tradeId));
       }
-      await sleep(INTER_CALL_SLEEP_MS);
+      const trades = tradeIds.size > 0 ? await readTradesByIds(Array.from(tradeIds)).catch((e) => fail(e, "p2p:trade-read")) : [];
+      return { trades, deposits: [] };
     }
 
-    const trades = tradeIds.size > 0 ? await readTradesByIds(Array.from(tradeIds)).catch((e) => fail(e, "p2p:trade-read")) : [];
-    return { trades, deposits };
+    const symbol = stream.token as TokenSymbol;
+    const address = TOKENS[symbol].address;
+    if (!address) return { trades: [], deposits: [] };
+    const logs = await publicClient
+      .getContractEvents({ address, abi: erc20TransferEventAbi, eventName: "Transfer", fromBlock, toBlock })
+      .catch((e) => fail(e, `deposit:${symbol}`));
+    await sleep(INTER_CALL_SLEEP_MS);
+    const deposits: DepositRowInput[] = [];
+    for (const l of logs as any[]) {
+      if (run.excluded.has((l.args.to as string).toLowerCase())) continue;
+      deposits.push({
+        tx_hash: l.transactionHash as string,
+        log_index: Number(l.logIndex),
+        token_address: address,
+        token_symbol: symbol,
+        from_address: l.args.from as string,
+        to_address: l.args.to as string,
+        amount: (l.args.value as bigint).toString(),
+        block_number: (l.blockNumber as bigint).toString(),
+      });
+    }
+    return { trades: [], deposits };
   } catch (err) {
     if (err instanceof IndexerStopError) throw err;
-    return fail(err, "window");
+    return fail(err, stream.id);
   }
 }

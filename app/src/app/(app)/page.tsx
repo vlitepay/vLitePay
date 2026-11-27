@@ -4,12 +4,14 @@ import { useEffect, useMemo } from "react";
 import { PortfolioChart } from "@/components/PortfolioChart";
 import { HomeRecentCard } from "@/components/HomeRecentCard";
 import { WelcomeTour } from "@/components/WelcomeTour";
+import { HomePromoOverlay } from "@/components/HomePromoOverlay";
 import { BalanceList } from "@/components/BalanceList";
 import { ActivityFeed } from "@/components/ActivityFeed";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
 import { useEarnVaults, useEarnPositions } from "@/hooks/useAppKitEarn";
+import { useChainUsdcBalances } from "@/hooks/useChainUsdcBalances";
 import { formatEarnShares } from "@/lib/appKitEarn";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { TokenSymbol } from "@/lib/constants";
@@ -45,11 +47,17 @@ export default function HomePage() {
       : [];
   });
 
+  // USDC the person's Circle wallets hold on the other CCTP chains (Base, Ethereum, Arbitrum, Avalanche) — a read-only look at each
+  // chain's own wallet address via that chain's public RPC. Display only: it feeds the headline total below and nothing else, so
+  // Send / Swap / P2P / Earn still only ever see (and spend) the Arc balances above. A chain whose read fails counts as 0.
+  const { balances: chainUsdc, refresh: refreshChainUsdc } = useChainUsdcBalances();
+
   async function handleRefresh() {
     await Promise.all([
       refetchBalances(),
       refetchRates(),
       refreshEarnPositions(),
+      refreshChainUsdc(),
     ]);
   }
 
@@ -62,12 +70,14 @@ export default function HomePage() {
   // Each Earn position valued at its own asset's price (USDC or EURC).
   const earnUsd = earnRowsBase.reduce((sum, r) => sum + r.amount * prices[r.asset], 0);
 
-  // Spot USDC + EURC + cirBTC, plus Earn positions — Earn isn't part of
-  // `balances` (a separate vault read, not a spot token balance), so this
-  // adds it once, never double-counted.
+  // Other-chain USDC in USD (USDC price, same as Arc USDC). A null/failed read is 0 here, never an error and never a guess.
+  const otherChainUsd = chainUsdc.reduce((sum, c) => sum + (Number(c.balance) || 0), 0) * prices.USDC;
+
+  // Spot USDC + EURC + cirBTC on Arc, plus Earn positions, plus read-only USDC on other chains — Earn and other-chain USDC aren't
+  // part of `balances` (separate reads, not spendable Arc balances), so each is added once, never double-counted.
   const totalUsd = useMemo(
-    () => (Object.keys(balances) as TokenSymbol[]).reduce((sum, s) => sum + balances[s] * prices[s], 0) + earnUsd,
-    [balances, prices, earnUsd]
+    () => (Object.keys(balances) as TokenSymbol[]).reduce((sum, s) => sum + balances[s] * prices[s], 0) + earnUsd + otherChainUsd,
+    [balances, prices, earnUsd, otherChainUsd]
   );
 
   // Records a REAL snapshot of the portfolio's total value each time it's
@@ -128,6 +138,8 @@ export default function HomePage() {
           </div>
         )}
 
+        <HomePromoOverlay />
+
         <PortfolioChart
           totalUsd={totalUsd}
           balances={balances}
@@ -157,7 +169,7 @@ export default function HomePage() {
         <ActivityFeed />
 
         <p className="text-[11px] text-ink-muted text-center px-6 pb-2">
-          
+          vLitePay is a technology platform only. Users and merchants handle their own KYC/AML.
         </p>
       </div>
     </PullToRefresh>
