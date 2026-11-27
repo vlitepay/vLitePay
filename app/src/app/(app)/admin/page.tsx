@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Users, Scale, Settings, ShieldCheck, Megaphone } from "lucide-react";
+import { Users, Scale, Settings, ShieldCheck, Megaphone, BarChart3 } from "lucide-react";
 import { AdminGate } from "@/components/admin/AdminGate";
 
 const SECTIONS = [
@@ -7,6 +7,7 @@ const SECTIONS = [
   { href: "/admin/disputes", label: "Dispute Dashboard", desc: "Review evidence and resolve disputes", icon: Scale },
   { href: "/admin/settings", label: "Protocol Settings", desc: "Fees, timers, arbiters, supported pairs", icon: Settings },
   { href: "/admin/promo", label: "Home Promo", desc: "The announcement card shown on Home", icon: Megaphone },
+  { href: "/admin/stats", label: "Stats", desc: "Trades, merchants and deposits at a glance", icon: BarChart3 },
 ];
 
 export default function AdminPage() {
