@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAccount } from "wagmi";
-import { ShieldCheck, ChevronRight, LogIn, LifeBuoy, Save, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
+import { buildPayLink } from "@/lib/payLink";
+import { ShieldCheck, ChevronRight, Link2, LogIn, LifeBuoy, Save, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import clsx from "clsx";
 import { useAdminRole } from "@/hooks/useAdminRole";
@@ -74,6 +76,19 @@ export default function ProfilePage() {
     loadFromSupabase(address);
   }, [address, loadFromSupabase]);
 
+  // One tap to copy the personal pay link (/@username) that anyone can open to pay you.
+  const [linkCopied, setLinkCopied] = useState(false);
+  async function copyPayLink() {
+    if (!username) return;
+    try {
+      await navigator.clipboard.writeText(buildPayLink({ username: String(username) }));
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1800);
+    } catch {
+      // Clipboard can be unavailable (permissions); the Request sheet on Home shows the link to copy by hand.
+    }
+  }
+
   if (!isConnected) {
     return (
       <div className="glass-panel p-8 text-center space-y-3 mt-4">
@@ -86,20 +101,15 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-4 animate-slide-up pb-6">
-      <div className="glass-panel-flush rounded-2xl p-1 flex">
-        {(["history", "settings"] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={clsx(
-              "flex-1 rounded-xl py-2.5 text-sm font-semibold capitalize transition-colors",
-              tab === t ? "bg-vlite-navy-light text-white" : "text-ink-muted hover:text-ink-light dark:hover:text-ink-dark"
-            )}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      <SegmentedTabs
+        layoutId="profile-tabs"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "history", label: "History" },
+          { value: "settings", label: "Settings" },
+        ]}
+      />
 
       {tab === "history" ? (
         <TradeHistoryList />
@@ -107,16 +117,33 @@ export default function ProfilePage() {
         <div className="space-y-4">
           <ProfileCompletenessCard hasUsername={!!username} hasAvatar={!!profile.avatarDataUrl} />
 
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-panel p-6 text-center space-y-3">
-            <AvatarUpload />
-            <div>
-              <p className="font-display text-lg font-semibold">{username ? `@${username}` : shortAddr(address!)}</p>
-              {username && <p className="text-xs text-ink-muted tech-mono">{shortAddr(address!)}</p>}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="glass-panel rounded-[2rem] relative overflow-hidden p-6 text-center space-y-3"
+          >
+            <div className="portfolio-wash absolute inset-0" aria-hidden />
+            <div className="relative space-y-3">
+              <AvatarUpload />
+              <div>
+                <p className="text-xl font-bold tracking-tight">{username ? `@${username}` : shortAddr(address!)}</p>
+                {username && <p className="text-xs text-ink-muted tech-mono">{shortAddr(address!)}</p>}
+              </div>
+              {username && (
+                <button
+                  type="button"
+                  onClick={copyPayLink}
+                  className="mx-auto inline-flex items-center gap-1.5 rounded-full glass-panel-flush px-4 min-h-[44px] text-xs font-semibold"
+                >
+                  {linkCopied ? <CheckCircle2 size={14} className="text-success" /> : <Link2 size={14} />}
+                  {linkCopied ? "Pay link copied" : "Copy my pay link"}
+                </button>
+              )}
+              <BioEditor />
             </div>
-            <BioEditor />
           </motion.div>
 
-          <div className="card-frost p-5">
+          <div className="glass-panel p-5">
             <SocialLinksEditor />
           </div>
 
@@ -124,7 +151,7 @@ export default function ProfilePage() {
             <BankDetailsEditor />
           </div>
 
-          <div className="card-frost p-4 space-y-2">
+          <div className="glass-panel p-4 space-y-2">
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2.5 text-sm font-medium">
                 <Save size={16} className="text-vlite-cyan" /> Save profile

@@ -181,7 +181,7 @@ export function UsernameCard() {
   const waitLabel = (verb: string) => (confirming ? "Confirming on-chain…" : `${verb}…`);
 
   return (
-    <div className="card-frost p-5 space-y-4">
+    <div className="glass-panel p-5 space-y-4">
       <h3 className="font-semibold text-sm flex items-center gap-1.5">
         <AtSign size={15} className="text-vlite-cyan" /> Username
       </h3>

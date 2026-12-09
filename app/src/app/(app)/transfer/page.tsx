@@ -6,6 +6,7 @@ import { useP2PStore } from "@/store/useP2PStore";
 import clsx from "clsx";
 import { ArrowDownUp, AtSign, Banknote, ChevronRight, Globe, PiggyBank, QrCode, Send, type LucideIcon } from "lucide-react";
 import { TileArt } from "@/components/TileArt";
+import { SectionHeader } from "@/components/SectionHeader";
 import { TransferSheet, type TransferSheetKind } from "@/components/transfer/TransferSheet";
 
 interface GalleryCard {
@@ -68,12 +69,12 @@ function TransferGallery() {
   return (
     <div className="space-y-5 animate-slide-up">
       <section className="space-y-3">
-        <p className="px-1 text-sm font-medium text-ink-muted">Move money</p>
+        <SectionHeader title="Move money" />
         <div className="grid grid-cols-3 gap-3">{MOVE_MONEY.map(renderCard)}</div>
       </section>
 
       <section className="space-y-3">
-        <p className="px-1 text-sm font-medium text-ink-muted">Grow &amp; convert</p>
+        <SectionHeader title="Grow & convert" />
         <div className="grid grid-cols-3 gap-3">
           {GROW.map(renderCard)}
           {/* Cash out = sell crypto for local currency on P2P (same as Home's Cash out). */}

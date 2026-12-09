@@ -64,7 +64,7 @@ export function OfferCard({
     >
       <Link
         href={`/p2p/offer/${offer.id}`}
-        className="glass-panel block p-3.5 space-y-2.5 hover:-translate-y-0.5 transition-transform"
+        className="glass-panel block p-4 space-y-3 hover:-translate-y-0.5 hover:shadow-card dark:hover:shadow-card-dark active:scale-[0.99] transition-[transform,box-shadow]"
       >
         {/* 1. Merchant: avatar, then username (bold) + verified badge + rating on one line. The username truncates first,
             so the badge and rating always stay visible. */}
