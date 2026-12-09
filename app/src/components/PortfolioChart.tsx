@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AreaChart, Area, ResponsiveContainer, XAxis, Tooltip } from "recharts";
 import { AnimatePresence, motion } from "framer-motion";
 import clsx from "clsx";
-import { ArrowDownRight, ArrowDownUp, ArrowUpRight, Banknote, Check, ChevronDown, CreditCard, Eye, EyeOff, Plus, QrCode, Repeat, Send, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowDownUp, ArrowUpRight, Banknote, Check, ChevronDown, CreditCard, Eye, EyeOff, HandCoins, Plus, QrCode, Repeat, Send, Sparkles } from "lucide-react";
 import { HomeActionSheet, type SheetTile } from "@/components/HomeActionSheet";
 import { BuyWithCardSheet } from "@/components/transfer/BuyWithCardSheet";
 import { TransferSheet, type TransferSheetKind } from "@/components/transfer/TransferSheet";
@@ -98,6 +98,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
       },
       tourKey: "transfer-funds",
     },
+    { key: "request", label: "Request", icon: HandCoins, onClick: () => setTransferKind("request") },
     { key: "swap", label: "Swap", icon: ArrowDownUp, onClick: () => setTransferKind("swap") },
     {
       key: "cashout",

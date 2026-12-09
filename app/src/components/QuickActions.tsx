@@ -17,7 +17,7 @@ export interface QuickAction {
 /** The row of round primary actions under the balance: big tap targets, icon over label. */
 export function QuickActions({ actions }: { actions: QuickAction[] }) {
   return (
-    <div className="relative grid grid-cols-4 gap-2 mt-5">
+    <div className="relative grid grid-cols-5 gap-1 mt-5">
       {actions.map((a, i) => {
         const Icon = a.icon;
         return (

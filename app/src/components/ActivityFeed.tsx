@@ -5,6 +5,8 @@ import { formatDistanceToNow } from "date-fns";
 import { ShieldCheck, Star } from "lucide-react";
 import { useRecentSettledTrades } from "@/hooks/useRecentSettledTrades";
 import { useUsernameOf } from "@/hooks/useUsernameRegistry";
+import { TokenIcon } from "@/components/TokenIcon";
+import type { TokenSymbol } from "@/lib/constants";
 
 /** date-fns says "about 1 hour ago" — drop the "about" so it reads "1 hour ago". Nothing else about the wording changes. */
 function relativeTime(ms: number): string {
@@ -17,6 +19,7 @@ function shortAddr(addr: string) {
 
 interface ActivityRow {
   id: string;
+  token: TokenSymbol;
   pair: string;
   merchant: `0x${string}` | null;
   stars: number | null;
@@ -39,19 +42,22 @@ function ActivityFeedRow({ row, delay }: { row: ActivityRow; delay: number }) {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay }}
-      className="flex items-center justify-between text-sm"
+      className="flex items-center justify-between gap-3 min-h-[48px] text-sm"
     >
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="font-medium">{row.pair}</span>
-        {merchantLabel && <span className="text-ink-muted truncate">· {merchantLabel}</span>}
+      <div className="flex items-center gap-3 min-w-0">
+        <TokenIcon symbol={row.token} size={32} />
+        <div className="min-w-0">
+          <p className="font-semibold leading-tight">{row.pair}</p>
+          {merchantLabel && <p className="text-xs text-ink-muted truncate">with {merchantLabel}</p>}
+        </div>
       </div>
-      <div className="flex items-center gap-2 text-ink-muted shrink-0">
+      <div className="flex flex-col items-end gap-0.5 shrink-0">
         {row.stars != null && (
-          <span className="flex items-center gap-0.5 text-vlite-gold">
-            <Star size={12} fill="currentColor" /> {row.stars.toFixed(1)}
+          <span className="flex items-center gap-0.5 text-xs font-semibold text-vlite-gold stat-mono">
+            <Star size={12} fill="currentColor" aria-hidden /> {row.stars.toFixed(1)}
           </span>
         )}
-        <span>{row.activityAt > 0 ? relativeTime(row.activityAt * 1000) : ""}</span>
+        <span className="text-xs text-ink-muted">{row.activityAt > 0 ? relativeTime(row.activityAt * 1000) : ""}</span>
       </div>
     </motion.div>
   );
@@ -80,6 +86,7 @@ export function ActivityFeed() {
       const stars = t.ratings.length > 0 ? t.ratings.reduce((sum, r) => sum + r.stars, 0) / t.ratings.length : null;
       return {
         id: t.id.toString(),
+        token: t.tokenSymbol,
         pair: `${t.tokenSymbol} → ${t.fiatCurrency}`,
         merchant: t.merchant ?? null,
         stars,
@@ -90,10 +97,10 @@ export function ActivityFeed() {
     .slice(0, 5);
 
   return (
-    <div className="card-frost p-4">
+    <div className="glass-panel p-4">
       <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-1.5 text-sm font-medium">
-          <ShieldCheck size={15} className="text-success" />
+        <div className="flex items-center gap-1.5 text-sm font-semibold">
+          <ShieldCheck size={15} className="text-success" aria-hidden />
           Live on vLitePay
         </div>
         <span className="flex items-center gap-1.5 text-xs text-ink-muted">
@@ -112,9 +119,9 @@ export function ActivityFeed() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-ink-muted text-center py-2">No completed trades yet — be the first!</p>
+        <p className="text-sm text-ink-muted text-center py-3">No completed trades yet. Be the first!</p>
       ) : (
-        <div className="space-y-2.5">
+        <div className="divide-y divide-black/[0.05] dark:divide-white/5">
           {rows.map((row, i) => (
             <ActivityFeedRow key={row.id} row={row} delay={i * 0.08} />
           ))}

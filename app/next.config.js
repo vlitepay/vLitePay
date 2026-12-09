@@ -4,6 +4,10 @@ const nextConfig = {
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],
   },
+  // Short pay links: vlitepay.com/@username (optionally ?amount=&token=&note=) opens the pay page for that username.
+  async rewrites() {
+    return [{ source: "/@:username", destination: "/pay/:username" }];
+  },
   webpack: (config) => {
     // --- Why this exists ---
     // wagmi's `connectors` package re-exports EVERY connector (injected,

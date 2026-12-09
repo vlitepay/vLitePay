@@ -1,6 +1,7 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useEffect } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { AlertOctagon, CheckCircle2, ExternalLink, Loader2, Share2 } from "lucide-react";
 import { shareReceipt } from "@/lib/share";
 
@@ -30,6 +31,8 @@ export interface ReceiptCardProps {
   footerNote?: string;
   onDone?: () => void;
   doneLabel?: string;
+  /** Fire a short confetti burst when a success card first appears. Off by default so a receipt reopened from history stays calm. */
+  celebrate?: boolean;
 }
 
 /**
@@ -59,8 +62,23 @@ export function ReceiptCard({
   footerNote,
   onDone,
   doneLabel = "Done",
+  celebrate = false,
 }: ReceiptCardProps) {
   const canShare = !!(shareText || shareUrl);
+  const reduceMotion = useReducedMotion();
+
+  // One short burst on the first success render; skipped for reduced motion.
+  useEffect(() => {
+    if (!celebrate || status !== "success" || reduceMotion) return;
+    let cancelled = false;
+    import("canvas-confetti").then(({ default: confetti }) => {
+      if (cancelled) return;
+      confetti({ particleCount: 70, spread: 70, startVelocity: 32, origin: { y: 0.45 }, colors: ["#22D3EE", "#6366F1", "#7C3AED", "#FBBF24"], disableForReducedMotion: true });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [celebrate, status, reduceMotion]);
 
   async function handleShare() {
     if (!canShare) return;
@@ -71,7 +89,27 @@ export function ReceiptCard({
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-panel p-8 text-center space-y-4">
       <div>
         {status === "pending" && <Loader2 className="mx-auto animate-spin text-vlite-cyan" size={36} />}
-        {status === "success" && <CheckCircle2 className="mx-auto text-success" size={36} />}
+        {status === "success" && (
+          <div className="relative mx-auto h-16 w-16 flex items-center justify-center">
+            {!reduceMotion && (
+              <motion.span
+                aria-hidden
+                className="absolute inset-0 rounded-full bg-success/25"
+                initial={{ scale: 0.6, opacity: 0.8 }}
+                animate={{ scale: 1.6, opacity: 0 }}
+                transition={{ duration: 0.9, ease: "easeOut" }}
+              />
+            )}
+            <motion.div
+              initial={reduceMotion ? false : { scale: 0.3, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 260, damping: 16 }}
+              className="h-14 w-14 rounded-full bg-success/15 flex items-center justify-center"
+            >
+              <CheckCircle2 className="text-success" size={36} />
+            </motion.div>
+          </div>
+        )}
         {status === "failed" && <AlertOctagon className="mx-auto text-danger" size={36} />}
       </div>
 

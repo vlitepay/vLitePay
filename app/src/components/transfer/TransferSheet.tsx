@@ -8,8 +8,9 @@ import { DepositPanel } from "@/components/transfer/DepositPanel";
 import { SwapPanel } from "@/components/transfer/SwapPanel";
 import { EarnPanel } from "@/components/transfer/EarnPanel";
 import { UsernameCard } from "@/components/transfer/UsernameCard";
+import { RequestPanel } from "@/components/transfer/RequestPanel";
 
-export type TransferSheetKind = "send" | "other" | "deposit" | "swap" | "earn" | "username";
+export type TransferSheetKind = "send" | "other" | "deposit" | "swap" | "earn" | "username" | "request";
 
 /** Title + sheet height per kind. "tall" = a fixed ~62% of the viewport; the others are only as tall as their content (capped at 62%). */
 const SHEETS: Record<TransferSheetKind, { title: string; tall: boolean }> = {
@@ -19,6 +20,7 @@ const SHEETS: Record<TransferSheetKind, { title: string; tall: boolean }> = {
   swap: { title: "Swap", tall: true },
   earn: { title: "Earn", tall: false },
   username: { title: "Username", tall: false },
+  request: { title: "Request money", tall: true },
 };
 
 function Panel({ kind }: { kind: TransferSheetKind }) {
@@ -35,6 +37,8 @@ function Panel({ kind }: { kind: TransferSheetKind }) {
       return <EarnPanel />;
     case "username":
       return <UsernameCard />;
+    case "request":
+      return <RequestPanel />; // your @username pay link as a QR code, with optional amount and note
   }
 }
 

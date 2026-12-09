@@ -13,7 +13,7 @@ type TourStep = { key: string; text: string };
 // In order. A step is used only if its [data-tour="<key>"] control is on Home right now.
 const ALL_STEPS: TourStep[] = [
   { key: "add-funds", text: "Add funds: deposit to your address, buy with a card, or buy from people on P2P." },
-  { key: "transfer-funds", text: "Send: pay someone by username or address. Swap and Cash out sit right beside it." },
+  { key: "transfer-funds", text: "Send: pay someone by username or address. Request, Swap and Cash out sit right beside it." },
   { key: "earn", text: "Earn: put USDC or EURC in a vault to earn yield." },
   { key: "search", text: "Search: find people by username." },
   { key: "notifications", text: "Notifications: trade and account updates show up here." },

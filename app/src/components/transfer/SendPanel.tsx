@@ -53,11 +53,13 @@ export function SendPanel() {
   useEffect(() => {
     const to = searchParams.get("to");
     if (to) setRecipientInput(to.toLowerCase().replace(/[^a-z0-9_]/g, ""));
-    // A "Send again" contact tapped on Home hands its username over once, then clears it.
-    const { recipient, setRecipient } = useSendPrefillStore.getState();
+    // A "Send again" contact (Home) or a pay link hands its recipient (and, for a pay link, amount + token) over once, then clears it.
+    const { recipient, amount: prefillAmount, token: prefillToken, clear } = useSendPrefillStore.getState();
     if (recipient) {
       setRecipientInput(recipient.toLowerCase().replace(/[^a-z0-9_]/g, ""));
-      setRecipient(null);
+      if (prefillToken) setToken(prefillToken);
+      if (prefillAmount) setAmount(prefillAmount);
+      clear();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -75,6 +77,8 @@ export function SendPanel() {
   }, [tokenMenuOpen]);
   const [chain, setChain] = useState<string>("arc");
   const [amount, setAmount] = useState("");
+  // Two steps: fill in the form, then review before anything is signed.
+  const [reviewing, setReviewing] = useState(false);
   const [receipt, setReceipt] = useState<{
     kind: "local" | "cctp";
     hash: `0x${string}`;
@@ -189,6 +193,7 @@ export function SendPanel() {
   }
 
   function resetSend() {
+    setReviewing(false);
     setReceipt(null);
     setMintInfo(null);
     setAmount("");
@@ -289,6 +294,7 @@ export function SendPanel() {
         shareUrl={`https://testnet.arcscan.app/tx/${receipt.hash}`}
         onDone={resetSend}
         doneLabel="Send another"
+        celebrate
       />
     );
   }
@@ -296,6 +302,56 @@ export function SendPanel() {
   // Same card treatment and gap as the Swap screen: no inset top-edge line.
   const cardClass =
     "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
+
+  // Step 2 — review: everything that will be sent, shown once more before the wallet is asked to sign.
+  if (reviewing && valid && resolvedAddress) {
+    const destination = isCrossChain ? (CCTP_CHAINS.find((c) => c.key === chain)?.label ?? chain) : "Arc";
+    const typed = recipientInput.trim();
+    const toLabel = typed.toLowerCase().startsWith("0x") ? `${resolvedAddress.slice(0, 6)}…${resolvedAddress.slice(-4)}` : `@${typed}`;
+    return (
+      <div className="space-y-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted px-1">Step 2 of 2 · Review</p>
+        <div className={clsx(cardClass, "text-center space-y-1 py-6")}>
+          <p className="text-xs text-ink-muted">You&apos;re sending</p>
+          <p className="stat-mono text-4xl font-bold tracking-[-0.03em]">
+            {formatTokenAmount(numericAmount, token)} {token}
+          </p>
+          <p className="text-xs text-ink-muted stat-mono">≈{usdValue.toLocaleString("en-US", { style: "currency", currency: "USD" })}</p>
+        </div>
+        <div className={clsx(cardClass, "text-sm space-y-2")}>
+          <div className="flex justify-between gap-3">
+            <span className="text-ink-muted">To</span>
+            <span className="font-semibold text-right break-all">{toLabel}</span>
+          </div>
+          <div className="flex justify-between gap-3">
+            <span className="text-ink-muted">Network</span>
+            <span className="font-medium">{destination}</span>
+          </div>
+          <div className="flex justify-between gap-3">
+            <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
+            <span className="stat-mono">
+              {formatTokenAmount(fee, token)} {token}
+            </span>
+          </div>
+          <div className="flex justify-between gap-3 border-t border-black/[0.06] dark:border-white/10 pt-2 font-semibold">
+            <span>Recipient receives</span>
+            <span className="stat-mono">
+              {formatTokenAmount(Math.max(netAmount, 0), token)} {token}
+            </span>
+          </div>
+        </div>
+        <ErrorNotice message={error} />
+        <div className="grid grid-cols-3 gap-3">
+          <button type="button" onClick={() => setReviewing(false)} disabled={busy} className="btn-vlite-secondary">
+            Back
+          </button>
+          <button type="button" onClick={handleSend} disabled={busy} className="btn-vlite-primary col-span-2">
+            {busy ? "Confirming send…" : "Confirm and send"}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -389,8 +445,8 @@ export function SendPanel() {
       <ErrorNotice message={error} />
       {isSelfSend && <p className="text-sm text-danger">You can't send to yourself.</p>}
 
-      <button onClick={handleSend} disabled={!valid || busy} className="btn-vlite-primary w-full">
-        {busy ? "Confirming send…" : "Send"}
+      <button onClick={() => setReviewing(true)} disabled={!valid || busy} className="btn-vlite-primary w-full">
+        Review
       </button>
     </div>
   );
