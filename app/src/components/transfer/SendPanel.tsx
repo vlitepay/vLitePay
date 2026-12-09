@@ -15,6 +15,7 @@ import { ChainSelector } from "./ChainSelector";
 import { formatTokenAmount } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 import { useVLiteStore } from "@/store/useVLiteStore";
+import { useSendPrefillStore } from "@/store/useSendPrefillStore";
 import { ReceiptCard } from "@/components/ReceiptCard";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { fetchCctpMessageStatus, destinationExplorerTxUrl, CCTP_DOMAIN } from "@/lib/cctp";
@@ -52,6 +53,12 @@ export function SendPanel() {
   useEffect(() => {
     const to = searchParams.get("to");
     if (to) setRecipientInput(to.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+    // A "Send again" contact tapped on Home hands its username over once, then clears it.
+    const { recipient, setRecipient } = useSendPrefillStore.getState();
+    if (recipient) {
+      setRecipientInput(recipient.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+      setRecipient(null);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [token, setToken] = useState<TokenSymbol>("USDC");

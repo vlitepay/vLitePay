@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useAccount } from "wagmi";
 import { formatUnits } from "viem";
 import { formatDistanceToNow } from "date-fns";
@@ -132,19 +133,26 @@ export function HomeRecentCard() {
         })
       : [];
 
-    return [...fromNotifications, ...fromTrades].sort((a, b) => b.timestamp - a.timestamp).slice(0, 2);
+    return [...fromNotifications, ...fromTrades].sort((a, b) => b.timestamp - a.timestamp).slice(0, 4);
   }, [notifications, trades, address]);
 
   return (
     // glass-panel = the same material as the "Your assets" list (BalanceList). The old card-frost is a dark-surface card whose light-theme
     // fill is a flat grey (bg-black/40) with forced light text; in dark theme the two classes resolve to the same fill/border/blur.
     <div className="glass-panel p-4">
-      <p className="text-sm font-medium mb-3">Recent</p>
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-sm font-semibold">Recent activity</p>
+        {items.length > 0 && (
+          <Link href="/profile" className="text-xs font-semibold text-ink-muted hover:text-ink-light dark:hover:text-ink-dark transition-colors">
+            See all
+          </Link>
+        )}
+      </div>
 
       {items.length === 0 ? (
-        <p className="text-sm text-ink-muted text-center py-2">No recent activity.</p>
+        <p className="text-sm text-ink-muted text-center py-3">Nothing yet. Your sends, swaps and trades will show up here.</p>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-1 -mx-2">
           {items.map((item) => {
             const body = (
               <>
@@ -158,9 +166,14 @@ export function HomeRecentCard() {
                 <span className="text-sm font-medium shrink-0 pl-2">{item.amount}</span>
               </>
             );
-            const rowClass = "flex items-center justify-between w-full text-left";
+            const rowClass = "flex items-center justify-between w-full text-left rounded-xl px-2 py-2 min-h-[48px]";
             return item.receipt ? (
-              <button key={item.key} type="button" onClick={() => setOpenReceipt(item.receipt!)} className={`${rowClass} active:opacity-70 transition-opacity`}>
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setOpenReceipt(item.receipt!)}
+                className={`${rowClass} hover:bg-white/40 dark:hover:bg-white/5 active:opacity-70 transition-colors`}
+              >
                 {body}
               </button>
             ) : (

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { SendAgainRow } from "@/components/SendAgainRow";
+import { useSendPrefillStore } from "@/store/useSendPrefillStore";
 import { PortfolioChart } from "@/components/PortfolioChart";
 import { HomeRecentCard } from "@/components/HomeRecentCard";
 import { WelcomeTour } from "@/components/WelcomeTour";
@@ -27,6 +29,12 @@ export default function HomePage() {
   const { rates, refetch: refetchRates } = useExchangeRates();
   const portfolioHistory = useVLiteStore((s) => s.portfolioHistory);
   const setPortfolioHistory = useVLiteStore((s) => s.setPortfolioHistory);
+  // "Send again": hand the tapped username to the Send panel, then ask the balance card to open the Send sheet.
+  const [sendRequest, setSendRequest] = useState(0);
+  const sendTo = (username: string) => {
+    useSendPrefillStore.getState().setRecipient(username);
+    setSendRequest((n) => n + 1);
+  };
   const portfolioHidden = useVLiteStore((s) => s.portfolioHidden);
   const togglePortfolioHidden = useVLiteStore((s) => s.togglePortfolioHidden);
 
@@ -149,7 +157,10 @@ export default function HomePage() {
           history={history}
           hidden={portfolioHidden}
           onToggleHidden={togglePortfolioHidden}
+          sendRequest={sendRequest}
         />
+
+        <SendAgainRow onSelect={sendTo} />
 
         <HomeRecentCard />
 
