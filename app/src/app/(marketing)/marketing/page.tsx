@@ -4,6 +4,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { TokenIcon } from "@/components/TokenIcon";
 import { MarketingPhotoCarousel } from "@/components/marketing/MarketingPhotoCarousel";
 import { XIcon, TelegramIcon } from "@/components/marketing/MarketingSocialIcons";
+import { OG_IMAGE } from "@/lib/ogImage";
 import { MarketingNav } from "@/components/marketing/MarketingNav";
 import { HowItWorks, EverydayExtras, FinalCta } from "@/components/marketing/MarketingSections";
 import { Instagram, Mail, ShieldCheck, Zap, Handshake, WalletCards } from "lucide-react";
@@ -33,7 +34,7 @@ const SITE_DESCRIPTION =
   "Pay a username. Buy USDC with card. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.";
 
 export const metadata: Metadata = {
-  title: SITE_TITLE,
+  title: { absolute: SITE_TITLE },
   description: SITE_DESCRIPTION,
   keywords: ["USDC", "stablecoin wallet", "P2P escrow", "airtime top up", "Arc", "Circle", "Africa payments"],
   openGraph: {
@@ -41,9 +42,11 @@ export const metadata: Metadata = {
     siteName: "vLitePay",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: [{ url: "/marketing/move.webp", alt: "vLitePay" }],
+    url: "/",
+    images: [OG_IMAGE],
   },
-  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION, images: ["/marketing/move.webp"] },
+  twitter: { card: "summary_large_image", site: "@vlitepay", title: SITE_TITLE, description: SITE_DESCRIPTION, images: [OG_IMAGE.url] },
+  alternates: { canonical: "/" },
 };
 
 // Same defaults as store/useSupportConfigStore.ts (support@vlitepay.com,

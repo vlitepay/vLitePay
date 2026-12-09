@@ -209,7 +209,8 @@ Each folder ships an `.env.example` with comments. Never commit real values. Any
 | `NEXT_PUBLIC_USERNAME_REGISTRY_ADDRESS`, `NEXT_PUBLIC_P2P_ESCROW_ADDRESS` | Deployed contract addresses |
 | `NEXT_PUBLIC_SEND_WITH_FEE_ADDRESS` | Optional. Enables the single-transaction send with fee |
 | `NEXT_PUBLIC_TREASURY_ADDRESS` | Receives the send fee on added chains |
-| `NEXT_PUBLIC_APP_URL` | Optional. Public origin used when building pay links |
+| `NEXT_PUBLIC_APP_URL` | Optional. Public origin of the app, used for pay links and link previews (defaults to `https://app.vlitepay.com`) |
+| `NEXT_PUBLIC_SITE_URL` | Optional. Public origin of the marketing site, used for its link previews (defaults to `https://vlitepay.com`) |
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | WalletConnect project |
 | `NEXT_PUBLIC_CIRCLE_APP_ID`, `CIRCLE_API_KEY` | Circle Programmable Wallets, swap, earn and onramp (server key stays private) |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_GOOGLE_REDIRECT_URI` | Google sign-in through Circle |

@@ -17,13 +17,37 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
 
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://app.vlitepay.com").replace(/\/+$/, "");
+const TITLE = "vLitePay: Your money. Local rails. One wallet.";
+const DESCRIPTION = "Pay a username. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.";
+
+// Open Graph and Twitter cards for every page. The preview image comes from opengraph-image.tsx / twitter-image.tsx in this folder.
 export const metadata: Metadata = {
-  title: "Your money. Local rails. One wallet.",
-  description: "Pay a username. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.",
-  icons: { icon: "/brand/vlitepay-mark.png", apple: "/brand/vlitepay-mark.png" },
+  metadataBase: new URL(APP_URL),
+  title: { default: TITLE, template: "%s | vLitePay" },
+  description: DESCRIPTION,
+  applicationName: "vLitePay",
+  keywords: ["vLitePay", "USDC wallet", "stablecoin", "P2P escrow", "airtime top up", "send money by username"],
+  icons: { icon: "/brand/vlitepay-mark.png", apple: "/icons/pwa/apple-touch-icon.png" },
+  openGraph: {
+    type: "website",
+    siteName: "vLitePay",
+    title: TITLE,
+    description: DESCRIPTION,
+    url: "/",
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    site: "@vlitepay",
+    creator: "@vlitepay",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
+    title: "vLitePay",
   },
 };
 

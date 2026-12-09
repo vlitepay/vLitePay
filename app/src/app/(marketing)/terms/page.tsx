@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { OG_IMAGE } from "@/lib/ogImage";
 import { LegalPage } from "@/components/marketing/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Terms | vLitePay",
+  title: "Terms",
   description: "The terms for using vLitePay.",
+  alternates: { canonical: "/terms" },
+  openGraph: { type: "article", siteName: "vLitePay", title: "Terms | vLitePay", description: "The terms for using vLitePay.", url: "/terms", images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", title: "Terms | vLitePay", description: "The terms for using vLitePay.", images: [OG_IMAGE.url] },
 };
 
 const PARAGRAPHS = [

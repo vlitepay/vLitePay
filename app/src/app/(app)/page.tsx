@@ -11,6 +11,8 @@ import { BalanceList } from "@/components/BalanceList";
 import { HomeGreeting } from "@/components/HomeGreeting";
 import { LocalCurrencyDefault } from "@/components/LocalCurrencyDefault";
 import { LiveTicker } from "@/components/LiveTicker";
+import { GetStartedCard } from "@/components/GetStartedCard";
+import { InstallAppCard } from "@/components/InstallAppCard";
 import { SectionHeader } from "@/components/SectionHeader";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
@@ -109,6 +111,8 @@ export default function HomePage() {
           sendRequest={sendRequest}
         />
 
+        <GetStartedCard hasFunds={totalUsd > 0} />
+
         <LiveTicker href="/p2p" />
 
         <SendAgainRow onSelect={sendTo} />
@@ -128,6 +132,8 @@ export default function HomePage() {
         </section>
 
         <HomeRecentCard />
+
+        <InstallAppCard />
 
       </div>
     </PullToRefresh>

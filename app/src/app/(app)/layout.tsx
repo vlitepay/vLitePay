@@ -6,6 +6,7 @@ import { ActiveTradeBanner } from "@/components/p2p/ActiveTradeBanner";
 import { AuthGate } from "@/components/auth/AuthGate";
 import { PublicIconPreload } from "@/components/PublicIconPreload";
 import { ErrorToaster } from "@/components/shared/ErrorToaster";
+import { PwaRegister } from "@/components/PwaRegister";
 
 /**
  * The logged-in app shell — Providers (WagmiProvider, QueryClientProvider,
@@ -23,6 +24,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <Providers>
       <PublicIconPreload />
+      <PwaRegister />
       <ErrorToaster />
       <AuthSync />
       <AuthGate>

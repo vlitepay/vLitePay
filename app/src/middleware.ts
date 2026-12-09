@@ -43,7 +43,13 @@ export function middleware(request: NextRequest) {
     return NextResponse.rewrite(url);
   }
 
-  if (pathname === "/marketing" || pathname === "/terms" || pathname === "/privacy") {
+  if (
+    pathname === "/marketing" ||
+    pathname === "/terms" ||
+    pathname === "/privacy" ||
+    pathname === "/opengraph-image" ||
+    pathname === "/twitter-image"
+  ) {
     return NextResponse.next();
   }
 

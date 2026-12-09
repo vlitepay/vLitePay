@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B0E1A" />
+    <title>You're offline | vLitePay</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; text-align: center;
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #f4f5fa;
+        background: radial-gradient(at 20% 0%, rgba(34,211,238,.18) 0, transparent 50%), radial-gradient(at 80% 100%, rgba(124,58,237,.22) 0, transparent 50%), #0b0e1a;
+      }
+      main { max-width: 320px; }
+      img { width: 72px; height: 72px; border-radius: 50%; }
+      h1 { font-size: 22px; margin: 20px 0 8px; letter-spacing: -0.02em; }
+      p { margin: 0 0 24px; color: #a3a8bb; line-height: 1.5; font-size: 15px; }
+      button {
+        min-height: 48px; padding: 0 28px; border: 0; border-radius: 16px; font-size: 16px; font-weight: 600; color: #fff; cursor: pointer;
+        background: linear-gradient(135deg, #22d3ee 0%, #6366f1 55%, #7c3aed 100%);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/pwa/icon-192.png" alt="vLitePay" width="72" height="72" />
+      <h1>You're offline</h1>
+      <p>vLitePay needs a connection to show your balance and move money. Check your network, then try again.</p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+  </body>
+</html>
