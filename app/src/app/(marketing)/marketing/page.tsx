@@ -28,7 +28,7 @@ import type { TokenSymbol } from "@/lib/constants";
  * app's own metadata in layout.tsx is untouched.
  */
 export const metadata: Metadata = {
-  title: "vLitePay — Your money. Local rails. One wallet.",
+  title: "vLitePay: Your money. Local rails. One wallet.",
   description: "Pay a username. Buy USDC with card. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.",
 };
 
@@ -176,8 +176,8 @@ export default function MarketingLandingPage() {
         {/* 7. Trust */}
         <section className="text-center max-w-lg mx-auto">
           <p className="text-sm text-ink-muted">
-            vLitePay is a technology platform, not a bank. Funds move on public stablecoin rails. You stay in control
-            of your wallet.
+            vLitePay is a non-custodial wallet, not a bank. Your money moves on public stablecoin rails and you stay in
+            control of your wallet.
           </p>
         </section>
       </main>
@@ -202,7 +202,7 @@ export default function MarketingLandingPage() {
         </div>
 
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <p className="text-xs text-ink-muted">© 2026 vLitePay. A technology platform, not a bank.</p>
+          <p className="text-xs text-ink-muted">© 2026 vLitePay. All rights reserved.</p>
           <div className="flex items-center gap-3">
             {SOCIAL_LINKS.map(({ label, href, Icon, external }) => (
               <a

@@ -101,7 +101,7 @@ export function pickVaultPerAsset(vaults: EarnVault[] | null, suppliedByVault: R
 
 /** 4.2 -> "4.2%"; undefined (kit returned no APY) -> "—". */
 export function formatEarnApy(apy: number | undefined): string {
-  return apy === undefined ? "—" : `${apy.toFixed(1)}%`;
+  return apy === undefined ? "-" : `${apy.toFixed(1)}%`;
 }
 
 function toNumber(v: unknown): number | undefined {
@@ -163,7 +163,7 @@ export async function exploreEarnVaults(): Promise<EarnVault[]> {
     });
   }
   if (vaults.length > 0 && vaults.every((v) => String(readVaultAsset(v)).toUpperCase() === "USDC")) {
-    console.log("[earn] explore: every vault is USDC — no EURC vault was returned");
+    console.log("[earn] explore: every vault is USDC. No EURC vault was returned");
   }
 
   return vaults.map(normalizeVault).filter((v): v is EarnVault => v !== null);

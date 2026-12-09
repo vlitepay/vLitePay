@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   }
   if (!userToken || typeof userToken !== "string") {
     return NextResponse.json(
-      { error: "No live Circle session — this route is for Circle Digital Wallets only." },
+      { error: "No live Circle session. This route is for Circle Digital Wallets only." },
       { status: 401 }
     );
   }

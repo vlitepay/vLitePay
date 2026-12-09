@@ -165,7 +165,7 @@ export function AmountEntryPanel({
           </p>
         )}
         <p className="text-xs text-ink-muted mt-1.5 stat-mono">
-          Limits: {formatTokenAmount(min, offer.tokenSymbol)}–{formatTokenAmount(max, offer.tokenSymbol)} {offer.tokenSymbol}
+          Limits: {formatTokenAmount(min, offer.tokenSymbol)} to {formatTokenAmount(max, offer.tokenSymbol)} {offer.tokenSymbol}
         </p>
       </div>
 

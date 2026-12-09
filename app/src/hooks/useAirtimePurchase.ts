@@ -45,7 +45,7 @@ export function useAirtimePurchase() {
 
   async function purchase(input: AirtimePurchaseInput): Promise<AirtimePurchaseResult | null> {
     if (!treasury) {
-      setError("Treasury address not loaded yet — try again in a moment.");
+      setError("Treasury address not loaded yet. Try again in a moment.");
       return null;
     }
 
@@ -80,7 +80,7 @@ export function useAirtimePurchase() {
         const body = await res.json().catch(() => ({}));
         throw new Error(
           body?.error
-            ? `${body.error} (payment confirmed on-chain — contact support with tx ${hash} if this persists)`
+            ? `${body.error} (payment confirmed on-chain. Contact support with tx ${hash} if this persists)`
             : "Payment confirmed on-chain, but the top-up provider request failed. Contact support with tx " + hash
         );
       }
@@ -100,7 +100,7 @@ export function useAirtimePurchase() {
       };
     } catch (err: any) {
       if (err instanceof ReceiptRevertedError) {
-        setError("Transaction reverted on-chain — no funds were charged.");
+        setError("Transaction reverted on-chain. No funds were charged.");
       } else if (err instanceof ReceiptTimeoutError) {
         setError(err.message);
       } else {

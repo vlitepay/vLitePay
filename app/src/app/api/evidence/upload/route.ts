@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
 
   if (!result) {
     return NextResponse.json(
-      { error: "Upload failed. Supabase may be unavailable — try again shortly." },
+      { error: "Upload failed. Supabase may be unavailable, try again shortly." },
       { status: 500 }
     );
   }

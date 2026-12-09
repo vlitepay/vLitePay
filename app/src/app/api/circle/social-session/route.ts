@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
         {
           error:
             payload?.message ||
-            "Google sign-in isn't available yet — this may need Circle Console configuration. Try email instead.",
+            "Google sign-in isn't available yet. This may need Circle Console configuration. Try email instead.",
         },
         { status: circleRes.status }
       );

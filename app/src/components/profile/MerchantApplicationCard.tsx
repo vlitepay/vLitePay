@@ -18,7 +18,7 @@ export function MerchantApplicationCard() {
     return (
       <Link href="/p2p/myshop" className="glass-panel flex items-center justify-between p-4 hover:-translate-y-0.5 transition-transform">
         <span className="flex items-center gap-2.5 text-sm font-medium">
-          <ShieldCheck size={16} className="text-success" /> You're an approved merchant — open MyShop
+          <ShieldCheck size={16} className="text-success" /> You're an approved merchant, open MyShop
         </span>
         <ChevronRight size={16} className="text-ink-muted" />
       </Link>
@@ -48,7 +48,7 @@ export function MerchantApplicationCard() {
               notify({
                 category: "merchant",
                 title: "Merchant application submitted",
-                message: "We'll review your application — reach out via the links above if you'd like to speed things up.",
+                message: "We'll review your application. Reach out via the links above if you'd like to speed things up.",
                 href: "/profile",
               });
             }

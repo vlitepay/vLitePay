@@ -126,7 +126,7 @@ export function OfferCard({
           </span>
           <span aria-hidden>·</span>
           <span>
-            Limits {formatTokenAmount(min, offer.tokenSymbol)}–{formatTokenAmount(max, offer.tokenSymbol)} {offer.tokenSymbol}
+            Limits {formatTokenAmount(min, offer.tokenSymbol)} to {formatTokenAmount(max, offer.tokenSymbol)} {offer.tokenSymbol}
           </span>
         </p>
 

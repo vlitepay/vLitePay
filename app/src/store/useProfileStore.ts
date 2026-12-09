@@ -10,7 +10,7 @@ export interface SocialLink {
 
 export interface BankAccount {
   id: string;
-  currency: string; // e.g. "NGN" — matches FIAT_CURRENCIES codes
+  currency: string; // e.g. "NGN", matches FIAT_CURRENCIES codes
   bankName: string;
   accountName: string;
   accountNumber: string;

@@ -59,7 +59,7 @@ const CCTP_MAX_FEE_BPS = 10n; // same conservative fallback ceiling outbound Sen
 const MESSAGE_RETRY_MS = 4_000;
 
 export const IRIS_WAIT_MESSAGE =
-  "Circle hasn't confirmed the burn yet. Your USDC is safe — tap Retry to check again.";
+  "Circle hasn't confirmed the burn yet. Your USDC is safe. Tap Retry to check again.";
 
 function readPending(): PendingBridge | null {
   try {
@@ -84,7 +84,7 @@ function writePending(p: PendingBridge | null) {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function describeBridgeError(err: unknown): string {
-  if (err instanceof ReceiptRevertedError) return "Transaction reverted on-chain — nothing was minted.";
+  if (err instanceof ReceiptRevertedError) return "Transaction reverted on-chain, nothing was minted.";
   if (err instanceof ReceiptTimeoutError) return err.message;
   return describeWalletWriteError(err, "Couldn't bring USDC to Arc right now.");
 }

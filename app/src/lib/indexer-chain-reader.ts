@@ -164,7 +164,7 @@ export async function readDisputesFromChain(): Promise<DisputeRowInput[]> {
     .map((t) => ({
       trade_id: t.trade_id,
       offer_id: t.offer_id,
-      raised_by: t.crypto_buyer, // best-effort placeholder — real raiser/arbiter is not scanned
+      raised_by: t.crypto_buyer, // best-effort placeholder. Real raiser/arbiter is not scanned
       evidence_uri: t.evidence_uri,
       status: t.status,
     }));

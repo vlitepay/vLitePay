@@ -131,7 +131,7 @@ async function sendCallOnce(
     }
     const refreshed = await refreshCircleSessionDetailed();
     if (refreshed === "dead") throw new CircleSessionExpiredError();
-    if (refreshed === "transient") throw new Error("Network request failed — couldn't refresh your session");
+    if (refreshed === "transient") throw new Error("Network request failed, couldn't refresh your session");
     return sendCallOnce(args, true);
   }
 

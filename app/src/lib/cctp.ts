@@ -65,10 +65,10 @@ export async function fetchCctpFeeQuotes(
     const res = await fetch(url, { headers: { Accept: "application/json" } });
     if (!res.ok) return null;
     const data = await res.json();
-    if (!Array.isArray(data) || data.length === 0) return null; // Iris empty — see above
+    if (!Array.isArray(data) || data.length === 0) return null; // Iris empty, see above
     return data as CctpFeeQuote[];
   } catch {
-    return null; // network error — same "don't fake it" treatment as an empty response
+    return null; // network error, same "don't fake it" treatment as an empty response
   }
 }
 

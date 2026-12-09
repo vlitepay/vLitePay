@@ -27,7 +27,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <AuthSync />
       <AuthGate>
         {/* Header + main fill at least the full dynamic viewport (main grows), so the page never ends short of the screen.
-            Bottom padding = the fixed BottomNav's footprint (nav + its margin) + the device safe-area inset — content ends
+            Bottom padding = the fixed BottomNav's footprint (nav + its margin) + the device safe-area inset, content ends
             just above the tab bar, with no extra slack beneath it. BottomNav / ActiveTradeBanner stay fixed siblings. */}
         <div className="flex min-h-dvh flex-col">
           <Header />

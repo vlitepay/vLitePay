@@ -158,7 +158,7 @@ async function runCircleDigitalWalletEarnRequestOnce(url: string, body: Record<s
     return await readEarnStream(url, body, onChallenge, ac.signal, () => clearTimeout(watchdog));
   } catch (e) {
     if (ac.signal.aborted && (e as { name?: string } | null)?.name === "AbortError") {
-      throw new Error("Network request failed — timed out waiting for Arc");
+      throw new Error("Network request failed. Timed out waiting for Arc");
     }
     throw e;
   } finally {
@@ -220,7 +220,7 @@ async function readEarnStream(
 
   if (streamError) throw new Error(streamError);
   if (!finalResult?.txHash) {
-    throw new Error("Request did not return a transaction hash — treating this as failed, not successful.");
+    throw new Error("Request did not return a transaction hash. Treating this as failed, not successful.");
   }
   return finalResult;
 }
@@ -290,7 +290,7 @@ export function useAppKitEarn() {
           const raw = (await depositToEarnVault({ adapter, vaultAddress, amount })) as any;
           const txHash = raw?.txHash;
           if (!txHash) {
-            setError("Deposit did not return a transaction hash — treating this as failed, not successful.");
+            setError("Deposit did not return a transaction hash. Treating this as failed, not successful.");
             return null;
           }
           actionResult = { txHash, explorerUrl: raw?.explorerUrl ?? `https://testnet.arcscan.app/tx/${txHash}`, vaultAddress, amount };
@@ -330,7 +330,7 @@ export function useAppKitEarn() {
           const raw = (await withdrawFromEarnVault({ adapter, vaultAddress, amount })) as any;
           const txHash = raw?.txHash;
           if (!txHash) {
-            setError("Withdrawal did not return a transaction hash — treating this as failed, not successful.");
+            setError("Withdrawal did not return a transaction hash. Treating this as failed, not successful.");
             return null;
           }
           actionResult = { txHash, explorerUrl: raw?.explorerUrl ?? `https://testnet.arcscan.app/tx/${txHash}`, vaultAddress, amount };

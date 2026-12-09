@@ -40,8 +40,8 @@ export function DisputeModal({ tradeId, onResolved }: { tradeId: bigint; onResol
   // this display-only data.
   const { trade } = useTrade(Number(tradeId));
   const { data: myUsername } = useMyUsername();
-  const region = trade ? regionForCurrency(trade.fiatCurrency) : "—";
-  const filedByLabel = myUsername ? `@${myUsername}` : address ? shortAddr(address) : "—";
+  const region = trade ? regionForCurrency(trade.fiatCurrency) : "-";
+  const filedByLabel = myUsername ? `@${myUsername}` : address ? shortAddr(address) : "-";
 
   function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const selected = e.target.files?.[0];
@@ -95,7 +95,7 @@ export function DisputeModal({ tradeId, onResolved }: { tradeId: bigint; onResol
       setFile(null);
       notify({
         category: "p2p_trade",
-        title: `Dispute raised — trade #${tradeId}`,
+        title: `Dispute raised, trade #${tradeId}`,
         message: "Funds stay locked in escrow until an arbiter reviews and resolves this trade.",
         href: `/p2p/trade/${tradeId}`,
       });

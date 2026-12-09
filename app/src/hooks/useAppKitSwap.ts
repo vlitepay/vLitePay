@@ -82,7 +82,7 @@ function describeAppKitSwapError(err: unknown): string {
   const base = describeWalletWriteError(err, "Swap couldn't be completed.");
   const lower = base.toLowerCase();
   if (lower.includes("no route") || lower.includes("liquidity") || lower.includes("insufficient")) {
-    return "No swap route available right now — Arc Testnet liquidity can be thin. Try again shortly.";
+    return "No swap route available right now. Arc Testnet liquidity can be thin. Try again shortly.";
   }
   return base;
 }
@@ -218,7 +218,7 @@ export function useAppKitSwap() {
       try {
         if (isCircleDigitalWallet) {
           const session = getCircleSession();
-          if (!session) throw new Error("No active Circle session — please sign in again.");
+          if (!session) throw new Error("No active Circle session. Please sign in again.");
           const res = await fetch("/api/swap/estimate", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -277,7 +277,7 @@ export function useAppKitSwap() {
               tokenIn,
               tokenOut,
               amountIn: amountDecimal,
-              amountOut: s.amountOut ?? quote?.estimatedOutput?.amount ?? "—",
+              amountOut: s.amountOut ?? quote?.estimatedOutput?.amount ?? "-",
               txHash: s.txHash,
               explorerUrl: s.txHash ? `https://testnet.arcscan.app/tx/${s.txHash}` : "",
               fees: [],
@@ -378,7 +378,7 @@ export function useAppKitSwap() {
           if (kitError) {
             // Only code 3002 ("batch already submitted") isn't a failure: it was accepted, so it is never re-submitted —
             // its batch / the destination balance is checked until it confirms, fails, or times out with no credit.
-            if (!isBatchAlreadySubmitted(kitError)) throw kitError; // a genuine failure — handled exactly as before
+            if (!isBatchAlreadySubmitted(kitError)) throw kitError; // a genuine failure. Handled exactly as before
             swapResult = fromSettlement(await verifyBy(kitError, provider));
           } else if (isExplicitSwapFailure(kitResult)) {
             setError(SWAP_FAILED_MESSAGE); // red only for an explicit failure status
@@ -403,7 +403,7 @@ export function useAppKitSwap() {
           tokenIn: swapResult.tokenIn || tokenIn,
           tokenOut: swapResult.tokenOut || tokenOut,
           amountIn: swapResult.amountIn || amountDecimal,
-          amountOut: swapResult.amountOut || quote?.estimatedOutput?.amount || "—",
+          amountOut: swapResult.amountOut || quote?.estimatedOutput?.amount || "-",
           txHash: swapResult.txHash ?? "",
           explorerUrl: swapResult.explorerUrl ?? "",
           fees: swapResult.fees ?? [],

@@ -101,7 +101,7 @@ export function ConnectScreen() {
     let cancelled = false;
     (async () => {
       const session = await completePendingGoogleLogin().catch((err) => {
-        if (!cancelled) setGoogleError(err?.message || "Google sign-in failed — please try again.");
+        if (!cancelled) setGoogleError(err?.message || "Google sign-in failed, please try again.");
         return null;
       });
       if (cancelled || !session) return;
@@ -109,7 +109,7 @@ export function ConnectScreen() {
       try {
         await finishCircleLogin(session.walletAddress, session.email);
       } catch (err: any) {
-        if (!cancelled) setGoogleError(err?.message || "Something went wrong — please try again.");
+        if (!cancelled) setGoogleError(err?.message || "Something went wrong, please try again.");
       } finally {
         if (!cancelled) setCompletingGoogle(false);
       }
@@ -130,8 +130,8 @@ export function ConnectScreen() {
     } catch (err: any) {
       setEmailError(
         err?.message === "Could not start Circle login session"
-          ? "Email sign-in isn't configured on this environment yet — try connecting a wallet instead."
-          : err?.message || "Something went wrong — please try again."
+          ? "Email sign-in isn't configured on this environment yet. Try connecting a wallet instead."
+          : err?.message || "Something went wrong, please try again."
       );
     } finally {
       setEmailBusy(false);
@@ -150,7 +150,7 @@ export function ConnectScreen() {
       // Only reachable if startGoogleLogin() throws BEFORE the redirect
       // (e.g. Google isn't configured, or the device-token request failed)
       // — a real mid-flow failure is caught by the useEffect instead.
-      setGoogleError(err?.message || "Something went wrong — please try again.");
+      setGoogleError(err?.message || "Something went wrong, please try again.");
       setGoogleBusy(false);
     }
   }

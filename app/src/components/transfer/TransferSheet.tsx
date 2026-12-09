@@ -28,7 +28,7 @@ function Panel({ kind }: { kind: TransferSheetKind }) {
     case "send":
       return <SendPanel />; // the Arc Send panel: recipient, token, destination, fees, submit
     case "other":
-      return <OtherChainsPanel />; // incl. its Send | Send to Arc toggle — both flows unchanged
+      return <OtherChainsPanel />; // incl. its Send | Send to Arc toggle, both flows unchanged
     case "deposit":
       return <DepositPanel />;
     case "swap":

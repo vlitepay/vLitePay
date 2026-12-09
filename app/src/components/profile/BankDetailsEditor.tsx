@@ -39,7 +39,7 @@ export function BankDetailsEditor() {
       </div>
 
       <p className="text-[11px] text-ink-muted">
-        Used to speed up P2P trades with merchants. shared only when you choose to share it in a trade chat.
+        Speeds up P2P trades. Shared only when you choose to send it in a trade chat.
       </p>
 
       {profile.bankAccounts.length > 0 && (
@@ -53,7 +53,7 @@ export function BankDetailsEditor() {
                     {fiat?.flag} {b.bankName} <span className="text-ink-muted font-normal">· {b.currency}</span>
                   </p>
                   <p className="text-xs text-ink-muted stat-mono">
-                    {b.accountName} — {b.accountNumber}
+                    {b.accountName}, {b.accountNumber}
                   </p>
                 </div>
                 <button onClick={() => address && removeBankAccount(address, b.id)} aria-label="Remove bank account">

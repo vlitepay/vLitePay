@@ -81,7 +81,7 @@ export async function loginWithEmail(email: string): Promise<CircleAuthSession> 
         return;
       }
       if (!result.refreshToken) {
-        reject(new Error("Circle did not return a refresh token for this login — cannot keep the session alive."));
+        reject(new Error("Circle did not return a refresh token for this login. Cannot keep the session alive."));
         return;
       }
       resolve({ userToken: result.userToken, encryptionKey: result.encryptionKey, refreshToken: result.refreshToken });
@@ -152,7 +152,7 @@ export async function loginWithEmail(email: string): Promise<CircleAuthSession> 
 export async function startGoogleLogin(): Promise<void> {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   if (!clientId) {
-    throw new Error("Google sign-in isn't configured on this environment yet — try email instead.");
+    throw new Error("Google sign-in isn't configured on this environment yet, try email instead.");
   }
 
   const sdk = getCircleSdk();

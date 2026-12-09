@@ -31,7 +31,7 @@ export function TradeStatusStepper({ status }: { status: TradeStatus }) {
         <div className="h-10 w-10 rounded-full bg-danger/15 flex items-center justify-center">
           <Ban size={18} className="text-danger" />
         </div>
-        <p className="font-medium text-sm">Trade cancelled — funds returned</p>
+        <p className="font-medium text-sm">Trade cancelled, funds returned</p>
       </div>
     );
   }

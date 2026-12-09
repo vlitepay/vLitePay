@@ -193,8 +193,8 @@ export default function TopUpPage() {
           footerNote={
             receiptStatus === "failed"
               ? reloadlyStatus === "REFUNDED"
-                ? "The provider refunded this top-up on their side. Your on-chain crypto payment isn't automatically reversed — contact support with the transaction details above to arrange your refund."
-                : "Your on-chain crypto payment was already confirmed. Contact support with the transaction details above — a refund may be needed since the top-up didn't go through."
+                ? "The provider refunded this top-up on their side. Your on-chain crypto payment isn't automatically reversed. Contact support with the transaction details above to arrange your refund."
+                : "Your on-chain crypto payment was already confirmed. Contact support with the transaction details above. A refund may be needed since the top-up didn't go through."
               : undefined
           }
           onDone={resetTopup}

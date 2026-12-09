@@ -28,7 +28,7 @@ export type StorageBucket = (typeof STORAGE_BUCKETS)[keyof typeof STORAGE_BUCKET
  * attempting the upload, rather than surfacing a raw Storage error.
  */
 export const EVIDENCE_UPLOAD_LIMITS = {
-  maxSizeBytes: 10 * 1024 * 1024, // 10 MB — matches the SQL migration
+  maxSizeBytes: 10 * 1024 * 1024, // 10 MB. Matches the SQL migration
   allowedMimeTypes: ["image/png", "image/jpeg", "image/webp", "application/pdf"] as const,
 };
 

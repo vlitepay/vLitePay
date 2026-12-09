@@ -122,7 +122,7 @@ export default function OfferDetailPage() {
       setActiveTradeId(Number(result.tradeId));
       notify({
         category: "p2p_trade",
-        title: "Offer accepted — funds locked",
+        title: "Offer accepted, funds locked",
         message: isDepositor
           ? `${amount} ${offer.tokenSymbol} (plus a ${(makerFeeBps / 100).toFixed(2)}% maker fee) is now held in escrow for trade #${result.tradeId}.`
           : `${amount} ${offer.tokenSymbol} is now held in escrow for trade #${result.tradeId}.`,
@@ -250,7 +250,7 @@ export default function OfferDetailPage() {
       </div>
 
       <p className="text-[11px] text-ink-muted text-center px-4">
-        All amounts above are shown before you confirm — nothing is locked in escrow until you accept.
+        All amounts above are shown before you confirm. Nothing is locked in escrow until you accept.
       </p>
     </div>
     </OfferAcceptSheet>

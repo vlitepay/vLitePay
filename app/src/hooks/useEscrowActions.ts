@@ -116,7 +116,7 @@ export function useEscrowActions() {
       return await fn();
     } catch (err: any) {
       if (err instanceof ReceiptRevertedError) {
-        setError("Transaction reverted on-chain — no funds were moved.");
+        setError("Transaction reverted on-chain. No funds were moved.");
       } else if (err instanceof ReceiptTimeoutError) {
         setError(err.message);
       } else {

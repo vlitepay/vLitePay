@@ -99,7 +99,7 @@ export function OfferList() {
           <Inbox size={28} className="text-ink-muted" />
           <p className="text-sm font-medium">No offers for this pair yet</p>
           <p className="text-xs text-ink-muted max-w-[220px]">
-            Try another currency pair, or check back soon — merchants add new offers regularly.
+            Try another currency pair, or check back soon. Merchants add new offers regularly.
           </p>
         </div>
       </div>

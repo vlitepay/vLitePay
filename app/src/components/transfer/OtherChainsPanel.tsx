@@ -245,7 +245,7 @@ export function OtherChainsPanel() {
   function balanceFor(chain: Chain) {
     const row = balances.find((b) => b.circleBlockchain === chain.circleBlockchain);
     const bal = row?.balance ?? null;
-    return loading && !row ? "…" : bal === null ? "—" : Number(bal).toLocaleString("en-US", { maximumFractionDigits: 6 });
+    return loading && !row ? "…" : bal === null ? "-" : Number(bal).toLocaleString("en-US", { maximumFractionDigits: 6 });
   }
 
   // Same fee as Arc Send: fee = amount * feeBps / 10000, recipient gets amount - fee.

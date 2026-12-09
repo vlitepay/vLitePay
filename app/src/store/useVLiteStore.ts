@@ -66,7 +66,7 @@ export const useVLiteStore = create<VLiteState>()(
 
       activeTradeId: null,
       setActiveTradeId: (id) => {
-        if (get().activeTradeId === id) return; // no-op if unchanged — avoids redundant re-renders
+        if (get().activeTradeId === id) return; // no-op if unchanged, avoids redundant re-renders
         set({ activeTradeId: id });
       },
 

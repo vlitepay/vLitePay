@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
     return jsonError("address is required.", 400);
   }
   if (!userToken || typeof userToken !== "string") {
-    return jsonError("No live Circle session — this route is for Circle Digital Wallets only.", 401);
+    return jsonError("No live Circle session. This route is for Circle Digital Wallets only.", 401);
   }
 
   const encoder = new TextEncoder();
@@ -70,9 +70,9 @@ export async function POST(req: NextRequest) {
       abandoned = false;
       const adapter = await buildCircleUserWalletAdapter({
         userToken,
-        knownArcUsdcDecimals: true, // Arc USDC's decimals() is a constant 6 — a flaky RPC read of it must not fail the request
+        knownArcUsdcDecimals: true, // Arc USDC's decimals() is a constant 6. A flaky RPC read of it must not fail the request
         onChallenge: ({ challengeId }) => {
-          if (abandoned) return; // the request already failed (e.g. timed out) — don't surface a late signing prompt
+          if (abandoned) return; // the request already failed (e.g. timed out), don't surface a late signing prompt
           challengeSent = true;
           send({ type: "challenge", challengeId });
         },
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
       const txHash = pickTxHash(result);
       if (!txHash) {
         // Never report success without a real hash.
-        send({ type: "error", error: "Deposit did not return a transaction hash — treating this as failed." });
+        send({ type: "error", error: "Deposit did not return a transaction hash. Treating this as failed." });
       } else {
         send({
           type: "result",

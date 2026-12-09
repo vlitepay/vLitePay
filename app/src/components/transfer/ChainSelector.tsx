@@ -152,7 +152,7 @@ export function ChainSelector({ value, onChange }: { value: string; onChange: (k
       {value !== "arc" && (
         <p className="text-[11px] text-ink-muted mt-2 bg-white/40 dark:bg-white/5 rounded-xl px-3 py-2">
           Cross-chain sends use Circle's CCTP: USDC is burned on Arc and minted natively on the destination chain.
-          USDC-only — EURC and cirBTC always stay on Arc.
+          USDC-only. EURC and cirBTC always stay on Arc.
         </p>
       )}
     </div>

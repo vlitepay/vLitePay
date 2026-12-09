@@ -31,7 +31,7 @@ export function QrScannerModal({ onScan }: { onScan: (value: string) => void }) 
           setOpen(false);
         }
       })
-      .catch(() => setError("Couldn't access the camera — check browser permissions."));
+      .catch(() => setError("Couldn't access the camera, check browser permissions."));
 
     return () => {
       cancelled = true;

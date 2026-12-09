@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
     return jsonError("amountIn must be a positive amount string.", 400);
   }
   if (!userToken || typeof userToken !== "string") {
-    return jsonError("No live Circle session — this route is for Circle Digital Wallets only.", 401);
+    return jsonError("No live Circle session. This route is for Circle Digital Wallets only.", 401);
   }
 
   const encoder = new TextEncoder();
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
       let challengeSent = false;
       const adapter = await buildCircleUserWalletAdapter({
         userToken,
-        knownArcUsdcDecimals: true, // Arc USDC's decimals() is a constant 6 — a failing RPC read of it must not fail USDC-side swaps
+        knownArcUsdcDecimals: true, // Arc USDC's decimals() is a constant 6. A failing RPC read of it must not fail USDC-side swaps
         onChallenge: ({ challengeId }) => {
           challengeSent = true;
           // Pushed to the client immediately — it solves this via the

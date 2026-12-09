@@ -92,10 +92,10 @@ export function useTokenBalances() {
     for (const symbol of symbols) {
       if (statuses[symbol] === "error" || statuses[symbol] === "stale") {
         console.warn(
-          `[useTokenBalances] ${symbol} balanceOf failed at ${TOKENS[symbol].address} — showing ${
+          `[useTokenBalances] ${symbol} balanceOf failed at ${TOKENS[symbol].address}, showing ${
             statuses[symbol] === "stale" ? "the last known good balance" : "0 (no cached balance available yet)"
           }, not necessarily the current on-chain balance. Arc's public testnet RPC is documented to rate-limit (HTTP 429) ` +
-            `under polling load, which is the most common cause of one token failing while others succeed — try again ` +
+            `under polling load, which is the most common cause of one token failing while others succeed, try again ` +
             `in a moment, or switch NEXT_PUBLIC_ARC_RPC_URL to a dedicated provider if this persists. Raw error: ${errors[symbol]}`
         );
       }

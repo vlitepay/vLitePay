@@ -172,7 +172,7 @@ export function withPreSignTimeout<T>(run: () => Promise<T>, signingStarted: () 
     const timer = setTimeout(() => {
       if (settled || signingStarted()) return;
       settled = true;
-      reject(new Error("Network request failed — timed out reading Arc state"));
+      reject(new Error("Network request failed. Timed out reading Arc state"));
     }, ms);
     run().then(
       (value) => {
@@ -269,7 +269,7 @@ export function serverErrorText(err: unknown, fallback: string): string {
   const code = anyErr.code ?? anyErr.cause?.code;
   if (code !== undefined && code !== null && !err.message.includes(String(code))) parts.push(`(code ${code})`);
   const cause = anyErr.cause;
-  if (cause instanceof Error && cause.message && !err.message.includes(cause.message)) parts.push(`— ${cause.message}`);
+  if (cause instanceof Error && cause.message && !err.message.includes(cause.message)) parts.push(`- ${cause.message}`);
   return parts.join(" ");
 }
 

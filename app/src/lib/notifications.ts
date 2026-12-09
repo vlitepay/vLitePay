@@ -50,7 +50,7 @@ export async function sendUserNotification({
   const email = await getProfileEmail(wallet);
 
   if (!email) {
-    console.log(`[notifications] skipped — no email on file for ${wallet}`);
+    console.log(`[notifications] skipped. No email on file for ${wallet}`);
     return false;
   }
 

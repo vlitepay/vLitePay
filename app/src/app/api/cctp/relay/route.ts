@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         status: "not_configured",
-        error: `CCTP relay isn't configured for ${config.label} yet — set ${config.rpcEnvVar}, ${config.messageTransmitterEnvVar}, and CCTP_RELAYER_PRIVATE_KEY.`,
+        error: `CCTP relay isn't configured for ${config.label} yet, set ${config.rpcEnvVar}, ${config.messageTransmitterEnvVar}, and CCTP_RELAYER_PRIVATE_KEY.`,
       },
       { status: 501 }
     );

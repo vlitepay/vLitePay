@@ -103,7 +103,7 @@ function writePersistedSession(session: CircleSession | null) {
   }
   if (!savedLocally && !persistWarned) {
     persistWarned = true;
-    console.warn("[circle] session could not be saved to localStorage — relying on this tab's session mirror only");
+    console.warn("[circle] session could not be saved to localStorage. Relying on this tab's session mirror only");
   }
   if (savedLocally) requestDurableStorage();
 }
@@ -166,7 +166,7 @@ function isCompleteSession(session: CircleSession): boolean {
 
 export function setCircleSession(session: CircleSession | null) {
   if (session && !isCompleteSession(session)) {
-    throw new Error("Circle returned an incomplete session (missing refresh token or device id) — please sign in again.");
+    throw new Error("Circle returned an incomplete session (missing refresh token or device id). Please sign in again.");
   }
   currentSession = session;
   if (session) clearedElsewhere = false; // a fresh sign-in in this tab supersedes another tab's earlier sign-out

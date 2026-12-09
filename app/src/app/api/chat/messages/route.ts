@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
 
   if (!saved) {
     return NextResponse.json(
-      { error: "Message could not be saved. Supabase may be unavailable — try again shortly." },
+      { error: "Message could not be saved. Supabase may be unavailable, try again shortly." },
       { status: 500 }
     );
   }

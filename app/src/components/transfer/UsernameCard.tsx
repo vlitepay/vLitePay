@@ -108,7 +108,7 @@ export function UsernameCard() {
       notify({
         category: "username",
         title: "Username registered",
-        message: `@${registeredName} is now linked to your wallet — share it instead of your address.`,
+        message: `@${registeredName} is now linked to your wallet. Share it instead of your address.`,
         href: "/transfer",
       });
     }
@@ -294,7 +294,7 @@ export function UsernameCard() {
               )}
               {recipientValid && !recipientIsSelf && !!recipientExisting && (
                 <p className="text-xs text-ink-muted">
-                  This wallet already has @{recipientExisting as string} — it will be replaced by @{myUsername}.
+                  This wallet already has @{recipientExisting as string}. It will be replaced by @{myUsername}.
                 </p>
               )}
               <ErrorNotice message={error} />

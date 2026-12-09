@@ -29,7 +29,7 @@ export default function SupportPage() {
           <LifeBuoy size={20} className="text-vlite-cyan" /> FAQ &amp; Support
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Guides for P2P trading, becoming a merchant, disputes, and escrow — searchable below.
+          Guides for P2P trading, becoming a merchant, disputes, and escrow, searchable below.
         </p>
       </div>
 
@@ -37,7 +37,7 @@ export default function SupportPage() {
 
       {filteredCategories.length === 0 ? (
         <div className="glass-panel p-8 text-center text-sm text-ink-muted">
-          No results for "{query}" — try a different search term, or reach out to the team below.
+          No results for "{query}". Try a different search term, or reach out to the team below.
         </div>
       ) : (
         <div className="space-y-4">

@@ -168,7 +168,7 @@ export function TradeHistoryList() {
       {isLoading ? (
         <div className="glass-panel h-20 animate-pulse bg-white/40 dark:bg-white/5" />
       ) : items.length === 0 ? (
-        <div className="glass-panel p-5 text-center text-sm text-ink-muted">No activity yet — your history will show up here.</div>
+        <div className="glass-panel p-5 text-center text-sm text-ink-muted">No activity yet. Your history will show up here.</div>
       ) : (
         <div className="space-y-1.5">
           {items.map((item) => {

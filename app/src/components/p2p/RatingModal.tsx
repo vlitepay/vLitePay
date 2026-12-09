@@ -52,7 +52,7 @@ export function RatingModal({
       setOpen(false);
       notify({
         category: "p2p_trade",
-        title: `Rating submitted — trade #${tradeId}`,
+        title: `Rating submitted, trade #${tradeId}`,
         message: `You gave this trade ${stars} star${stars > 1 ? "s" : ""}. Thanks for the feedback!`,
         href: `/p2p/trade/${tradeId}`,
       });

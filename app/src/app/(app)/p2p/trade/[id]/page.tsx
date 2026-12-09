@@ -85,7 +85,7 @@ export default function TradeDetailPage() {
     if (trade.status === TradeStatus.FiatMarked && myRole === "seller") {
       notify({
         category: "escrow",
-        title: `Buyer marked fiat sent — trade #${tradeId}`,
+        title: `Buyer marked fiat sent, trade #${tradeId}`,
         message: "Verify you've received the fiat payment, then release the escrowed funds.",
         href: `/p2p/trade/${tradeId}`,
       });
@@ -93,21 +93,21 @@ export default function TradeDetailPage() {
       markFirstActionComplete();
       notify({
         category: "escrow",
-        title: `Funds released — trade #${tradeId}`,
+        title: `Funds released, trade #${tradeId}`,
         message: "The seller released your escrowed funds. Trade complete!",
         href: `/p2p/trade/${tradeId}`,
       });
     } else if (trade.status === TradeStatus.Disputed) {
       notify({
         category: "escrow",
-        title: `Trade disputed — trade #${tradeId}`,
+        title: `Trade disputed, trade #${tradeId}`,
         message: "The counterparty raised a dispute. An arbiter will review this trade.",
         href: `/p2p/trade/${tradeId}`,
       });
     } else if (trade.status === TradeStatus.Resolved) {
       notify({
         category: "escrow",
-        title: `Dispute resolved — trade #${tradeId}`,
+        title: `Dispute resolved, trade #${tradeId}`,
         message: "An arbiter has resolved this trade's dispute.",
         href: `/p2p/trade/${tradeId}`,
       });
@@ -134,7 +134,7 @@ export default function TradeDetailPage() {
       if (action === "markFiatSent") {
         notify({
           category: "p2p_trade",
-          title: `Fiat marked as sent — trade #${tradeId}`,
+          title: `Fiat marked as sent, trade #${tradeId}`,
           message: "Waiting for the seller to verify and release the escrowed funds.",
           href: `/p2p/trade/${tradeId}`,
         });
@@ -142,14 +142,14 @@ export default function TradeDetailPage() {
         markFirstActionComplete();
         notify({
           category: "p2p_trade",
-          title: `Funds released — trade #${tradeId}`,
+          title: `Funds released, trade #${tradeId}`,
           message: "You've released the escrowed funds to the buyer.",
           href: `/p2p/trade/${tradeId}`,
         });
       } else if (action === "cancel") {
         notify({
           category: "escrow",
-          title: `Trade cancelled — trade #${tradeId}`,
+          title: `Trade cancelled, trade #${tradeId}`,
           message: "The escrowed funds have been returned.",
           href: `/p2p/trade/${tradeId}`,
         });

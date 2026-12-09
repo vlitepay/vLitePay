@@ -80,6 +80,6 @@ export async function waitForReceiptRobust(
   const detail = lastError instanceof Error ? lastError.message : "";
   throw new ReceiptTimeoutError(
     `Timed out confirming the transaction on-chain after ${Math.round(maxTimeoutMs / 1000)}s. ` +
-      `It may still confirm shortly — check Arc Explorer for hash ${hash}.${detail ? ` (${detail})` : ""}`
+      `It may still confirm shortly. Check Arc Explorer for hash ${hash}.${detail ? ` (${detail})` : ""}`
   );
 }

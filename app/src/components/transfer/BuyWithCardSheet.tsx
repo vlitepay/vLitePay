@@ -141,7 +141,7 @@ function OnrampFlow({ address, onClose }: { address: `0x${string}`; onClose: () 
   if (phase === "error") {
     return (
       <div className="space-y-3">
-        <p className="text-[11px] text-ink-muted">Sandbox / test mode only — use test payment details, no real funds.</p>
+        <p className="text-[11px] text-ink-muted">Test mode. Use test payment details, no real money is charged.</p>
         <ErrorNotice message={errorMsg} />
         <button
           type="button"
@@ -161,7 +161,7 @@ function OnrampFlow({ address, onClose }: { address: `0x${string}`; onClose: () 
   return (
     <div className="space-y-3">
       <p className="text-[11px] text-ink-muted">
-        Sandbox / test mode only — use test payment details, no real funds. Funds go to your Arc Testnet address.
+        Test mode. Use test payment details, no real money is charged. Funds go to your Arc Testnet address.
       </p>
       {!ready && (
         <div className="flex items-center justify-center gap-2 py-4 text-sm text-ink-muted">

@@ -64,7 +64,7 @@ export function circleConnector() {
     async connect(parameters?: { chainId?: number; isReconnecting?: boolean; withCapabilities?: boolean }) {
       const session = getCircleSession();
       if (!session) {
-        throw new Error("No active Circle session — call loginWithEmail() before connecting.");
+        throw new Error("No active Circle session. Call loginWithEmail() before connecting.");
       }
       // wagmi's Connector.connect() return type is conditional on the
       // `withCapabilities` generic (EIP-5792 call-bundling support), which
@@ -233,7 +233,7 @@ async function executeCircleChallenge(
     const freshSession = getCircleSession();
     if (refreshResult === "transient") {
       // Couldn't reach Circle to refresh — a network problem, not a dead session; the session is left untouched.
-      throw new Error("Network request failed — couldn't refresh your session");
+      throw new Error("Network request failed, couldn't refresh your session");
     }
     if (!freshSession) {
       throw asError;

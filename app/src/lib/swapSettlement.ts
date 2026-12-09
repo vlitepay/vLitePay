@@ -84,7 +84,7 @@ export class SwapStreamEndedError extends Error {
   /** True when a signing challenge had already been handed to the user — the swap may well have gone through. */
   afterChallenge: boolean;
   constructor(afterChallenge: boolean) {
-    super("Network request failed — the connection was interrupted before the swap result arrived");
+    super("Network request failed. The connection was interrupted before the swap result arrived");
     this.name = "SwapStreamEndedError";
     this.afterChallenge = afterChallenge;
   }
@@ -230,5 +230,5 @@ export async function settleAcceptedSwap(input: {
   return { ok: false, reason: "timeout" };
 }
 
-export const SWAP_FAILED_MESSAGE = "Swap failed. Nothing was swapped — try again.";
-export const SWAP_UNCONFIRMED_MESSAGE = "Swap not confirmed — no credit received yet. Check your balance before trying again.";
+export const SWAP_FAILED_MESSAGE = "Swap failed. Nothing was swapped, try again.";
+export const SWAP_UNCONFIRMED_MESSAGE = "Swap not confirmed. No credit received yet. Check your balance before trying again.";

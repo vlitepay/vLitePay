@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AreaChart, Area, ResponsiveContainer, XAxis, Tooltip } from "recharts";
 import { AnimatePresence, motion } from "framer-motion";
 import clsx from "clsx";
-import { ArrowDownRight, ArrowDownUp, ArrowUpRight, Banknote, Check, ChevronDown, CreditCard, Eye, EyeOff, HandCoins, Plus, QrCode, Repeat, Send, Sparkles } from "lucide-react";
+import { ArrowDownUp, Banknote, Check, ChevronDown, CreditCard, Eye, EyeOff, HandCoins, Plus, QrCode, Repeat, Send, Sparkles } from "lucide-react";
 import { HomeActionSheet, type SheetTile } from "@/components/HomeActionSheet";
 import { BuyWithCardSheet } from "@/components/transfer/BuyWithCardSheet";
 import { TransferSheet, type TransferSheetKind } from "@/components/transfer/TransferSheet";
@@ -25,25 +24,13 @@ interface PortfolioChartProps {
   earnUsdc?: number;
   /** Real whole-percentage APY of the Earn vault (e.g. 1.4 for 1.4%) — omitted/undefined shows the pill without a rate, never a guessed one. */
   earnApy?: number;
-  history: { "7d": { timestamp: number; valueUsd: number }[]; "30d": { timestamp: number; valueUsd: number }[] };
   hidden: boolean;
   onToggleHidden: () => void;
   /** Bumped by Home when a "Send again" contact is tapped: opens the Send sheet (recipient already stored in useSendPrefillStore). */
   sendRequest?: number;
 }
 
-function CustomTooltip({ active, payload, format }: any) {
-  if (!active || !payload?.length) return null;
-  const point = payload[0].payload;
-  return (
-    <div className="glass-panel px-3 py-2 text-xs">
-      <div className="text-ink-muted">{new Date(point.timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</div>
-      <div className="stat-mono font-semibold">{format(point.valueUsd)}</div>
-    </div>
-  );
-}
-
-export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnApy, history, hidden, onToggleHidden, sendRequest = 0 }: PortfolioChartProps) {
+export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnApy, hidden, onToggleHidden, sendRequest = 0 }: PortfolioChartProps) {
   const router = useRouter();
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const currencyRef = useRef<HTMLDivElement>(null);
@@ -121,16 +108,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
   );
   const allocationTotal = allocation.reduce((s, a) => s + a.usdValue, 0);
 
-  const data = history["7d"];
   const hasEarn = earnUsdc > 0;
-
-  // Real change over the stored 7-day snapshots. Home pads a flat two-point line until snapshots accumulate, so a series of
-  // 2 points or fewer is "no history yet": no pill and no chart rather than an invented trend.
-  const hasTrend = data.length > 2;
-  const first = data[0]?.valueUsd ?? 0;
-  const last = data[data.length - 1]?.valueUsd ?? 0;
-  const changePct = hasTrend && first > 0 ? ((last - first) / first) * 100 : null;
-  const up = (changePct ?? 0) >= 0;
 
   return (
     <motion.div
@@ -220,47 +198,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
         <p className="stat-mono text-[2.5rem] leading-none md:text-5xl font-bold tracking-[-0.03em] text-balance">
           {hidden ? "••••••" : <AnimatedAmount value={totalUsd} format={formatDisplay} />}
         </p>
-        {changePct !== null && !hidden && Math.abs(changePct) >= 0.01 && (
-          <p
-            className={clsx(
-              "mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold stat-mono",
-              up ? "bg-success/15 text-success" : "bg-danger/15 text-danger"
-            )}
-          >
-            {up ? <ArrowUpRight size={13} aria-hidden /> : <ArrowDownRight size={13} aria-hidden />}
-            {Math.abs(changePct).toFixed(2)}%
-            <span className="font-medium text-ink-muted">7d</span>
-          </p>
-        )}
       </div>
-
-      {/* Sparkline: only when real snapshots exist. */}
-      {hasTrend && (
-        <div className={clsx("relative h-16 mt-3 -mx-2 transition-[filter] duration-200", hidden && "blur-md select-none")}>
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 6, right: 8, left: 8, bottom: 0 }}>
-              <defs>
-                <linearGradient id="vlitePayAreaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#22D3EE" stopOpacity={0.3} />
-                  <stop offset="100%" stopColor="#7C3AED" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <XAxis dataKey="timestamp" hide />
-              {!hidden && <Tooltip content={<CustomTooltip format={formatDisplay} />} />}
-              <Area
-                type="monotone"
-                dataKey="valueUsd"
-                stroke="#6366F1"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="url(#vlitePayAreaFill)"
-                animationDuration={700}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      )}
 
       {/* Allocation: one thin segmented bar + legend. */}
       <div className={clsx("relative", allocation.length > 0 || !hasEarn ? "mt-4" : "mt-0", hidden && "blur-md select-none")}>

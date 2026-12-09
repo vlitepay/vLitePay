@@ -117,7 +117,7 @@ export function NotificationBell() {
                 {notifications.length === 0 ? (
                   <div className="px-4 py-10 text-center">
                     <Bell size={22} className="mx-auto text-ink-muted mb-2" />
-                    <p className="text-xs text-ink-muted">No notifications yet — trade, transfer, or top-up activity will show up here.</p>
+                    <p className="text-xs text-ink-muted">No notifications yet. Trade, transfer, or top-up activity will show up here.</p>
                   </div>
                 ) : (
                   notifications.map((n) => {

@@ -92,7 +92,7 @@ export function EarnPanel() {
         rows: [
           { label: "Action", value: mode === "deposit" ? "Earn deposit" : "Earn withdrawal" },
           { label: "Amount", value: `${result.amount} ${selectedVault?.asset ?? ""}`.trim() },
-          { label: "Vault", value: selectedVault?.protocol ?? selectedVault?.asset ?? "—" },
+          { label: "Vault", value: selectedVault?.protocol ?? selectedVault?.asset ?? "-" },
         ],
         explorerUrl: result.explorerUrl,
         explorerLabel: "View on Arc Explorer",
@@ -164,7 +164,7 @@ export function EarnPanel() {
         status="success"
         title={mode === "deposit" ? "Deposited!" : "Withdrawn!"}
         rows={[
-          { label: "Vault", value: selectedVault?.protocol ?? selectedVault?.asset ?? "—" },
+          { label: "Vault", value: selectedVault?.protocol ?? selectedVault?.asset ?? "-" },
           { label: "Amount", value: `${result.amount} ${selectedVault?.asset ?? ""}` },
           { label: "Transaction", value: result.txHash, mono: true },
         ]}
@@ -233,7 +233,7 @@ export function EarnPanel() {
                     )}
                   </span>
                 </span>
-                <span className="stat-mono text-sm font-semibold shrink-0">{v.apy !== undefined ? `${formatEarnApy(v.apy)} APY` : "—"}</span>
+                <span className="stat-mono text-sm font-semibold shrink-0">{v.apy !== undefined ? `${formatEarnApy(v.apy)} APY` : "-"}</span>
               </button>
             ))}
           </div>
@@ -245,7 +245,7 @@ export function EarnPanel() {
           </p>
         )}
 
-        <p className="text-[11px] text-ink-muted mt-2">Yield is not guaranteed. Vault and market risk apply.</p>
+        <p className="text-[11px] text-ink-muted mt-2">Returns vary with the market and are not guaranteed.</p>
       </div>
 
       {selectedVault && (
@@ -294,7 +294,7 @@ export function EarnPanel() {
               {mode === "deposit"
                 ? `Spot balance: ${formatTokenAmount(spotBalance, selectedVault.asset as TokenSymbol)} ${selectedVault.asset}`
                 : position === null
-                  ? "In Earn: —"
+                  ? "In Earn: -"
                   : `In Earn: ${formatTokenAmount(withdrawableBalance, selectedVault.asset as TokenSymbol)} ${selectedVault.asset}${
                       formatEarnShares(position.shares) ? ` (${formatEarnShares(position.shares)} shares)` : ""
                     }`}

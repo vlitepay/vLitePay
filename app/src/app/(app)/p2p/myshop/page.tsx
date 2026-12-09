@@ -69,7 +69,7 @@ export default function MyShopPage() {
                   notify({
                     category: "merchant",
                     title: "Merchant application submitted",
-                    message: "We'll review your application — reach out via the links above if you'd like to speed things up.",
+                    message: "We'll review your application. Reach out via the links above if you'd like to speed things up.",
                     href: "/p2p/myshop",
                   });
                 }

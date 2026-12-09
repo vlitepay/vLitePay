@@ -19,7 +19,7 @@ export function SupportContactCard() {
         <LifeBuoy size={15} className="text-vlite-cyan" /> Still need help?
       </h2>
       <p className="text-xs text-ink-muted">
-        Can't find your answer above? Reach the vLitePay team directly — we're happy to help.
+        Can't find your answer above? Reach the vLitePay team directly, we're happy to help.
       </p>
       <div className="grid grid-cols-2 gap-2">
         {links.map((l) => (

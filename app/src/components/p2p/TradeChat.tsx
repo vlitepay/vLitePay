@@ -163,7 +163,7 @@ export function TradeChat({
                     {m.bankDetails.bankName} · {m.bankDetails.currency}
                   </p>
                   <p className={`text-xs stat-mono ${m.sender === myRole ? "text-white/85" : "text-ink-muted"}`}>
-                    {m.bankDetails.accountName} — {m.bankDetails.accountNumber}
+                    {m.bankDetails.accountName}, {m.bankDetails.accountNumber}
                   </p>
                 </div>
               ) : (
@@ -206,7 +206,7 @@ export function TradeChat({
                 </button>
               </div>
               {bankAccounts.length === 0 ? (
-                <p className="text-xs text-ink-muted px-1 pb-1">No saved bank accounts yet — add one in Profile &gt; Bank details.</p>
+                <p className="text-xs text-ink-muted px-1 pb-1">No saved bank accounts yet. Add one in Profile &gt; Bank details.</p>
               ) : (
                 bankAccounts.map((acc) => (
                   <button
@@ -218,7 +218,7 @@ export function TradeChat({
                       {acc.bankName} · {acc.currency}
                     </p>
                     <p className="text-[11px] text-ink-muted stat-mono">
-                      {acc.accountName} — {acc.accountNumber}
+                      {acc.accountName}, {acc.accountNumber}
                     </p>
                   </button>
                 ))

@@ -122,7 +122,7 @@ export function MyOfferCard({ offer, onChanged, restricted = false }: { offer: O
           </div>
           <p className="text-xs text-ink-muted mt-0.5">
             {Number(formatUnits(offer.rate, 18)).toLocaleString()} {offer.fiatCurrency} / {offer.tokenSymbol} · limits{" "}
-            {formatTokenAmount(Number(formatUnits(offer.minAmount, token.decimals)), offer.tokenSymbol)}–
+            {formatTokenAmount(Number(formatUnits(offer.minAmount, token.decimals)), offer.tokenSymbol)} to
             {formatTokenAmount(Number(formatUnits(offer.maxAmount, token.decimals)), offer.tokenSymbol)}
           </p>
           {payMethods.length > 0 && (
@@ -188,7 +188,7 @@ export function MyOfferCard({ offer, onChanged, restricted = false }: { offer: O
           <div className="flex items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-xs text-warning">
               <ShieldAlert size={13} className="shrink-0" />
-              Buyers can't accept this offer yet — approve the escrow contract first.
+              Buyers can't accept this offer yet. Approve the escrow contract first.
             </p>
             <button
               onClick={handleApprove}

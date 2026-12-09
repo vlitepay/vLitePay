@@ -83,7 +83,7 @@ export function GlobalReferenceRateCard() {
   const fiatFresh = rates.fiatUpdatedAt > 0 && now - rates.fiatUpdatedAt < STALE_AFTER_MS;
   const cryptoFresh = rates.cryptoUpdatedAt > 0 && now - rates.cryptoUpdatedAt < STALE_AFTER_MS;
   const fiatPerUsd = rates.fiat[currency] ?? null; // local units per 1 USD (Frankfurter, base=USD)
-  const eurPerUsd = rates.fiat.EUR ?? null; // EUR per 1 USD (Frankfurter) — used to derive EURC, never CoinGecko's euro-coin price
+  const eurPerUsd = rates.fiat.EUR ?? null; // EUR per 1 USD (Frankfurter). Used to derive EURC, never CoinGecko's euro-coin price
 
   const liveRows = useMemo(() => {
     return [
@@ -142,7 +142,7 @@ export function GlobalReferenceRateCard() {
       {/* Header */}
       <div className="relative flex items-center gap-2 mb-2">
         <h2 className="font-display font-semibold text-sm sm:text-base">Global Reference Rate</h2>
-        <span className="pill bg-vlite-gold/15 text-vlite-gold text-[10px] font-semibold uppercase tracking-wide">Guide only</span>
+        <span className="pill bg-vlite-gold/15 text-vlite-gold text-[10px] font-semibold uppercase tracking-wide">Reference</span>
       </div>
 
       {/* Currency picker */}
@@ -219,7 +219,7 @@ export function GlobalReferenceRateCard() {
               </span>
               <span className="flex items-center gap-1.5 shrink-0">
                 <span className={clsx("stat-mono font-semibold text-sm", loading && "opacity-50")}>
-                  {displayValue != null ? (showCompact ? formatCompact(displayValue) : formatRate(displayValue)) : "—"}
+                  {displayValue != null ? (showCompact ? formatCompact(displayValue) : formatRate(displayValue)) : "-"}
                   <span className="text-xs font-medium text-ink-muted ml-1">{currency}</span>
                 </span>
                 {displayValue != null &&
@@ -243,7 +243,7 @@ export function GlobalReferenceRateCard() {
         </p>
         <p className="flex items-start gap-1.5 text-[11px] text-ink-muted">
           <Info size={12} className="shrink-0 mt-0.5" />
-          Merchants set their own rates, this is a guide, not a trading price.
+          Merchants set their own rates. This is a reference, not a trading price.
         </p>
       </div>
     </motion.div>

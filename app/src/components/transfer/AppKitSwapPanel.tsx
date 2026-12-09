@@ -289,7 +289,7 @@ export function AppKitSwapPanel() {
           <span className="text-sm text-ink-muted">You receive</span>
           <div className="flex items-center justify-between gap-3 mt-4">
             <span className="min-w-0 flex-1 truncate stat-mono text-3xl font-bold">
-              {quotedToAmount !== null ? formatTokenAmount(quotedToAmount, toToken) : "—"}
+              {quotedToAmount !== null ? formatTokenAmount(quotedToAmount, toToken) : "-"}
             </span>
             {renderTokenPill("to")}
           </div>

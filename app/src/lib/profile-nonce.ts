@@ -40,7 +40,7 @@ interface StoredNonce {
   expiresAt: number;
 }
 
-const NONCE_TTL_MS = 20 * 60 * 1000; // 20 minutes — generous for manual testing
+const NONCE_TTL_MS = 20 * 60 * 1000; // 20 minutes. Generous for manual testing
 
 const globalForNonceStore = globalThis as unknown as {
   __vlitepayProfileNonceStore?: Map<string, StoredNonce>;

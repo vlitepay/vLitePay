@@ -13,7 +13,7 @@ import { waitForReceiptRobust, ReceiptRevertedError, ReceiptTimeoutError } from 
 import { describeWalletWriteError } from "@/lib/circleErrors";
 
 function describeConfirmError(err: unknown, fallback: string): string {
-  if (err instanceof ReceiptRevertedError) return "Transaction reverted on-chain — no funds were moved.";
+  if (err instanceof ReceiptRevertedError) return "Transaction reverted on-chain. No funds were moved.";
   if (err instanceof ReceiptTimeoutError) return err.message;
   return describeWalletWriteError(err, fallback);
 }
@@ -357,7 +357,7 @@ export function useCctpSend() {
       );
 
       if (currentAllowance < totalBurnAmount) {
-        console.log("[CCTP] insufficient allowance — sending approve() for", totalBurnAmount.toString(), "USDC (smallest units)");
+        console.log("[CCTP] insufficient allowance, sending approve() for", totalBurnAmount.toString(), "USDC (smallest units)");
 
         setStep("approve");
         const approveHash = await writeContractAsync({
@@ -374,7 +374,7 @@ export function useCctpSend() {
         setConfirming(false);
         console.log("[CCTP] approve() confirmed in block", approveReceipt.blockNumber, "status:", approveReceipt.status);
       } else {
-        console.log("[CCTP] existing allowance already covers this amount — skipping approve()");
+        console.log("[CCTP] existing allowance already covers this amount, skipping approve()");
       }
 
       // --- Step 3: burn — via depositForBurnWithHook (Forwarding Service)

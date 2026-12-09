@@ -152,10 +152,10 @@ export function PackageGrid({
             placeholder={
               localEntry
                 ? localMin != null && localMax != null
-                  ? `${formatLocalAmount(localMin, localCode)} – ${formatLocalAmount(localMax, localCode)}`
+                  ? `${formatLocalAmount(localMin, localCode)} to ${formatLocalAmount(localMax, localCode)}`
                   : "Enter amount"
                 : operator.minAmount && operator.maxAmount
-                  ? `${operator.minAmount} – ${operator.maxAmount}`
+                  ? `${operator.minAmount} to ${operator.maxAmount}`
                   : "Enter amount"
             }
             className="w-full stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
@@ -163,14 +163,14 @@ export function PackageGrid({
           {(operator.minAmount || operator.maxAmount) && (
             <p className="text-[11px] text-ink-muted mt-1">
               Limits: {localPriceFor(operator.minAmount ?? 0, operator.localMinAmount)}
-              {" – "}
-              {operator.maxAmount != null ? localPriceFor(operator.maxAmount, operator.localMaxAmount) : "—"}
+              {" to "}
+              {operator.maxAmount != null ? localPriceFor(operator.maxAmount, operator.localMaxAmount) : "-"}
             </p>
           )}
           {outOfLimits && (
             <p className="text-[11px] text-danger mt-1">
-              Enter an amount between {localMin != null ? formatLocalAmount(localMin, localCode) : "—"} and{" "}
-              {localMax != null ? formatLocalAmount(localMax, localCode) : "—"}.
+              Enter an amount between {localMin != null ? formatLocalAmount(localMin, localCode) : "-"} and{" "}
+              {localMax != null ? formatLocalAmount(localMax, localCode) : "-"}.
             </p>
           )}
           {/* The USDC (or EURC) the purchase will debit, fee included — shown under the field, never inside it. */}

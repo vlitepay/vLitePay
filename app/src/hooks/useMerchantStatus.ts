@@ -55,7 +55,7 @@ export function useMerchantStatus() {
       notify({
         category: "merchant",
         title: "Merchant application approved! 🎉",
-        message: "You're now an approved vLitePay merchant — open MyShop to post your first offer.",
+        message: "You're now an approved vLitePay merchant. Open MyShop to post your first offer.",
         href: "/p2p/myshop",
       });
     }

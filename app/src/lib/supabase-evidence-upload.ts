@@ -23,7 +23,7 @@ import { STORAGE_BUCKETS } from "@/lib/constants";
  * Called by app/api/evidence/upload/route.ts.
  */
 
-const SIGNED_URL_EXPIRY_SECONDS = 60 * 60; // 1 hour — enough to view/attach right after upload
+const SIGNED_URL_EXPIRY_SECONDS = 60 * 60; // 1 hour. Enough to view/attach right after upload
 
 export interface UploadEvidenceParams {
   walletAddress: string;

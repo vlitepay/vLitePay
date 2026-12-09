@@ -245,7 +245,7 @@ export function SendPanel() {
               return;
             }
             if (data.status === "iris_empty") setMintInfo({ status: "iris_empty" });
-            if (data.status === "not_configured") return; // nothing will change until env is set — stop polling
+            if (data.status === "not_configured") return; // nothing will change until env is set, stop polling
           } catch {
             // transient network error — keep polling, same as any other missed attempt
           }
@@ -266,12 +266,12 @@ export function SendPanel() {
         ? destinationExplorerTxUrl(receipt.destinationDomain, mintInfo.destTxHash)
         : null;
     const cctpStatusLabel =
-      mintInfo?.status === "minted" ? "Minted" : mintInfo?.status === "iris_empty" ? "Sent — confirming on destination" : "Minting…";
+      mintInfo?.status === "minted" ? "Minted" : mintInfo?.status === "iris_empty" ? "Sent, confirming on destination" : "Minting…";
     const cctpSubtitle =
       mintInfo?.status === "minted"
         ? `Minted on ${receipt.chainLabel}.`
         : mintInfo?.status === "iris_empty"
-          ? `Your ${receipt.token} left Arc. Confirming on ${receipt.chainLabel} — this can take a few minutes.`
+          ? `Your ${receipt.token} left Arc. Confirming on ${receipt.chainLabel}. This can take a few minutes.`
           : `Minting on ${receipt.chainLabel}.`;
 
     return (

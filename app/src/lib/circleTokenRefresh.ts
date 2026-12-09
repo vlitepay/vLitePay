@@ -229,5 +229,5 @@ export async function ensureFreshCircleSession(): Promise<void> {
 export async function refreshBeforeRetry(): Promise<void> {
   const result = await refreshCircleSessionDetailed();
   if (result === "dead") throw new CircleSessionExpiredError();
-  if (result === "transient") throw new Error("Network request failed — couldn't refresh your session");
+  if (result === "transient") throw new Error("Network request failed, couldn't refresh your session");
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/marketing/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Privacy — vLitePay",
+  title: "Privacy | vLitePay",
   description: "How vLitePay handles your data.",
 };
 

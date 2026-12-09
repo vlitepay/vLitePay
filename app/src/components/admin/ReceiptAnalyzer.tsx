@@ -74,7 +74,7 @@ export function ReceiptAnalyzer() {
       <h4 className="text-sm font-semibold flex items-center gap-1.5">
         <ScanEye size={15} className="text-vlite-cyan" /> AI receipt analysis
       </h4>
-      <p className="text-[11px] text-ink-muted">Powered by Google Cloud Vision OCR — extracts merchant, date, total, currency, and line items.</p>
+      <p className="text-[11px] text-ink-muted">Powered by Google Cloud Vision OCR. Extracts merchant, date, total, currency, and line items.</p>
 
       <label className="glass-panel-flush rounded-xl p-3 flex items-center gap-2 text-sm cursor-pointer hover:bg-white/60 dark:hover:bg-white/10 transition">
         <Upload size={15} className="text-ink-muted" />
@@ -111,16 +111,16 @@ export function ReceiptAnalyzer() {
           </div>
           <div className="flex items-center justify-between">
             <span className="text-ink-muted">Merchant</span>
-            <span className="stat-mono truncate max-w-[60%] text-right">{result.merchant ?? "—"}</span>
+            <span className="stat-mono truncate max-w-[60%] text-right">{result.merchant ?? "-"}</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-ink-muted">Date</span>
-            <span className="stat-mono">{result.date ?? "—"}</span>
+            <span className="stat-mono">{result.date ?? "-"}</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-ink-muted">Total</span>
             <span className="stat-mono">
-              {result.total ? `${result.currency ? result.currency + " " : ""}${result.total}` : "—"}
+              {result.total ? `${result.currency ? result.currency + " " : ""}${result.total}` : "-"}
             </span>
           </div>
 
