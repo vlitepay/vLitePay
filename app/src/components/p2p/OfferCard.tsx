@@ -12,6 +12,7 @@ import { useUsernameOf } from "@/hooks/useUsernameRegistry";
 import type { MerchantRatingSummary } from "@/hooks/useRecentSettledTrades";
 import { MerchantAvatar } from "@/components/p2p/MerchantAvatar";
 import { parseTerms } from "@/lib/paymentMethods";
+import { trustBadge } from "@/lib/merchantTrust";
 
 function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
@@ -55,6 +56,7 @@ export function OfferCard({
   // hasn't registered a username.
   const { data: merchantUsername } = useUsernameOf(offer.merchant);
   const displayName = merchantUsername || shortAddr(offer.merchant);
+  const badge = trustBadge(Number(offer.tradesCount), rating);
 
   return (
     <motion.div
@@ -89,6 +91,17 @@ export function OfferCard({
               )}
             </span>
           </div>
+          {badge && (
+            <span
+              className={
+                badge.tier === "top"
+                  ? "shrink-0 rounded-full bg-vlite-gold/20 text-[11px] font-semibold px-2 py-0.5 text-amber-600 dark:text-vlite-gold"
+                  : "shrink-0 rounded-full bg-success/15 text-[11px] font-semibold px-2 py-0.5 text-success"
+              }
+            >
+              {badge.label}
+            </span>
+          )}
         </div>
 
         {/* 2. Rate (primary) with the action on the same row, same size and right edge on every card.

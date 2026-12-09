@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { formatUnits } from "viem";
-import { Inbox } from "lucide-react";
+import { BadgeCheck, Inbox } from "lucide-react";
+import { trustBadge } from "@/lib/merchantTrust";
 import { useP2PStore } from "@/store/useP2PStore";
 import { useOffers } from "@/hooks/useOffers";
 import { useResolveUsername } from "@/hooks/useUsernameRegistry";
@@ -20,6 +21,8 @@ export function OfferList() {
   const selectedFiat = useP2PStore((s) => s.selectedFiat);
   const offerSide = useP2PStore((s) => s.offerSideForTab());
   const [search, setSearch] = useState("");
+  // "Trusted only": hides merchants without a Top rated / Trusted badge (see lib/merchantTrust.ts).
+  const [trustedOnly, setTrustedOnly] = useState(false);
 
   const { offers, isLoading } = useOffers(selectedToken, selectedFiat, offerSide);
 
@@ -37,6 +40,12 @@ export function OfferList() {
   );
   const resolvedAddress =
     resolvedFromUsername && resolvedFromUsername !== ZERO_ADDRESS ? resolvedFromUsername.toLowerCase() : null;
+
+  // One shared bounded on-chain scan (eth_call only) resolves every visible
+  // merchant's rating average at once — see useRecentSettledTrades.ts.
+  // Passed down the same way avatars already are, so no OfferCard walks
+  // the chain on its own.
+  const { getMerchantRating } = useRecentSettledTrades();
 
   const filteredOffers = useMemo(() => {
     const query = normalizedQuery;
@@ -61,11 +70,10 @@ export function OfferList() {
     });
   }, [offers, normalizedQuery, resolvedAddress, selectedToken]);
 
-  // One shared bounded on-chain scan (eth_call only) resolves every visible
-  // merchant's rating average at once — see useRecentSettledTrades.ts.
-  // Passed down the same way avatars already are, so no OfferCard walks
-  // the chain on its own.
-  const { getMerchantRating } = useRecentSettledTrades();
+  // The "Trusted only" chip narrows the list to merchants with a badge. Applied after the search so it follows rating updates.
+  const visibleOffers = trustedOnly
+    ? filteredOffers.filter((o) => trustBadge(Number(o.tradesCount), getMerchantRating(o.merchant)) !== null)
+    : filteredOffers;
 
   // One batched request resolves every visible merchant's avatar from
   // Supabase — works for any viewer, not just each merchant viewing their
@@ -102,15 +110,30 @@ export function OfferList() {
     <div className="space-y-3">
       <SearchMerchantInput value={search} onChange={setSearch} />
 
-      {filteredOffers.length === 0 ? (
+      <button
+        type="button"
+        onClick={() => setTrustedOnly((v) => !v)}
+        aria-pressed={trustedOnly}
+        className={
+          "inline-flex items-center gap-1.5 rounded-full px-3 min-h-[36px] text-xs font-semibold transition-colors " +
+          (trustedOnly ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted")
+        }
+      >
+        <BadgeCheck size={14} aria-hidden />
+        Trusted merchants only
+      </button>
+
+      {visibleOffers.length === 0 ? (
         <div className="glass-panel flex flex-col items-center justify-center gap-2 py-12 text-center">
           <Inbox size={28} className="text-ink-muted" />
           <p className="text-sm font-medium">No matching offers</p>
-          <p className="text-xs text-ink-muted max-w-[220px]">Try a different username, merchant address, or amount.</p>
+          <p className="text-xs text-ink-muted max-w-[220px]">
+            {trustedOnly ? "No trusted merchants for this pair yet. Turn the filter off to see every offer." : "Try a different username, merchant address, or amount."}
+          </p>
         </div>
       ) : (
         <div className="space-y-2">
-          {filteredOffers.map((offer, i) => (
+          {visibleOffers.map((offer, i) => (
             <OfferCard
               key={offer.id.toString()}
               offer={offer}

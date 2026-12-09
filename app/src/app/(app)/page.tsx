@@ -9,6 +9,7 @@ import { WelcomeTour } from "@/components/WelcomeTour";
 import { HomePromoOverlay } from "@/components/HomePromoOverlay";
 import { BalanceList } from "@/components/BalanceList";
 import { HomeGreeting } from "@/components/HomeGreeting";
+import { LiveTicker } from "@/components/LiveTicker";
 import { SectionHeader } from "@/components/SectionHeader";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
@@ -162,6 +163,8 @@ export default function HomePage() {
           onToggleHidden={togglePortfolioHidden}
           sendRequest={sendRequest}
         />
+
+        <LiveTicker href="/p2p" />
 
         <SendAgainRow onSelect={sendTo} />
 
