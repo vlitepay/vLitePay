@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { BrandMark } from "@/components/BrandMark";
-import { BrandWordmark } from "@/components/BrandWordmark";
 import { TokenIcon } from "@/components/TokenIcon";
 import { MarketingPhotoCarousel } from "@/components/marketing/MarketingPhotoCarousel";
 import { XIcon, TelegramIcon } from "@/components/marketing/MarketingSocialIcons";
-import { Instagram, Mail } from "lucide-react";
+import { MarketingNav } from "@/components/marketing/MarketingNav";
+import { HowItWorks, EverydayExtras, FinalCta } from "@/components/marketing/MarketingSections";
+import { Instagram, Mail, ShieldCheck, Zap, Handshake, WalletCards } from "lucide-react";
 import type { TokenSymbol } from "@/lib/constants";
 
 /**
@@ -27,9 +28,22 @@ import type { TokenSymbol } from "@/lib/constants";
  * route only (Next.js merges nested metadata over the root's) — the real
  * app's own metadata in layout.tsx is untouched.
  */
+const SITE_TITLE = "vLitePay: Your money. Local rails. One wallet.";
+const SITE_DESCRIPTION =
+  "Pay a username. Buy USDC with card. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.";
+
 export const metadata: Metadata = {
-  title: "vLitePay: Your money. Local rails. One wallet.",
-  description: "Pay a username. Buy USDC with card. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.",
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  keywords: ["USDC", "stablecoin wallet", "P2P escrow", "airtime top up", "Arc", "Circle", "Africa payments"],
+  openGraph: {
+    type: "website",
+    siteName: "vLitePay",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [{ url: "/marketing/move.webp", alt: "vLitePay" }],
+  },
+  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION, images: ["/marketing/move.webp"] },
 };
 
 // Same defaults as store/useSupportConfigStore.ts (support@vlitepay.com,
@@ -39,6 +53,7 @@ export const metadata: Metadata = {
 // store/hydration at all.
 const SUPPORT_EMAIL = "support@vlitepay.com";
 const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}`;
+const APP_HREF = "https://app.vlitepay.com";
 const REQUEST_ACCESS_HREF = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("vLitePay access")}`;
 
 // Same USDC/EURC/cirBTC files (and the same shared TokenIcon component)
@@ -46,6 +61,14 @@ const REQUEST_ACCESS_HREF = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponen
 const TOKEN_ORDER: TokenSymbol[] = ["USDC", "EURC", "cirBTC"];
 
 // The word under the headline. Shown one at a time (slowly) — or all three, still, when the phone asks for less motion.
+// Honest, checkable claims shown under the hero buttons.
+const TRUST_PILLS = [
+  { label: "Non-custodial", Icon: WalletCards },
+  { label: "USDC as gas on Arc", Icon: Zap },
+  { label: "Escrow-protected trades", Icon: ShieldCheck },
+  { label: "Real merchants, real ratings", Icon: Handshake },
+] as const;
+
 const ROTATING_WORDS = ["Send", "Trade", "Top up"] as const;
 
 const FAQ: { q: string; a: string }[] = [
@@ -99,19 +122,29 @@ export default function MarketingLandingPage() {
       {/* Page-wide cyan→lilac wash, drifting slowly (static under reduced motion) — see .marketing-wash-drift in globals.css */}
       <div aria-hidden className="marketing-wash-drift pointer-events-none fixed inset-[-20%] -z-10" />
 
+      <MarketingNav appHref={APP_HREF} contactHref={SUPPORT_MAILTO} />
+      <span id="top" />
+
       {/* 1. Hero — full-bleed photo, dark veil so the type reads. Token row stays below, outside this photo. */}
-      <section className="relative w-full h-[75vh] min-h-[520px] overflow-hidden">
+      <section className="relative w-full min-h-[82vh] overflow-hidden">
         <Image src="/marketing/move.webp" alt="" fill priority sizes="100vw" className="object-cover" />
-        <div className="absolute inset-0 bg-black/55" aria-hidden />
-        <div className="relative z-10 flex h-full flex-col items-center justify-center gap-6 px-6 text-center">
+        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-black/75" aria-hidden />
+        <div className="relative z-10 flex min-h-[82vh] flex-col items-center justify-center gap-6 px-6 py-16 text-center">
           <div className="flex flex-col items-center gap-3">
-            <BrandMark size={56} />
-            <BrandWordmark size="text-2xl md:text-3xl" tone="cyan" />
+            <BrandMark size={64} withHalo />
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur">
+              <span className="relative flex h-2 w-2" aria-hidden>
+                <span className="absolute inline-flex h-full w-full rounded-full bg-success opacity-60 animate-ping motion-reduce:animate-none" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+              </span>
+              Live on Arc Testnet
+            </span>
           </div>
 
           <div className="max-w-xl space-y-3">
-            <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-white">
-              Your money. Local rails. One wallet.
+            <h1 className="font-display text-4xl md:text-6xl font-extrabold tracking-[-0.03em] text-white text-balance">
+              Your money. Local rails.{" "}
+              <span className="bg-gradient-to-r from-vlite-cyan to-violet-300 bg-clip-text text-transparent">One wallet.</span>
             </h1>
             <p className="marketing-words font-display text-2xl md:text-3xl font-semibold text-vlite-cyan">
               {ROTATING_WORDS.map((word) => (
@@ -125,31 +158,54 @@ export default function MarketingLandingPage() {
             </p>
           </div>
 
-          <a href={REQUEST_ACCESS_HREF} className="btn-vlite-primary">
-            Request access
-          </a>
+          <div className="flex flex-col items-center gap-3 sm:flex-row">
+            <a href={APP_HREF} className="btn-vlite-primary min-h-[52px] px-8 text-base">
+              Launch app
+            </a>
+            <a
+              href={REQUEST_ACCESS_HREF}
+              className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-white/30 px-8 text-base font-semibold text-white transition-colors hover:bg-white/10"
+            >
+              Request access
+            </a>
+          </div>
+
+          <ul className="flex max-w-xl flex-wrap items-center justify-center gap-2" aria-label="Highlights">
+            {TRUST_PILLS.map(({ label, Icon }) => (
+              <li key={label} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90 backdrop-blur">
+                <Icon size={13} aria-hidden /> {label}
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
       <main className="flex-1 mx-auto w-full max-w-3xl px-6 py-16 md:py-24 space-y-20">
         {/* 2. Token row */}
-        <section aria-label="Supported tokens" className="flex items-center justify-center gap-8">
+        <section aria-label="Supported tokens" className="flex flex-col items-center gap-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted">Works with</p>
+          <div className="flex items-center justify-center gap-8">
           {TOKEN_ORDER.map((symbol) => (
             <div key={symbol} className="flex items-center gap-2">
               <TokenIcon symbol={symbol} size={28} />
               <span className="text-sm font-semibold text-ink-muted">{symbol}</span>
             </div>
           ))}
+          </div>
         </section>
+
+        <HowItWorks />
 
         {/* 3. Five full-width alternating photo/text rows */}
         <section aria-label="vLitePay in action">
           <MarketingPhotoCarousel />
         </section>
 
+        <EverydayExtras />
+
         {/* 5. About */}
         <section id="about" className="scroll-mt-8 space-y-3">
-          <h2 className="font-display text-2xl font-semibold">About</h2>
+          <h2 className="font-display text-2xl md:text-3xl font-bold tracking-tight">About</h2>
           <p className="text-sm md:text-base text-ink-muted">
             vLitePay is a non-custodial wallet for USDC, EURC, and cirBTC. Pay a username, trade local cash in escrow, and buy airtime and data from the same balance. Buy USDC with card. vLitePay does not hold your funds and is not a bank.
           </p>
@@ -157,11 +213,11 @@ export default function MarketingLandingPage() {
 
         {/* 6. FAQ */}
         <section aria-label="Questions" className="space-y-3">
-          <h2 className="font-display text-2xl font-semibold">Questions</h2>
+          <h2 className="font-display text-2xl md:text-3xl font-bold tracking-tight">Questions</h2>
           <div className="space-y-2">
             {FAQ.map((item) => (
-              <details key={item.q} className="glass-panel group p-4">
-                <summary className="cursor-pointer list-none text-sm md:text-base font-semibold flex items-center justify-between gap-3">
+              <details key={item.q} className="glass-panel group p-4 open:shadow-card dark:open:shadow-card-dark transition-shadow">
+                <summary className="cursor-pointer list-none min-h-[28px] text-sm md:text-base font-semibold flex items-center justify-between gap-3">
                   {item.q}
                   <span aria-hidden className="text-ink-muted transition-transform group-open:rotate-45">
                     +
@@ -172,6 +228,8 @@ export default function MarketingLandingPage() {
             ))}
           </div>
         </section>
+
+        <FinalCta appHref={APP_HREF} contactHref={SUPPORT_MAILTO} />
 
         {/* 7. Trust */}
         <section className="text-center max-w-lg mx-auto">
