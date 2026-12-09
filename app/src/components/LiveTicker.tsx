@@ -12,7 +12,7 @@ import { HomeActionSheet } from "@/components/HomeActionSheet";
 import type { TokenSymbol } from "@/lib/constants";
 
 const ROTATE_MS = 4500;
-const MAX_ITEMS = 6;
+const MAX_ITEMS = 5;
 
 interface TickerItem {
   id: string;
@@ -149,7 +149,7 @@ export function LiveTicker({ href }: { href?: string }) {
       </button>
 
       <HomeActionSheet open={open} title="Live on vLitePay" onClose={close}>
-        <p className="text-xs text-ink-muted text-center -mt-2 mb-1">Latest completed P2P trades</p>
+        <p className="text-xs text-ink-muted text-center mb-2">Latest completed P2P trades</p>
         <ul className="divide-y divide-black/[0.06] dark:divide-white/10">
           {items.map((it) => (
             <TradeRow key={it.id} item={it} />

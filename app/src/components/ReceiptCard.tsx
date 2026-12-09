@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { AlertOctagon, CheckCircle2, ExternalLink, Loader2, Share2 } from "lucide-react";
 import { shareReceipt } from "@/lib/share";
+import { ReceiptShareSheet } from "@/components/ReceiptShareSheet";
 
 export type ReceiptStatus = "pending" | "success" | "failed";
 
@@ -64,7 +65,12 @@ export function ReceiptCard({
   doneLabel = "Done",
   celebrate = false,
 }: ReceiptCardProps) {
-  const canShare = !!(shareText || shareUrl);
+  // A successful receipt always offers the branded image card; other states keep the plain text share.
+  const hasImageCard = status === "success" && rows.length > 0;
+  const canShare = hasImageCard || !!(shareText || shareUrl);
+  const [shareOpen, setShareOpen] = useState(false);
+  // Only a receipt created just now knows when it happened; one reopened from history shows no time on the image.
+  const [issuedAt] = useState(() => Date.now());
   const reduceMotion = useReducedMotion();
 
   // One short burst on the first success render; skipped for reduced motion.
@@ -82,6 +88,10 @@ export function ReceiptCard({
 
   async function handleShare() {
     if (!canShare) return;
+    if (hasImageCard) {
+      setShareOpen(true);
+      return;
+    }
     await shareReceipt({ title: shareTitle ?? title, text: shareText ?? title, url: shareUrl });
   }
 
@@ -166,6 +176,21 @@ export function ReceiptCard({
         <button onClick={onDone} className="btn-vlite-secondary mx-auto !py-2 text-sm">
           {doneLabel}
         </button>
+      )}
+
+      {hasImageCard && (
+        <ReceiptShareSheet
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          title={title}
+          subtitle={subtitle}
+          rows={rows.map((r) => ({ label: r.label, value: r.value }))}
+          dateLabel={
+            celebrate
+              ? new Date(issuedAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
+              : undefined
+          }
+        />
       )}
     </motion.div>
   );
