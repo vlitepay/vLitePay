@@ -133,7 +133,7 @@ export function HomeRecentCard() {
         })
       : [];
 
-    return [...fromNotifications, ...fromTrades].sort((a, b) => b.timestamp - a.timestamp).slice(0, 4);
+    return [...fromNotifications, ...fromTrades].sort((a, b) => b.timestamp - a.timestamp).slice(0, 3);
   }, [notifications, trades, address]);
 
   return (

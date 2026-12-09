@@ -6,6 +6,7 @@ import { GlobalReferenceRateCard } from "@/components/p2p/GlobalReferenceRateCar
 import { CurrencyPairSelector } from "@/components/p2p/CurrencyPairSelector";
 import { BuySellTabs } from "@/components/p2p/BuySellTabs";
 import { OfferList } from "@/components/p2p/OfferList";
+import { ActivityFeed } from "@/components/ActivityFeed";
 
 export default function P2PPage() {
   return (
@@ -25,6 +26,9 @@ export default function P2PPage() {
       <CurrencyPairSelector />
       <BuySellTabs />
       <OfferList />
+
+      {/* Social proof lives with the marketplace it describes, not on Home. */}
+      <ActivityFeed />
     </div>
   );
 }

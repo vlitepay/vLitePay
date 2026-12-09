@@ -16,6 +16,7 @@ export function BalanceList({
   statuses,
   hidden = false,
   earn = [],
+  compact = false,
 }: {
   balances: Record<TokenSymbol, number>;
   prices: Record<TokenSymbol, number>;
@@ -25,8 +26,13 @@ export function BalanceList({
   hidden?: boolean;
   /** Withdrawable Earn positions — one row per vault, only rows with amount > 0 are passed; omitted/empty shows nothing extra. */
   earn?: { key: string; asset: TokenSymbol; amount: number; shares: string | null }[];
+  /** Home: list only the assets you hold (plus any whose read failed). With nothing held, all assets are shown so the list is never empty. */
+  compact?: boolean;
 }) {
-  const symbols = Object.keys(TOKENS) as TokenSymbol[];
+  const allSymbols = Object.keys(TOKENS) as TokenSymbol[];
+  const held = allSymbols.filter((s) => balances[s] > 0 || statuses?.[s] === "error");
+  const hasEarn = earn.some((e) => e.amount > 0);
+  const symbols = compact && (held.length > 0 || hasEarn) ? held : allSymbols;
   // Secondary line = value in the same currency as the portfolio total (USD when that is the display currency or no live rate exists).
   const { format } = useDisplayCurrency();
 
@@ -44,7 +50,7 @@ export function BalanceList({
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: i * 0.06, duration: 0.35 }}
             whileTap={{ scale: 0.98, transition: { duration: 0.1 } }}
-            className="flex items-center justify-between px-5 py-4 transition-colors duration-150 hover:bg-white/40 dark:hover:bg-white/5 rounded-2xl"
+            className="flex items-center justify-between px-4 py-3.5 min-h-[64px] transition-colors duration-150 hover:bg-white/40 dark:hover:bg-white/5"
           >
             <div className="flex items-center gap-3">
               <TokenIcon symbol={symbol} size={40} />
@@ -78,7 +84,7 @@ export function BalanceList({
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: (symbols.length + j) * 0.06, duration: 0.35 }}
           whileTap={{ scale: 0.98, transition: { duration: 0.1 } }}
-          className="flex items-center justify-between px-5 py-4 transition-colors duration-150 hover:bg-white/40 dark:hover:bg-white/5 rounded-2xl"
+          className="flex items-center justify-between px-4 py-3.5 min-h-[64px] transition-colors duration-150 hover:bg-white/40 dark:hover:bg-white/5"
         >
           <div className="flex items-center gap-3">
             {/* Same stacked-coins artwork as the Transfer page's Earn tile (public/icons/transfer/earn.webp); the old vault glyph stays as the fallback if it can't load. */}

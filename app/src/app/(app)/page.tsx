@@ -8,7 +8,8 @@ import { HomeRecentCard } from "@/components/HomeRecentCard";
 import { WelcomeTour } from "@/components/WelcomeTour";
 import { HomePromoOverlay } from "@/components/HomePromoOverlay";
 import { BalanceList } from "@/components/BalanceList";
-import { ActivityFeed } from "@/components/ActivityFeed";
+import { HomeGreeting } from "@/components/HomeGreeting";
+import { SectionHeader } from "@/components/SectionHeader";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
@@ -148,6 +149,8 @@ export default function HomePage() {
 
         <HomePromoOverlay />
 
+        <HomeGreeting />
+
         <PortfolioChart
           totalUsd={totalUsd}
           balances={balances}
@@ -162,22 +165,21 @@ export default function HomePage() {
 
         <SendAgainRow onSelect={sendTo} />
 
-        <HomeRecentCard />
-
         <WelcomeTour />
 
-        <div>
-          <h2 className="text-sm font-semibold text-ink-muted mb-2 px-1">Your assets</h2>
+        <section>
+          <SectionHeader title="Your assets" />
           <BalanceList
             balances={balances}
             prices={prices}
             statuses={statuses}
             hidden={portfolioHidden}
             earn={earnRowsBase}
+            compact
           />
-        </div>
+        </section>
 
-        <ActivityFeed />
+        <HomeRecentCard />
 
         <p className="text-[11px] text-ink-muted text-center px-6 pb-2">
           vLitePay is a technology platform only. Users and merchants handle their own KYC/AML.

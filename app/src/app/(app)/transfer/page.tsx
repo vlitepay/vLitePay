@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useP2PStore } from "@/store/useP2PStore";
 import clsx from "clsx";
 import { ArrowDownUp, AtSign, Banknote, ChevronRight, Globe, PiggyBank, QrCode, Send, type LucideIcon } from "lucide-react";
 import { TileArt } from "@/components/TileArt";
@@ -48,6 +49,7 @@ function Chip({ icon: Icon, image, tint, gradient }: { icon: LucideIcon; image?:
 
 function TransferGallery() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   // Old links (?tab=send|swap|deposit|earn, and SearchOverlay's ?tab=send&to=…) open the matching sheet — same UI, no second entry point.
   const [sheet, setSheet] = useState<TransferSheetKind | null>(() => {
     const tab = searchParams.get("tab");
@@ -74,12 +76,18 @@ function TransferGallery() {
         <p className="px-1 text-sm font-medium text-ink-muted">Grow &amp; convert</p>
         <div className="grid grid-cols-3 gap-3">
           {GROW.map(renderCard)}
-          {/* Coming soon — shown, not tappable: no action is wired to it. */}
-          <div aria-disabled="true" className={clsx(cardClass, "opacity-60")}>
-            <Chip icon={Banknote} image="/icons/transfer/cashout.webp" tint="text-ink-muted" />
+          {/* Cash out = sell crypto for local currency on P2P (same as Home's Cash out). */}
+          <button
+            type="button"
+            onClick={() => {
+              useP2PStore.getState().setTab("sell");
+              router.push("/p2p");
+            }}
+            className={clsx(cardClass, "active:scale-95")}
+          >
+            <Chip icon={Banknote} image="/icons/transfer/cashout.webp" tint="text-vlite-purple" />
             <span className="text-sm font-semibold leading-tight">Cash out</span>
-            <span className="text-[11px] text-ink-muted -mt-1.5">Coming soon</span>
-          </div>
+          </button>
         </div>
       </section>
 

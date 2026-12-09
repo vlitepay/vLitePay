@@ -263,8 +263,9 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
       )}
 
       {/* Allocation: one thin segmented bar + legend. */}
-      <div className={clsx("relative mt-4", hidden && "blur-md select-none")}>
-        {allocation.length > 0 && (
+      <div className={clsx("relative", allocation.length > 0 || !hasEarn ? "mt-4" : "mt-0", hidden && "blur-md select-none")}>
+        {/* The mix only matters with two or more assets, so a single-asset wallet stays clean. */}
+        {allocation.length > 1 && (
           <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10" role="img" aria-label="Portfolio allocation">
             {allocation.map((a) => (
               <div key={a.symbol} style={{ width: `${(a.usdValue / allocationTotal) * 100}%`, backgroundColor: a.color }} />
@@ -272,7 +273,7 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
           </div>
         )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
-          {allocation.map((a) => {
+          {allocation.length > 1 && allocation.map((a) => {
             const pct = totalUsd > 0 ? (a.usdValue / totalUsd) * 100 : 0;
             return (
               <span key={a.symbol} className="flex items-center gap-1.5 text-xs">

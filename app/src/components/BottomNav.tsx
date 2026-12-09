@@ -22,8 +22,8 @@ export function BottomNav() {
               key={item.key}
               href={item.href}
               className={clsx(
-                "flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1 transition-colors",
-                active ? "text-vlite-purple dark:text-vlite-cyan" : "text-ink-muted"
+                "flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 min-h-[48px] transition-colors",
+                active ? "text-vlite-purple dark:text-vlite-cyan bg-vlite-purple/10 dark:bg-vlite-cyan/10" : "text-ink-muted"
               )}
             >
               <div className={clsx("relative", active && "drop-shadow-[0_0_8px_rgba(124,58,237,0.5)]")}>
