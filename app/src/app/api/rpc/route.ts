@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     // Mirror a JSON-RPC-shaped error so viem's error parsing still works
     // sensibly instead of surfacing a generic "unknown RPC error".
     return NextResponse.json(
-      { jsonrpc: "2.0", id: null, error: { code: -32603, message: err?.message || "Could not reach Arc Testnet RPC" } },
+      { jsonrpc: "2.0", id: null, error: { code: -32603, message: err?.message || "Could not reach Arc RPC" } },
       { status: 502 }
     );
   }

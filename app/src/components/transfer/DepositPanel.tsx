@@ -115,7 +115,7 @@ export function DepositPanel() {
       {/* Card 2 — Warning */}
       <div className={clsx(cardClass, "z-10")}>
         <p className="text-[11px] text-ink-muted">
-          Only send {token} on <span className="font-medium">Arc Testnet</span> to this address. Sending other assets or
+          Only send {token} on <span className="font-medium">Arc</span> to this address. Sending other assets or
           networks may result in permanent loss.
         </p>
       </div>

@@ -136,10 +136,10 @@ export function OtherChainsPanel() {
       receipt: {
         status: "success",
         title: "Sent!",
-        subtitle: `USDC from ${r.chainLabel} is now on Arc Testnet.`,
+        subtitle: `USDC from ${r.chainLabel} is now on Arc.`,
         rows: [
           { label: "From", value: r.chainLabel },
-          { label: "To", value: arcAddress ? `Arc Testnet · ${arcAddress.slice(0, 6)}…${arcAddress.slice(-4)}` : "Arc Testnet" },
+          { label: "To", value: arcAddress ? `Arc · ${arcAddress.slice(0, 6)}…${arcAddress.slice(-4)}` : "Arc" },
           { label: "Amount", value: `${r.amount} USDC` },
           { label: "Status", value: "Confirmed" },
         ],
@@ -213,10 +213,10 @@ export function OtherChainsPanel() {
       <ReceiptCard
         status="success"
         title="Sent!"
-        subtitle={`USDC from ${r.chainLabel} is now on Arc Testnet.`}
+        subtitle={`USDC from ${r.chainLabel} is now on Arc.`}
         rows={[
           { label: "From", value: r.chainLabel },
-          { label: "To", value: arcAddress ? `Arc Testnet · ${arcAddress.slice(0, 6)}…${arcAddress.slice(-4)}` : "Arc Testnet" },
+          { label: "To", value: arcAddress ? `Arc · ${arcAddress.slice(0, 6)}…${arcAddress.slice(-4)}` : "Arc" },
           { label: "Amount", value: `${r.amount} USDC` },
           { label: "Status", value: "Confirmed" },
         ]}
@@ -401,7 +401,7 @@ export function OtherChainsPanel() {
             <span className="text-xs text-ink-muted">To</span>
             <span className="flex items-center gap-2 text-sm font-medium min-w-0">
               <ChainLogo chainKey="arc" size={22} />
-              <span className="truncate">Arc Testnet</span>
+              <span className="truncate">Arc</span>
               <span className="stat-mono text-xs text-ink-muted shrink-0">
                 {arcAddress ? `${arcAddress.slice(0, 6)}…${arcAddress.slice(-4)}` : ""}
               </span>

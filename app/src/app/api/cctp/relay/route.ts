@@ -46,7 +46,7 @@ const DEST_CHAIN_CONFIG: Record<
     rpcEnvVar: "ARC_RPC_URL",
     messageTransmitterEnvVar: "ARC_MESSAGE_TRANSMITTER_ADDRESS",
     viemChain: arcTestnet,
-    label: "Arc Testnet",
+    label: "Arc",
     rpcDefault: arcRpcUrlServer(),
     messageTransmitterDefault: ARC_MESSAGE_TRANSMITTER_V2,
   },

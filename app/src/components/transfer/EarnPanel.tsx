@@ -209,7 +209,7 @@ export function EarnPanel() {
           <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-3 text-sm text-danger">{vaultsError}</div>
         ) : !vaults || vaults.length === 0 ? (
           <div className="rounded-2xl bg-white/40 dark:bg-white/5 p-4 text-sm text-ink-muted text-center">
-            No Earn vaults available on Arc Testnet right now.
+            No Earn vaults available on Arc right now.
           </div>
         ) : (
           <div className="space-y-2">

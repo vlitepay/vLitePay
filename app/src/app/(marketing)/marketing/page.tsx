@@ -132,13 +132,6 @@ export default function MarketingLandingPage() {
         <div className="relative z-10 flex min-h-[82vh] flex-col items-center justify-center gap-6 px-6 py-16 text-center">
           <div className="flex flex-col items-center gap-3">
             <BrandMark size={64} withHalo />
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur">
-              <span className="relative flex h-2 w-2" aria-hidden>
-                <span className="absolute inline-flex h-full w-full rounded-full bg-success opacity-60 animate-ping motion-reduce:animate-none" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
-              </span>
-              Live on Arc Testnet
-            </span>
           </div>
 
           <div className="max-w-xl space-y-3">

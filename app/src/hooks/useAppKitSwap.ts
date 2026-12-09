@@ -82,7 +82,7 @@ function describeAppKitSwapError(err: unknown): string {
   const base = describeWalletWriteError(err, "Swap couldn't be completed.");
   const lower = base.toLowerCase();
   if (lower.includes("no route") || lower.includes("liquidity") || lower.includes("insufficient")) {
-    return "No swap route available right now. Arc Testnet liquidity can be thin. Try again shortly.";
+    return "No swap route available right now. Arc liquidity can be thin. Try again shortly.";
   }
   return base;
 }

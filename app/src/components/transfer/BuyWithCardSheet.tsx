@@ -82,10 +82,10 @@ function OnrampFlow({ address, onClose }: { address: `0x${string}`; onClose: () 
                 receipt: {
                   status: "success",
                   title: "Deposit received",
-                  subtitle: "Your purchase settled on Arc Testnet (sandbox).",
+                  subtitle: "Your purchase settled on Arc.",
                   rows: [
                     ...(amountText ? [{ label: "Amount", value: amountText }] : []),
-                    { label: "Network", value: "Arc Testnet" },
+                    { label: "Network", value: "Arc" },
                     { label: "Destination", value: `${address.slice(0, 6)}…${address.slice(-4)}`, mono: true },
                     ...(order ? [{ label: "Order", value: order, mono: true }] : []),
                     { label: "Status", value: "Completed" },
@@ -127,9 +127,9 @@ function OnrampFlow({ address, onClose }: { address: `0x${string}`; onClose: () 
       <ReceiptCard
         status="success"
         title="Deposit received"
-        subtitle="Your purchase settled on Arc Testnet (sandbox). Your balance has been refreshed."
+        subtitle="Your purchase settled on Arc. Your balance has been refreshed."
         rows={[
-          { label: "Network", value: "Arc Testnet" },
+          { label: "Network", value: "Arc" },
           { label: "Destination", value: `${address.slice(0, 6)}…${address.slice(-4)}`, mono: true },
           ...(orderId ? [{ label: "Order", value: orderId, mono: true }] : []),
         ]}
@@ -161,7 +161,7 @@ function OnrampFlow({ address, onClose }: { address: `0x${string}`; onClose: () 
   return (
     <div className="space-y-3">
       <p className="text-[11px] text-ink-muted">
-        Test mode. Use test payment details, no real money is charged. Funds go to your Arc Testnet address.
+        Test mode. Use test payment details, no real money is charged. Funds go to your Arc address.
       </p>
       {!ready && (
         <div className="flex items-center justify-center gap-2 py-4 text-sm text-ink-muted">

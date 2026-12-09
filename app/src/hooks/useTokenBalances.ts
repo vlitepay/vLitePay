@@ -25,7 +25,7 @@ export type TokenReadStatus = "idle" | "loading" | "success" | "error" | "stale"
  *
  * SAFE-FETCH PATTERN: a failed/reverted `balanceOf` call used to fall back
  * to a bare `0`, indistinguishable from a wallet that genuinely has no
- * balance. Combined with Arc's public testnet RPC being documented to
+ * balance. Combined with Arc's public RPC being documented to
  * rate-limit under polling load, this meant a real balance could visibly
  * "reset to 0" on nothing more than a transient read failure — worse for
  * injected wallets like MetaMask, which tend to fire reads more eagerly on
@@ -94,7 +94,7 @@ export function useTokenBalances() {
         console.warn(
           `[useTokenBalances] ${symbol} balanceOf failed at ${TOKENS[symbol].address}, showing ${
             statuses[symbol] === "stale" ? "the last known good balance" : "0 (no cached balance available yet)"
-          }, not necessarily the current on-chain balance. Arc's public testnet RPC is documented to rate-limit (HTTP 429) ` +
+          }, not necessarily the current on-chain balance. Arc's public RPC is documented to rate-limit (HTTP 429) ` +
             `under polling load, which is the most common cause of one token failing while others succeed, try again ` +
             `in a moment, or switch NEXT_PUBLIC_ARC_RPC_URL to a dedicated provider if this persists. Raw error: ${errors[symbol]}`
         );

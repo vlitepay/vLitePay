@@ -168,7 +168,7 @@ export const APPKIT_EARN_ASSETS = ["USDC", "EURC"] as const;
 export type AppKitEarnAsset = (typeof APPKIT_EARN_ASSETS)[number];
 
 export const CCTP_CHAINS = [
-  { key: "arc", label: "Arc Testnet (local)", domain: null },
+  { key: "arc", label: "Arc (local)", domain: null },
   { key: "base_sepolia", label: "Base Sepolia", domain: 6 },
   { key: "arbitrum_sepolia", label: "Arbitrum Sepolia", domain: 3 },
   { key: "ethereum_sepolia", label: "Ethereum Sepolia", domain: 0 },
