@@ -9,6 +9,7 @@ import { ChevronDown } from "lucide-react";
 import { TokenIcon } from "@/components/TokenIcon";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
+import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
 import { useLocalSend, useCctpSend } from "@/hooks/useSend";
 import { RecipientInput } from "./RecipientInput";
 import { ChainSelector } from "./ChainSelector";
@@ -41,6 +42,8 @@ export function SendPanel() {
   const { balances } = useTokenBalances();
   const { rates } = useExchangeRates();
   const { feeBps } = useSendFee();
+  // Value hints use the person's own currency (NGN, KES and so on), USD when no live rate exists.
+  const { format: formatLocal } = useDisplayCurrency();
 
   const [recipientInput, setRecipientInput] = useState("");
   const [resolvedAddress, setResolvedAddress] = useState<`0x${string}` | null>(null);
@@ -316,7 +319,7 @@ export function SendPanel() {
           <p className="stat-mono text-4xl font-bold tracking-[-0.03em]">
             {formatTokenAmount(numericAmount, token)} {token}
           </p>
-          <p className="text-xs text-ink-muted stat-mono">≈{usdValue.toLocaleString("en-US", { style: "currency", currency: "USD" })}</p>
+          <p className="text-xs text-ink-muted stat-mono">≈{formatLocal(usdValue)}</p>
         </div>
         <div className={clsx(cardClass, "text-sm space-y-2")}>
           <div className="flex justify-between gap-3">
@@ -421,7 +424,7 @@ export function SendPanel() {
           className="w-full stat-mono text-3xl font-bold bg-transparent outline-none border-b-2 border-white/20 dark:border-white/10 focus:border-vlite-cyan pb-2"
         />
         <p className="text-xs text-ink-muted mt-1.5 stat-mono">
-          Balance: {formatTokenAmount(balance, token)} {token} · ≈{usdValue.toLocaleString("en-US", { style: "currency", currency: "USD" })}
+          Balance: {formatTokenAmount(balance, token)} {token} · ≈{formatLocal(usdValue)}
         </p>
       </div>
 

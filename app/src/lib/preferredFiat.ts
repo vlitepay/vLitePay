@@ -67,3 +67,9 @@ export function prefersFiat(fiat: string, bankAccounts: Pick<BankAccount, "curre
   const region = regionFromLocale() ?? regionFromTimeZone();
   return !!region && REGION_FIAT[region] === fiat;
 }
+
+/** The device's likely local fiat code (language region, then time zone), or null when it can't be told or isn't a listed currency. */
+export function detectLocalFiat(): string | null {
+  const region = regionFromLocale() ?? regionFromTimeZone();
+  return region ? REGION_FIAT[region] ?? null : null;
+}

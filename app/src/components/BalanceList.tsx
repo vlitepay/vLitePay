@@ -34,7 +34,9 @@ export function BalanceList({
   const hasEarn = earn.some((e) => e.amount > 0);
   const symbols = compact && (held.length > 0 || hasEarn) ? held : allSymbols;
   // Secondary line = value in the same currency as the portfolio total (USD when that is the display currency or no live rate exists).
-  const { format } = useDisplayCurrency();
+  const { format, currency } = useDisplayCurrency();
+  // Outside USD the local amount leads and the token amount sits underneath; USD keeps the token first.
+  const localFirst = currency !== "USD";
 
   return (
     <div className="glass-panel overflow-hidden divide-y divide-white/20 dark:divide-white/5">
@@ -66,9 +68,11 @@ export function BalanceList({
                 </p>
               ) : (
                 <>
-                  <p className="stat-mono font-semibold">{hidden ? "••••" : formatTokenAmount(amount, symbol)}</p>
+                  <p className="stat-mono font-semibold">
+                    {hidden ? "••••" : localFirst ? format(usd) : formatTokenAmount(amount, symbol)}
+                  </p>
                   <p className="text-xs text-ink-muted stat-mono">
-                    {hidden ? "••••" : format(usd)}
+                    {hidden ? "••••" : localFirst ? `${formatTokenAmount(amount, symbol)} ${symbol}` : format(usd)}
                   </p>
                 </>
               )}
@@ -105,9 +109,11 @@ export function BalanceList({
             </div>
           </div>
           <div className="text-right">
-            <p className="stat-mono font-semibold">{hidden ? "••••" : formatTokenAmount(e.amount, e.asset)}</p>
+            <p className="stat-mono font-semibold">
+              {hidden ? "••••" : localFirst ? format(e.amount * prices[e.asset]) : formatTokenAmount(e.amount, e.asset)}
+            </p>
             <p className="text-xs text-ink-muted stat-mono">
-              {hidden ? "••••" : format(e.amount * prices[e.asset])}
+              {hidden ? "••••" : localFirst ? `${formatTokenAmount(e.amount, e.asset)} ${e.asset}` : format(e.amount * prices[e.asset])}
             </p>
           </div>
         </motion.div>

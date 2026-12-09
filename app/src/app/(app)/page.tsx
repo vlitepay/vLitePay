@@ -9,6 +9,7 @@ import { WelcomeTour } from "@/components/WelcomeTour";
 import { HomePromoOverlay } from "@/components/HomePromoOverlay";
 import { BalanceList } from "@/components/BalanceList";
 import { HomeGreeting } from "@/components/HomeGreeting";
+import { LocalCurrencyDefault } from "@/components/LocalCurrencyDefault";
 import { LiveTicker } from "@/components/LiveTicker";
 import { SectionHeader } from "@/components/SectionHeader";
 import { PullToRefresh } from "@/components/PullToRefresh";
@@ -92,6 +93,8 @@ export default function HomePage() {
         )}
 
         <HomePromoOverlay />
+
+        <LocalCurrencyDefault />
 
         <HomeGreeting />
 
