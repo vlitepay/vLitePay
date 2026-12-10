@@ -40,9 +40,7 @@ export function GetStartedCard({ hasFunds }: { hasFunds: boolean }) {
   ];
   const doneCount = steps.filter((s) => s.done).length;
 
-  if (!isConnected || !settled || !usernameKnown || dismissed || doneCount === steps.length) {
-    return <TransferSheet kind={sheet} onClose={() => setSheet(null)} />;
-  }
+  const showCard = isConnected && settled && usernameKnown && !dismissed && doneCount < steps.length;
 
   function dismiss() {
     setDismissed(true);
@@ -55,8 +53,11 @@ export function GetStartedCard({ hasFunds }: { hasFunds: boolean }) {
 
   const next = steps.find((s) => !s.done);
 
+  // The sheet stays at the same spot in the tree whether or not the card is showing. Finishing the last step (a first send, say)
+  // hides the card, and if the sheet lived in a different branch it would remount and wipe the receipt that is on screen.
   return (
     <>
+      {showCard && (
       <div className="glass-panel p-4">
         <div className="flex items-center justify-between">
           <div>
@@ -107,6 +108,7 @@ export function GetStartedCard({ hasFunds }: { hasFunds: boolean }) {
           })}
         </ul>
       </div>
+      )}
       <TransferSheet kind={sheet} onClose={() => setSheet(null)} />
     </>
   );

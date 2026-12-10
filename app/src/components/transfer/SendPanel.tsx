@@ -16,6 +16,7 @@ import { ChainSelector } from "./ChainSelector";
 import { formatTokenAmount } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 import { useVLiteStore } from "@/store/useVLiteStore";
+import { useRecentHistoryStore } from "@/store/useRecentHistoryStore";
 import { useSendPrefillStore } from "@/store/useSendPrefillStore";
 import { ReceiptCard } from "@/components/ReceiptCard";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
@@ -115,6 +116,14 @@ export function SendPanel() {
 
   const valid = resolvedAddress && numericAmount > 0 && numericAmount <= balance && (!isCrossChain || token === "USDC") && !isSelfSend;
 
+  /** A confirmed send is the reliable moment to remember who was paid (it feeds "Send again" on Home). */
+  function rememberRecipient() {
+    const typed = recipientInput.trim().toLowerCase();
+    if (!typed) return;
+    const category = typed.startsWith("0x") ? "send-recipient-address" : "send-recipient-username";
+    useRecentHistoryStore.getState().addRecent(category, address, typed);
+  }
+
   async function handleSend() {
     if (!valid || !resolvedAddress) return;
     const amountUnits = parseUnits(numericAmount.toFixed(decimals), decimals);
@@ -141,6 +150,7 @@ export function SendPanel() {
           irisEmpty: result.irisEmpty,
         });
         markFirstActionComplete();
+        rememberRecipient();
         notify({
           category: "send",
           title: `Cross-chain send submitted (CCTP)`,
@@ -170,6 +180,7 @@ export function SendPanel() {
       if (hash) {
         setReceipt({ kind: "local", hash, token, netAmount, recipientLabel });
         markFirstActionComplete();
+        rememberRecipient();
         notify({
           category: "send",
           title: "Transfer sent",
