@@ -9,8 +9,9 @@ import { SwapPanel } from "@/components/transfer/SwapPanel";
 import { EarnPanel } from "@/components/transfer/EarnPanel";
 import { UsernameCard } from "@/components/transfer/UsernameCard";
 import { RequestPanel } from "@/components/transfer/RequestPanel";
+import { MoveNetworksPanel } from "@/components/transfer/MoveNetworksPanel";
 
-export type TransferSheetKind = "send" | "other" | "deposit" | "swap" | "earn" | "username" | "request";
+export type TransferSheetKind = "send" | "other" | "deposit" | "swap" | "earn" | "username" | "request" | "networks";
 
 /** Title + sheet height per kind. "tall" = a fixed ~62% of the viewport; the others are only as tall as their content (capped at 62%). */
 const SHEETS: Record<TransferSheetKind, { title: string; tall: boolean }> = {
@@ -21,6 +22,7 @@ const SHEETS: Record<TransferSheetKind, { title: string; tall: boolean }> = {
   earn: { title: "Earn", tall: false },
   username: { title: "Username", tall: false },
   request: { title: "Request money", tall: true },
+  networks: { title: "Move across networks", tall: true },
 };
 
 function Panel({ kind }: { kind: TransferSheetKind }) {
@@ -37,6 +39,8 @@ function Panel({ kind }: { kind: TransferSheetKind }) {
       return <EarnPanel />;
     case "username":
       return <UsernameCard />;
+    case "networks":
+      return <MoveNetworksPanel />; // move USDC between your own wallets on Arc and the other networks
     case "request":
       return <RequestPanel />; // your @username pay link as a QR code, with optional amount and note
   }

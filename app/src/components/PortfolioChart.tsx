@@ -10,6 +10,9 @@ import { BuyWithCardSheet } from "@/components/transfer/BuyWithCardSheet";
 import { TransferSheet, type TransferSheetKind } from "@/components/transfer/TransferSheet";
 import { AnimatedAmount } from "@/components/AnimatedAmount";
 import { QuickActions, type QuickAction } from "@/components/QuickActions";
+import { NetworksSheet } from "@/components/NetworksSheet";
+import { NetworkLogo } from "@/components/NetworkLogo";
+import { NETWORKS } from "@/lib/networks";
 import { useP2PStore } from "@/store/useP2PStore";
 import { useSendPrefillStore } from "@/store/useSendPrefillStore";
 import { FIAT_CURRENCIES, TokenSymbol } from "@/lib/constants";
@@ -50,6 +53,9 @@ export function PortfolioChart({ totalUsd, earnUsdc = 0, earnApy, hidden, onTogg
   const [buyOpen, setBuyOpen] = useState(false);
   // Deposit / Send / Swap / Earn open the same Transfer sheets the Transfer page uses (no navigation), like Buy with card does.
   const [transferKind, setTransferKind] = useState<TransferSheetKind | null>(null);
+  // The Networks sheet loads its per-network balances only once it has been opened, so Home does no extra reads until then.
+  const [networksOpen, setNetworksOpen] = useState(false);
+  const [networksSeen, setNetworksSeen] = useState(false);
 
   // A tapped "Send again" contact on Home opens Send (the recipient is already in useSendPrefillStore).
   useEffect(() => {
@@ -183,6 +189,23 @@ export function PortfolioChart({ totalUsd, earnUsdc = 0, earnApy, hidden, onTogg
         <p className="min-w-0 truncate text-sm text-ink-muted stat-mono">
           {totalUsd <= 0 ? "Tap Add funds to get started." : displayCurrency !== "USD" ? (hidden ? "≈ ••••" : `≈ ${usdText}`) : ""}
         </p>
+        <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setNetworksSeen(true);
+            setNetworksOpen(true);
+          }}
+          aria-label="Networks"
+          className="flex h-8 items-center gap-1.5 rounded-full glass-panel-flush pl-1.5 pr-3 text-xs font-semibold transition-opacity hover:opacity-80"
+        >
+          <span className="flex -space-x-1.5" aria-hidden>
+            {NETWORKS.slice(0, 3).map((n) => (
+              <NetworkLogo key={n.key} network={n} size={20} className="ring-2 ring-surface-light dark:ring-surface-dark-raised" />
+            ))}
+          </span>
+          Networks
+        </button>
         {/* Opens the same Earn sheet Transfer uses, right here on Home (no navigation). */}
         <button
           type="button"
@@ -193,6 +216,7 @@ export function PortfolioChart({ totalUsd, earnUsdc = 0, earnApy, hidden, onTogg
           <Sparkles size={12} aria-hidden />
           Earn{hasEarn && earnApy !== undefined ? <span className="stat-mono ml-0.5">{earnApy.toFixed(1)}%</span> : null}
         </button>
+        </div>
       </div>
 
       <QuickActions actions={actions} />
@@ -200,6 +224,19 @@ export function PortfolioChart({ totalUsd, earnUsdc = 0, earnApy, hidden, onTogg
       <HomeActionSheet open={addOpen} title="Add funds" tiles={addTiles} onClose={() => setAddOpen(false)} />
       <BuyWithCardSheet open={buyOpen} onClose={() => setBuyOpen(false)} />
       <TransferSheet kind={transferKind} onClose={() => setTransferKind(null)} />
+      {networksSeen && (
+        <NetworksSheet
+          open={networksOpen}
+          onClose={() => setNetworksOpen(false)}
+          totalUsd={totalUsd}
+          earnUsd={earnUsdc}
+          hidden={hidden}
+          onMove={() => {
+            setNetworksOpen(false);
+            setTransferKind("networks");
+          }}
+        />
+      )}
     </motion.div>
   );
 }

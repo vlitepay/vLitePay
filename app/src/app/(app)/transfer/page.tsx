@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import clsx from "clsx";
-import { ArrowDownUp, AtSign, Banknote, ChevronRight, Globe, Landmark, PiggyBank, QrCode, Send, HandCoins, type LucideIcon } from "lucide-react";
+import { ArrowDownUp, ArrowRightLeft, AtSign, Banknote, ChevronRight, Globe, Landmark, PiggyBank, QrCode, Send, HandCoins, type LucideIcon } from "lucide-react";
 import { useP2PStore } from "@/store/useP2PStore";
 import { TileArt } from "@/components/TileArt";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -109,7 +109,8 @@ function MoveHub() {
   const grow: Row[] = [
     { key: "swap", label: "Swap", hint: "Convert between USDC, EURC and cirBTC", icon: ArrowDownUp, image: "/icons/transfer/swap.webp", tint: "text-vlite-purple", kind: "swap" },
     { key: "earn", label: "Earn", hint: "Put idle USDC to work", icon: PiggyBank, image: "/icons/transfer/earn.webp", tint: "text-success", kind: "earn" },
-    { key: "other", label: "Other chains", hint: "Move USDC to or from Base, Ethereum and more", icon: Globe, image: "/icons/transfer/other-chains.webp", tint: "text-vlite-cyan", kind: "other" },
+    { key: "networks", label: "Move across networks", hint: "Between your own wallets on Arc, Base and more", icon: ArrowRightLeft, tint: "text-vlite-cyan", kind: "networks" },
+    { key: "other", label: "Send to other chains", hint: "Pay someone on Base, Arbitrum and more", icon: Globe, image: "/icons/transfer/other-chains.webp", tint: "text-vlite-cyan", kind: "other" },
   ];
 
   function open(r: Row) {
