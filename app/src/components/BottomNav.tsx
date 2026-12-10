@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { Home, Send, Repeat, Smartphone, User } from "lucide-react";
+import { ArrowLeftRight, Home, Repeat, Smartphone, User } from "lucide-react";
 import { NAV_ITEMS } from "@/lib/constants";
 
-const ICONS = { home: Home, transfer: Send, p2p: Repeat, airtime: Smartphone, profile: User };
+const ICONS = { home: Home, transfer: ArrowLeftRight, p2p: Repeat, airtime: Smartphone, profile: User };
 
 export function BottomNav() {
   const pathname = usePathname();

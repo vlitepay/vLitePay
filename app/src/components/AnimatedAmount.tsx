@@ -11,10 +11,13 @@ export function AnimatedAmount({
   value,
   format,
   className,
+  splitDecimals = false,
 }: {
   value: number;
   format: (n: number) => string;
   className?: string;
+  /** Renders the cents smaller and softer than the whole amount (display only; the text is unchanged). */
+  splitDecimals?: boolean;
 }) {
   const reduce = useReducedMotion();
   const [shown, setShown] = useState(reduce ? value : 0);
@@ -37,5 +40,14 @@ export function AnimatedAmount({
     return () => controls.stop();
   }, [value, reduce]);
 
-  return <span className={className}>{format(shown)}</span>;
+  const text = format(shown);
+  const m = splitDecimals ? /^(.*?)(\.\d+)(\D*)$/.exec(text) : null;
+  if (!m) return <span className={className}>{text}</span>;
+  return (
+    <span className={className}>
+      {m[1]}
+      <span className="text-[0.5em] font-semibold opacity-55">{m[2]}</span>
+      {m[3]}
+    </span>
+  );
 }

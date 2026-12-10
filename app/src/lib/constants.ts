@@ -324,7 +324,7 @@ export const TRADE_SCAN_LIMIT = 100;
 
 export const NAV_ITEMS = [
   { key: "home", label: "Home", href: "/" },
-  { key: "transfer", label: "Transfer", href: "/transfer" },
+  { key: "transfer", label: "Move", href: "/transfer" },
   { key: "p2p", label: "P2P", href: "/p2p" },
   { key: "airtime", label: "Top Up", href: "/topup" },
   { key: "profile", label: "Profile", href: "/profile" },

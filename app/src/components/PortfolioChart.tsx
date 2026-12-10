@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import clsx from "clsx";
@@ -12,7 +12,7 @@ import { AnimatedAmount } from "@/components/AnimatedAmount";
 import { QuickActions, type QuickAction } from "@/components/QuickActions";
 import { useP2PStore } from "@/store/useP2PStore";
 import { useSendPrefillStore } from "@/store/useSendPrefillStore";
-import { FIAT_CURRENCIES, TOKENS, TokenSymbol } from "@/lib/constants";
+import { FIAT_CURRENCIES, TokenSymbol } from "@/lib/constants";
 import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
 import { useDisplayCurrencyStore } from "@/store/useDisplayCurrencyStore";
 
@@ -30,7 +30,7 @@ interface PortfolioChartProps {
   sendRequest?: number;
 }
 
-export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnApy, hidden, onToggleHidden, sendRequest = 0 }: PortfolioChartProps) {
+export function PortfolioChart({ totalUsd, earnUsdc = 0, earnApy, hidden, onToggleHidden, sendRequest = 0 }: PortfolioChartProps) {
   const router = useRouter();
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const currencyRef = useRef<HTMLDivElement>(null);
@@ -99,31 +99,19 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
     },
   ];
 
-  const allocation = useMemo(
-    () =>
-      (Object.keys(TOKENS) as TokenSymbol[])
-        .map((symbol) => ({ symbol, usdValue: balances[symbol] * prices[symbol], color: TOKENS[symbol].color }))
-        .filter((a) => a.usdValue > 0),
-    [balances, prices]
-  );
-  const allocationTotal = allocation.reduce((s, a) => s + a.usdValue, 0);
-
   const hasEarn = earnUsdc > 0;
+  // A calm second line under the hero: the dollar value when the card is shown in another currency.
+  const usdText = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(totalUsd);
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className="glass-panel rounded-[2rem] relative overflow-hidden p-5 md:p-6"
+      className="glass-panel rounded-[2rem] relative overflow-hidden p-6"
     >
       <div className="portfolio-wash absolute inset-0" aria-hidden />
-      <div
-        className="portfolio-halo pointer-events-none absolute -top-16 -left-14 h-40 w-40 rounded-full blur-2xl animate-pulse-glow motion-reduce:animate-none"
-        aria-hidden
-      />
-
-      {/* Top row: label + privacy toggle on the left, display currency + Earn on the right. */}
+      {/* Top row: label + privacy toggle on the left, display currency on the right. */}
       <div className="relative flex items-center justify-between gap-3">
         <p className="text-sm text-ink-muted flex items-center gap-1.5">
           Total balance
@@ -180,49 +168,31 @@ export function PortfolioChart({ totalUsd, balances, prices, earnUsdc = 0, earnA
               )}
             </AnimatePresence>
           </div>
-          {/* Opens the same Earn sheet Transfer uses, right here on Home (no navigation). */}
-          <button
-            type="button"
-            data-tour="earn"
-            onClick={() => setTransferKind("earn")}
-            className="flex items-center gap-1 rounded-full bg-vlite-navy-light px-3 h-8 text-xs font-semibold text-white transition-opacity hover:opacity-90"
-          >
-            <Sparkles size={12} aria-hidden />
-            Earn{hasEarn && earnApy !== undefined ? <span className="stat-mono ml-0.5">{earnApy.toFixed(1)}%</span> : null}
-          </button>
         </div>
       </div>
 
       {/* Hero amount */}
-      <div className="relative mt-3">
-        <p className="stat-mono text-[2.5rem] leading-none md:text-5xl font-bold tracking-[-0.03em] text-balance">
-          {hidden ? "••••••" : <AnimatedAmount value={totalUsd} format={formatDisplay} />}
+      <div className="relative mt-4">
+        <p className="stat-mono text-[2.75rem] leading-none md:text-6xl font-bold tracking-[-0.035em] text-balance">
+          {hidden ? "••••••" : <AnimatedAmount value={totalUsd} format={formatDisplay} splitDecimals />}
         </p>
       </div>
 
-      {/* Allocation: one thin segmented bar + legend. */}
-      <div className={clsx("relative", allocation.length > 0 || !hasEarn ? "mt-4" : "mt-0", hidden && "blur-md select-none")}>
-        {/* The mix only matters with two or more assets, so a single-asset wallet stays clean. */}
-        {allocation.length > 1 && (
-          <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10" role="img" aria-label="Portfolio allocation">
-            {allocation.map((a) => (
-              <div key={a.symbol} style={{ width: `${(a.usdValue / allocationTotal) * 100}%`, backgroundColor: a.color }} />
-            ))}
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
-          {allocation.length > 1 && allocation.map((a) => {
-            const pct = totalUsd > 0 ? (a.usdValue / totalUsd) * 100 : 0;
-            return (
-              <span key={a.symbol} className="flex items-center gap-1.5 text-xs">
-                <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: a.color }} />
-                <span className="text-ink-muted">{a.symbol}</span>
-                <span className="stat-mono font-semibold">{pct.toFixed(1)}%</span>
-              </span>
-            );
-          })}
-          {allocation.length === 0 && !hasEarn && <p className="text-xs text-ink-muted">No balances yet. Tap Add funds to get started.</p>}
-        </div>
+      {/* One quiet line: the dollar value (or a nudge when empty) and Earn. */}
+      <div className="relative mt-3 flex min-h-[32px] items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-sm text-ink-muted stat-mono">
+          {totalUsd <= 0 ? "Tap Add funds to get started." : displayCurrency !== "USD" ? (hidden ? "≈ ••••" : `≈ ${usdText}`) : ""}
+        </p>
+        {/* Opens the same Earn sheet Transfer uses, right here on Home (no navigation). */}
+        <button
+          type="button"
+          data-tour="earn"
+          onClick={() => setTransferKind("earn")}
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-full glass-panel-flush px-3 text-xs font-semibold text-vlite-purple dark:text-vlite-cyan transition-opacity hover:opacity-80"
+        >
+          <Sparkles size={12} aria-hidden />
+          Earn{hasEarn && earnApy !== undefined ? <span className="stat-mono ml-0.5">{earnApy.toFixed(1)}%</span> : null}
+        </button>
       </div>
 
       <QuickActions actions={actions} />

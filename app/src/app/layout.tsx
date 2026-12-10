@@ -28,7 +28,14 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   applicationName: "vLitePay",
   keywords: ["vLitePay", "USDC wallet", "stablecoin", "P2P escrow", "airtime top up", "send money by username"],
-  icons: { icon: "/brand/vlitepay-mark.png", apple: "/icons/pwa/apple-touch-icon.png" },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icons/pwa/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icons/pwa/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/icons/pwa/apple-touch-icon.png", sizes: "180x180" }],
+  },
   openGraph: {
     type: "website",
     siteName: "vLitePay",
