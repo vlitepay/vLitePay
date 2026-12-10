@@ -7,7 +7,7 @@ import { XIcon, TelegramIcon } from "@/components/marketing/MarketingSocialIcons
 import { OG_IMAGE } from "@/lib/ogImage";
 import { MarketingNav } from "@/components/marketing/MarketingNav";
 import { HowItWorks, EverydayExtras, FinalCta } from "@/components/marketing/MarketingSections";
-import { Instagram, Mail, ShieldCheck, Zap, Handshake, WalletCards } from "lucide-react";
+import { AtSign, Instagram, Mail, ShieldCheck, Handshake, WalletCards } from "lucide-react";
 import type { TokenSymbol } from "@/lib/constants";
 
 /**
@@ -67,7 +67,7 @@ const TOKEN_ORDER: TokenSymbol[] = ["USDC", "EURC", "cirBTC"];
 // Honest, checkable claims shown under the hero buttons.
 const TRUST_PILLS = [
   { label: "Non-custodial", Icon: WalletCards },
-  { label: "USDC as gas on Arc", Icon: Zap },
+  { label: "Pay anyone by @username", Icon: AtSign },
   { label: "Escrow-protected trades", Icon: ShieldCheck },
   { label: "Real merchants, real ratings", Icon: Handshake },
 ] as const;

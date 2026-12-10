@@ -6,7 +6,6 @@ import { useConnect } from "wagmi";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Wallet, Mail, ArrowRight, ArrowLeft, Check, ChevronDown, KeyRound, Loader2, Lock, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
-import { BrandWordmark } from "@/components/BrandWordmark";
 import { loginWithEmail, startGoogleLogin, completePendingGoogleLogin } from "@/lib/circle";
 import { useVLiteStore } from "@/store/useVLiteStore";
 import { ConnectBackdrop } from "./ConnectBackdrop";
@@ -209,13 +208,6 @@ export function ConnectScreen() {
           className="flex flex-col items-center gap-3 text-center"
         >
           <BrandMark size={84} withHalo />
-          <h1 className="flex justify-center">
-            <BrandWordmark size="text-3xl" tone="connect" />
-          </h1>
-          <p className="font-display text-[1.65rem] leading-[1.15] font-extrabold tracking-[-0.03em] text-balance">
-            Your money. Local rails.{" "}
-            <span className="bg-gradient-to-r from-vlite-cyan to-vlite-purple bg-clip-text text-transparent">One wallet.</span>
-          </p>
           <RotatingLine />
         </motion.div>
 
