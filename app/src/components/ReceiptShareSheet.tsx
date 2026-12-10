@@ -92,6 +92,7 @@ export function ReceiptShareSheet({ open, onClose, title, subtitle, rows, dateLa
       open={open}
       title="Share receipt"
       onClose={onClose}
+      layer={90}
       sheetClassName="flex flex-col max-h-[92dvh]"
       bodyClassName="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       footer={

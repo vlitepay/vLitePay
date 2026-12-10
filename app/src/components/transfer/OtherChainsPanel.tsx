@@ -117,6 +117,8 @@ export function OtherChainsPanel() {
   const [receipt, setReceipt] = useState<{ amount: string; hash: string; to: string; chain: Chain; feeNote?: string } | null>(null);
   // "Send" (to anyone, on the selected chain) or "Bring to Arc" (inbound CCTP: this chain → your own Arc wallet).
   const [mode, setMode] = useState<"send" | "bring">("send");
+  // Step 2 of the send: a read-only summary the person confirms before anything is signed.
+  const [reviewing, setReviewing] = useState(false);
   const bridgeApi = useBringToArc();
 
   // Send to Arc succeeded → one history entry + notification, the same call and shape normal Arc Send uses (notify: Home → Recent,
@@ -229,6 +231,7 @@ export function OtherChainsPanel() {
         onDone={() => {
           bridgeApi.reset();
           setAmount("");
+          setReviewing(false);
         }}
         doneLabel="Send another"
       />
@@ -284,7 +287,10 @@ export function OtherChainsPanel() {
       amountUnits: units,
       feeBps: sendFeeBps,
     });
-    if (done) refresh();
+    if (done) {
+      setReviewing(false);
+      refresh();
+    }
   }
 
   async function handleSend() {
@@ -340,6 +346,7 @@ export function OtherChainsPanel() {
       });
       setRecipientInput("");
       setAmount("");
+      setReviewing(false);
       refresh();
     } catch (err) {
       setError(describeChainSendError(err));
@@ -351,6 +358,61 @@ export function OtherChainsPanel() {
   const bring = mode === "bring";
   const working = busy || bridgeApi.busy;
   const waitMessageShown = bring && bridgeApi.error === IRIS_WAIT_MESSAGE;
+
+  // Step 2: review. Nothing here signs anything; "Confirm and send" runs the same handlers as before.
+  if (reviewing && (bring ? bringValid : valid) && units !== null) {
+    const shortAddr = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+    const recipientLabel = resolvedAddress
+      ? recipientInput.trim() && !recipientInput.trim().toLowerCase().startsWith("0x")
+        ? recipientInput.trim()
+        : shortAddr(resolvedAddress)
+      : "";
+    const reviewRows = bring
+      ? [
+          { label: "From", value: selected.label },
+          { label: "To", value: arcAddress ? `Arc · ${shortAddr(arcAddress)}` : "Arc" },
+          { label: `Fee (${(sendFeeBps / 100).toFixed(2)}%)`, value: `≈ ${fmt(bringFee ?? 0n)} USDC` },
+          { label: "Provider fee (up to 0.10%)", value: `≈ ${fmt(bringProviderFee ?? 0n)} USDC` },
+          { label: "You receive on Arc", value: `≈ ${fmt(bringNet !== null && bringNet > 0n ? bringNet : 0n)} USDC` },
+        ]
+      : [
+          { label: "To", value: recipientLabel },
+          { label: "Network", value: selected.label },
+          { label: `Fee (${(sendFeeBps / 100).toFixed(2)}%)`, value: `${fmt(fee ?? 0n)} USDC` },
+          { label: "Recipient receives", value: `${fmt(net !== null && net > 0n ? net : 0n)} USDC` },
+        ];
+    return (
+      <div className="space-y-4">
+        <div className={clsx(cardClass, "text-center space-y-1")}>
+          <p className="text-xs text-ink-muted">{bring ? "You're bringing to Arc" : "You're sending"}</p>
+          <p className="stat-mono text-4xl font-bold tracking-[-0.03em]">{fmt(units)} USDC</p>
+        </div>
+        <div className={clsx(cardClass, "space-y-2 text-sm")}>
+          {reviewRows.map((r) => (
+            <div key={r.label} className="flex justify-between gap-4">
+              <span className="text-ink-muted">{r.label}</span>
+              <span className="stat-mono text-right break-all font-medium">{r.value}</span>
+            </div>
+          ))}
+        </div>
+        <ErrorNotice message={waitMessageShown ? null : bring ? bridgeApi.error : error} />
+        <div className="grid grid-cols-3 gap-3">
+          <button type="button" onClick={() => setReviewing(false)} disabled={working} className="btn-vlite-secondary min-h-[48px] disabled:opacity-50">
+            Back
+          </button>
+          <button
+            type="button"
+            onClick={bring ? handleBring : handleSend}
+            disabled={working}
+            className="btn-vlite-primary col-span-2 min-h-[48px]"
+          >
+            {working ? "Confirming send…" : "Confirm and send"}
+          </button>
+        </div>
+        <p className={clsx("text-center text-[11px]", gasNote ? "text-warning" : "text-ink-muted")}>{gasNote ?? "Gas is sponsored on this chain."}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -365,6 +427,7 @@ export function OtherChainsPanel() {
               onClick={() => {
                 setMode(m);
                 setError(null);
+                setReviewing(false);
               }}
               className={clsx(
                 "px-3 py-1.5 rounded-full transition",
@@ -560,12 +623,26 @@ export function OtherChainsPanel() {
       <ErrorNotice message={bring && !bridgeApi.error ? error : null} />
 
       {bring ? (
-        <button onClick={handleBring} disabled={!bringValid || working} className="btn-vlite-primary w-full">
-          {bridgeApi.busy ? "Confirming send…" : "Send to Arc"}
+        <button
+          onClick={() => {
+            setError(null);
+            setReviewing(true);
+          }}
+          disabled={!bringValid || working}
+          className="btn-vlite-primary w-full"
+        >
+          Review
         </button>
       ) : (
-        <button onClick={handleSend} disabled={!valid || busy} className="btn-vlite-primary w-full">
-          {busy ? "Confirming send…" : "Send"}
+        <button
+          onClick={() => {
+            setError(null);
+            setReviewing(true);
+          }}
+          disabled={!valid || busy}
+          className="btn-vlite-primary w-full"
+        >
+          Review
         </button>
       )}
 

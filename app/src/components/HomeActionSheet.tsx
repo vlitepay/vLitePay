@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState, type FocusEventHandler, type ReactNode } from "react";
+import { useEffect, useId, useState, type FocusEventHandler, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import clsx from "clsx";
 import { X, type LucideIcon } from "lucide-react";
 import { TileArt } from "@/components/TileArt";
+
+/** Open sheets, oldest first. Escape closes only the topmost, so a sheet opened over another (e.g. share receipt) never closes both. */
+const openSheetStack: string[] = [];
 
 export interface SheetTile {
   label: string;
@@ -41,9 +44,12 @@ export function HomeActionSheet({
   bodyClassName,
   onBodyFocus,
   footer,
+  layer = 80,
   onClose,
 }: {
   open: boolean;
+  /** z-index of the sheet. A sheet opened on top of another one uses a higher layer. */
+  layer?: number;
   title: string;
   tiles?: SheetTile[];
   /** When given, shown instead of the tile grid (e.g. the Buy with card widget). */
@@ -59,45 +65,75 @@ export function HomeActionSheet({
   onClose: () => void;
 }) {
   const [mounted, setMounted] = useState(false);
+  // `rendered` outlives `open` just long enough to play the slide-out. It is cleared by a plain timer, not by an animation
+  // callback, so a stalled animation (page backgrounded behind a native share sheet, say) can never leave an invisible
+  // layer behind that swallows taps.
+  const [rendered, setRendered] = useState(open);
   const reduceMotion = useReducedMotion();
+  const id = useId();
 
   useEffect(() => setMounted(true), []);
 
-  useEffect(() => {
-    if (!open) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!mounted) return null;
-
   const duration = reduceMotion ? 0 : 0.25;
 
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      return;
+    }
+    const t = window.setTimeout(() => setRendered(false), duration * 1000 + 60);
+    // Coming back from another app or a native sheet: make sure a closed sheet is really gone.
+    function onVisible() {
+      if (document.visibilityState === "visible") setRendered(false);
+    }
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [open, duration]);
+
+  useEffect(() => {
+    if (!open) return;
+    openSheetStack.push(id);
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape" && openSheetStack[openSheetStack.length - 1] === id) onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      const at = openSheetStack.lastIndexOf(id);
+      if (at >= 0) openSheetStack.splice(at, 1);
+    };
+  }, [open, onClose, id]);
+
+  if (!mounted || (!open && !rendered)) return null;
+
   return createPortal(
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={title}>
-          <motion.div
-            className="absolute inset-0 bg-black/50"
-            onClick={onClose}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration }}
-          />
-          <motion.div
-            className={clsx(
-              "absolute inset-x-0 bottom-0 mx-auto w-full max-w-lg rounded-t-3xl border border-black/10 dark:border-white/10 bg-surface-light dark:bg-surface-dark-raised px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
-              sheetClassName
-            )}
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ duration, ease: [0.16, 1, 0.3, 1] }}
-          >
+    <div
+      className={clsx("fixed inset-0", !open && "pointer-events-none")}
+      style={{ zIndex: layer }}
+      role="dialog"
+      aria-modal={open}
+      aria-hidden={!open}
+      aria-label={title}
+    >
+      <motion.div
+        className="absolute inset-0 bg-black/50"
+        onClick={onClose}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: open ? 1 : 0 }}
+        transition={{ duration }}
+      />
+      <motion.div
+        className={clsx(
+          "absolute inset-x-0 bottom-0 mx-auto w-full max-w-lg rounded-t-3xl border border-black/10 dark:border-white/10 bg-surface-light dark:bg-surface-dark-raised px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
+          sheetClassName
+        )}
+        initial={{ y: "100%" }}
+        animate={{ y: open ? 0 : "100%" }}
+        transition={{ duration, ease: [0.16, 1, 0.3, 1] }}
+      >
             <div className="mx-auto h-1 w-10 shrink-0 rounded-full bg-black/15 dark:bg-white/20" aria-hidden />
             <div className="relative flex shrink-0 items-center justify-center py-4">
               <h2 className="text-base font-semibold">{title}</h2>
@@ -174,10 +210,8 @@ export function HomeActionSheet({
               })}
             </div>
             )}
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>,
+      </motion.div>
+    </div>,
     document.body
   );
 }

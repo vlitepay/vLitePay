@@ -18,6 +18,7 @@ import { CategoryTabs } from "@/components/airtime/CategoryTabs";
 import { OperatorSelector } from "@/components/airtime/OperatorSelector";
 import { PackageGrid } from "@/components/airtime/PackageGrid";
 import { TokenIcon } from "@/components/TokenIcon";
+import { HomeActionSheet } from "@/components/HomeActionSheet";
 import { ReceiptCard, ReceiptStatus } from "@/components/ReceiptCard";
 import { RecentSuggestions } from "@/components/shared/RecentSuggestions";
 import { useRecentHistoryStore } from "@/store/useRecentHistoryStore";
@@ -39,6 +40,7 @@ export default function TopUpPage() {
   const [country, setCountry] = useState<string>(AIRTIME_COUNTRIES[0].code);
   const [mode, setMode] = useState<"airtime" | "data">("airtime");
   const [phone, setPhone] = useState("");
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [selectedOperator, setSelectedOperator] = useState<ReloadlyOperator | null>(null);
   const [amount, setAmount] = useState<number | null>(null);
   const [token, setToken] = useState<TokenSymbol>("USDC");
@@ -326,10 +328,56 @@ export default function TopUpPage() {
 
         <>
           <ErrorNotice message={error} />
-          <button onClick={handleSubmit} disabled={!valid || busy} className="btn-vlite-primary w-full">
-            {busy ? (step === "paying" ? "Confirming payment…" : "Contacting provider…") : mode === "data" ? "Buy data" : "Buy airtime"}
+          <button onClick={() => setReviewOpen(true)} disabled={!valid || busy} className="btn-vlite-primary w-full">
+            Review
           </button>
         </>
+
+        <HomeActionSheet
+          open={reviewOpen}
+          title="Review and confirm"
+          onClose={() => !busy && setReviewOpen(false)}
+          sheetClassName="flex flex-col max-h-[85dvh]"
+          bodyClassName="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          footer={
+            <div className="grid grid-cols-3 gap-3">
+              <button type="button" onClick={() => setReviewOpen(false)} disabled={busy} className="btn-vlite-secondary min-h-[48px] disabled:opacity-50">
+                Back
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await handleSubmit();
+                  setReviewOpen(false);
+                }}
+                disabled={!valid || busy}
+                className="btn-vlite-primary col-span-2 min-h-[48px]"
+              >
+                {busy ? (step === "paying" ? "Confirming payment…" : "Contacting provider…") : "Confirm and pay"}
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="glass-panel p-5 text-center space-y-1">
+              <p className="text-xs text-ink-muted">{mode === "data" ? "You're buying data" : "You're buying airtime"}</p>
+              <p className="stat-mono text-4xl font-bold tracking-[-0.03em]">${numericUsd.toFixed(2)}</p>
+            </div>
+            <div className="glass-panel p-5 space-y-2 text-sm">
+              {[
+                { label: "Operator", value: selectedOperator?.name ?? "" },
+                { label: "Phone", value: phone },
+                { label: "Fee", value: `$${fee.toFixed(2)} (${(feeBps / 100).toFixed(2)}%)` },
+                { label: "Total charged", value: `${formatTokenAmount(totalTokenAmount, token)} ${token}` },
+              ].map((r) => (
+                <div key={r.label} className="flex justify-between gap-4">
+                  <span className="text-ink-muted">{r.label}</span>
+                  <span className="stat-mono text-right font-medium break-all">{r.value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </HomeActionSheet>
 
       <p className="text-[11px] text-ink-muted text-center px-6">
         Sandbox mode: no real airtime or data is delivered.
