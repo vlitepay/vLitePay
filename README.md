@@ -10,7 +10,7 @@ Send stablecoins by username, trade P2P for local cash in escrow, top up airtime
 
 [Live app](https://vlitepay.com) · [Report an issue](https://github.com/vlitepay/vLitePay/issues) · [Terms](https://vlitepay.com/terms) · [Privacy](https://vlitepay.com/privacy)
 
-![Network](https://img.shields.io/badge/network-Arc%20Testnet-6366F1)
+![Network](https://img.shields.io/badge/network-Arc,Base,Arb,Ethereum,Avalanche%20Testnet-6366F1)
 ![Frontend](https://img.shields.io/badge/frontend-Next.js%2015-0B0E1A)
 ![Contracts](https://img.shields.io/badge/contracts-Solidity%20%7C%20Foundry-7C3AED)
 ![Assets](https://img.shields.io/badge/assets-USDC%20%7C%20EURC%20%7C%20cirBTC-22D3EE)
