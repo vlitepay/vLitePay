@@ -15,6 +15,38 @@ import { SearchMerchantInput } from "./SearchMerchantInput";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
+function OfferSkeleton() {
+  return (
+    <div className="glass-panel px-4 py-3.5 space-y-2.5 animate-pulse">
+      <div className="flex items-center gap-2.5">
+        <div className="h-10 w-10 rounded-full bg-black/8 dark:bg-white/10" />
+        <div className="flex-1 space-y-1.5">
+          <div className="h-3.5 w-28 rounded-md bg-black/8 dark:bg-white/10" />
+          <div className="h-2.5 w-16 rounded-md bg-black/6 dark:bg-white/8" />
+        </div>
+        <div className="h-5 w-14 rounded-full bg-black/8 dark:bg-white/10" />
+      </div>
+      <div className="flex items-center justify-between">
+        <div className="h-7 w-32 rounded-md bg-black/8 dark:bg-white/10" />
+        <div className="h-8 w-[72px] rounded-full bg-black/8 dark:bg-white/10" />
+      </div>
+      <div className="h-2.5 w-3/4 max-w-[240px] rounded-md bg-black/6 dark:bg-white/8" />
+    </div>
+  );
+}
+
+function EmptyState({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="glass-panel flex flex-col items-center justify-center gap-2.5 py-14 px-6 text-center">
+      <div className="h-12 w-12 rounded-2xl glass-panel-flush flex items-center justify-center">
+        <Inbox size={22} className="text-ink-muted" />
+      </div>
+      <p className="text-sm font-semibold tracking-tight">{title}</p>
+      <p className="text-xs text-ink-muted max-w-[240px] leading-relaxed">{description}</p>
+    </div>
+  );
+}
+
 export function OfferList() {
   const selectedToken = useP2PStore((s) => s.selectedToken);
   const tab = useP2PStore((s) => s.tab);
@@ -82,10 +114,10 @@ export function OfferList() {
 
   if (isLoading) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <SearchMerchantInput value={search} onChange={setSearch} />
         {[0, 1, 2].map((i) => (
-          <div key={i} className="glass-panel h-[72px] animate-pulse bg-white/40 dark:bg-white/5" />
+          <OfferSkeleton key={i} />
         ))}
       </div>
     );
@@ -93,21 +125,18 @@ export function OfferList() {
 
   if (offers.length === 0) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <SearchMerchantInput value={search} onChange={setSearch} />
-        <div className="glass-panel flex flex-col items-center justify-center gap-2 py-12 text-center">
-          <Inbox size={28} className="text-ink-muted" />
-          <p className="text-sm font-medium">No offers for this pair yet</p>
-          <p className="text-xs text-ink-muted max-w-[220px]">
-            Try another currency pair, or check back soon. Merchants add new offers regularly.
-          </p>
-        </div>
+        <EmptyState
+          title="No offers for this pair yet"
+          description="Try another currency pair, or check back soon. Merchants add new offers regularly."
+        />
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <SearchMerchantInput value={search} onChange={setSearch} />
 
       <button
@@ -115,8 +144,8 @@ export function OfferList() {
         onClick={() => setTrustedOnly((v) => !v)}
         aria-pressed={trustedOnly}
         className={
-          "inline-flex items-center gap-1.5 rounded-full px-3 min-h-[36px] text-xs font-semibold transition-colors " +
-          (trustedOnly ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted")
+          "inline-flex items-center gap-1.5 rounded-full px-3 min-h-[36px] text-xs font-semibold transition-all duration-150 active:scale-[0.97] " +
+          (trustedOnly ? "bg-vlite-navy-light text-white shadow-sm" : "glass-panel-flush text-ink-muted")
         }
       >
         <BadgeCheck size={14} aria-hidden />
@@ -124,13 +153,14 @@ export function OfferList() {
       </button>
 
       {visibleOffers.length === 0 ? (
-        <div className="glass-panel flex flex-col items-center justify-center gap-2 py-12 text-center">
-          <Inbox size={28} className="text-ink-muted" />
-          <p className="text-sm font-medium">No matching offers</p>
-          <p className="text-xs text-ink-muted max-w-[220px]">
-            {trustedOnly ? "No trusted merchants for this pair yet. Turn the filter off to see every offer." : "Try a different username, merchant address, or amount."}
-          </p>
-        </div>
+        <EmptyState
+          title="No matching offers"
+          description={
+            trustedOnly
+              ? "No trusted merchants for this pair yet. Turn the filter off to see every offer."
+              : "Try a different username, merchant address, or amount."
+          }
+        />
       ) : (
         <div className="space-y-2">
           {visibleOffers.map((offer, i) => (
