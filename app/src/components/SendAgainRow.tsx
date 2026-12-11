@@ -16,14 +16,14 @@ const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 /** One person you have paid: only shown when their username is registered on-chain. */
 function ContactChip({ name, index, onSelect }: { name: string; index: number; onSelect: (username: string) => void }) {
-  const { data: resolved, isLoading, isFetching } = useResolveUsername(name);
+  const { data: resolved, isLoading } = useResolveUsername(name);
   const address =
     typeof resolved === "string" && resolved.toLowerCase() !== ZERO_ADDRESS ? resolved.toLowerCase() : undefined;
   const avatars = useMerchantAvatars([address]);
   const url = address ? avatars[address] : undefined;
 
-  // Still resolving — avoid a flash of unregistered names from move receipts / typos.
-  if (isLoading || isFetching) return null;
+  // Initial resolve only — do not hide on background refetch once we have data.
+  if (isLoading && resolved === undefined) return null;
   // Not a registered username (e.g. "arc" from a Move networks receipt "To: Arc").
   if (!address) return null;
 
