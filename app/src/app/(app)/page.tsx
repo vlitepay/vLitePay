@@ -87,7 +87,7 @@ export default function HomePage() {
 
   return (
     <PullToRefresh onRefresh={handleRefresh}>
-      <div className="space-y-5 animate-slide-up">
+      <div className="space-y-4 animate-slide-up">
         {!isConnected && (
           <div className="glass-panel px-4 py-3 text-sm text-ink-muted text-center">
             Connect your wallet or sign in with email to see live balances.
