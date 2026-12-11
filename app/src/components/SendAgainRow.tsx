@@ -12,13 +12,20 @@ import { useRecentHistoryStore } from "@/store/useRecentHistoryStore";
 const EMPTY: string[] = [];
 const MAX_CONTACTS = 8;
 const USERNAME_RE = /^[a-z0-9_]{3,32}$/;
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
-/** One person you have paid: their profile picture when they set one, their initial otherwise. */
+/** One person you have paid: only shown when their username is registered on-chain. */
 function ContactChip({ name, index, onSelect }: { name: string; index: number; onSelect: (username: string) => void }) {
-  const { data: resolved } = useResolveUsername(name);
-  const address = typeof resolved === "string" && !/^0x0{40}$/i.test(resolved) ? resolved.toLowerCase() : undefined;
+  const { data: resolved, isLoading, isFetching } = useResolveUsername(name);
+  const address =
+    typeof resolved === "string" && resolved.toLowerCase() !== ZERO_ADDRESS ? resolved.toLowerCase() : undefined;
   const avatars = useMerchantAvatars([address]);
   const url = address ? avatars[address] : undefined;
+
+  // Still resolving — avoid a flash of unregistered names from move receipts / typos.
+  if (isLoading || isFetching) return null;
+  // Not a registered username (e.g. "arc" from a Move networks receipt "To: Arc").
+  if (!address) return null;
 
   return (
     <motion.button
@@ -47,6 +54,9 @@ function ContactChip({ name, index, onSelect }: { name: string; index: number; o
  *
  * Contacts come from two places: the recent-recipient list this device keeps (recorded when a send is confirmed), and the
  * usernames on the receipts of earlier sends, so people who paid before this list existed still get a row.
+ *
+ * Only names that resolve to a registered UsernameRegistry address are shown — chain labels from Move networks
+ * (e.g. receipt To: "Arc") and unregistered strings never appear.
  */
 export function SendAgainRow({ onSelect }: { onSelect: (username: string) => void }) {
   const { address } = useAccount();
@@ -59,12 +69,13 @@ export function SendAgainRow({ onSelect }: { onSelect: (username: string) => voi
     const out: string[] = [];
     const add = (raw: string) => {
       const name = raw.trim().toLowerCase().replace(/^@/, "");
+      // Skip addresses and anything that is not a username shape (chain labels with spaces, etc.).
       if (!USERNAME_RE.test(name) || seen.has(name)) return;
       seen.add(name);
       out.push(name);
     };
     recents.forEach(add);
-    // Earlier confirmed sends, newest first (the store keeps newest first). The "To" row holds a username, or a short address we skip.
+    // Earlier confirmed sends, newest first (the store keeps newest first). The "To" row holds a username, or a short address / chain label we skip via USERNAME_RE + registry check in ContactChip.
     for (const n of notifications) {
       if (n.category !== "send" || n.receipt?.status !== "success") continue;
       const to = n.receipt.rows?.find((r) => r.label === "To")?.value;
