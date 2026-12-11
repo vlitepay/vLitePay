@@ -42,13 +42,9 @@ export function GlobalReferenceRateCard() {
   const [expanded, setExpanded] = useState<TokenSymbol | null>(null);
 
   // The card's own outer wrapper below needs overflow-hidden to clip the
-  // decorative vlite-halo glow to its rounded corners — which also clips
-  // this dropdown once it grows past the card's bottom edge, visually
-  // trapping it "inside" the rate rows below instead of floating over
-  // them. Portaling to document.body (position: fixed, computed from the
-  // trigger's own rect) sidesteps that ancestor clipping entirely — the
-  // same fix a position:absolute alone can't provide here, since absolute
-  // is still clipped by the nearest overflow-hidden ancestor.
+  // decorative wash to its rounded corners — which also clips this dropdown.
+  // Portaling to document.body (position: fixed, computed from the trigger)
+  // sidesteps that ancestor clipping entirely.
   const triggerWrapRef = useRef<HTMLDivElement>(null);
   const [menuRect, setMenuRect] = useState<{ top: number; left: number; width: number } | null>(null);
 
@@ -57,11 +53,12 @@ export function GlobalReferenceRateCard() {
     function updateRect() {
       const rect = triggerWrapRef.current?.getBoundingClientRect();
       if (!rect) return;
-      // Mirrors the original CSS exactly: trigger/dropdown are w-full on
-      // mobile (left-0 right-0, i.e. the trigger's own width) and a fixed
-      // 18rem (w-72) from the sm breakpoint up.
-      const isSmUp = window.matchMedia("(min-width: 640px)").matches;
-      setMenuRect({ top: rect.bottom + 8, left: rect.left, width: isSmUp ? 288 : rect.width });
+      // Always wide enough for the 2-column region grid; clamp so it stays on-screen.
+      const width = Math.min(Math.max(288, rect.width), window.innerWidth - 24);
+      let left = rect.right - width; // align to the right edge of the trigger pill
+      if (left < 12) left = 12;
+      if (left + width > window.innerWidth - 12) left = window.innerWidth - width - 12;
+      setMenuRect({ top: rect.bottom + 8, left, width });
     }
     updateRect();
     window.addEventListener("resize", updateRect);
@@ -69,6 +66,26 @@ export function GlobalReferenceRateCard() {
     return () => {
       window.removeEventListener("resize", updateRect);
       window.removeEventListener("scroll", updateRect, true);
+    };
+  }, [pickerOpen]);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setPickerOpen(false);
+    }
+    function onPointer(e: MouseEvent) {
+      const t = e.target as Node;
+      if (triggerWrapRef.current?.contains(t)) return;
+      const menus = document.querySelectorAll("[data-ref-currency-menu]");
+      for (const m of menus) if (m.contains(t)) return;
+      setPickerOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onPointer);
     };
   }, [pickerOpen]);
 
@@ -154,6 +171,7 @@ export function GlobalReferenceRateCard() {
 
         <div ref={triggerWrapRef} className="relative shrink-0">
           <button
+            type="button"
             onClick={() => setPickerOpen((v) => !v)}
             className="glass-panel-flush rounded-full pl-2.5 pr-2.5 py-1.5 flex items-center gap-1.5 text-xs font-semibold transition-all active:scale-[0.97]"
           >
@@ -167,12 +185,13 @@ export function GlobalReferenceRateCard() {
             createPortal(
               <AnimatePresence>
                 <motion.div
+                  data-ref-currency-menu
                   initial={{ opacity: 0, y: -6, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.97 }}
                   transition={{ duration: 0.12 }}
-                  style={{ position: "fixed", top: menuRect.top, left: menuRect.left, width: menuRect.width }}
-                  className="menu-panel p-3 z-30 max-h-72 overflow-y-auto"
+                  style={{ position: "fixed", top: menuRect.top, left: menuRect.left, width: menuRect.width, zIndex: 80 }}
+                  className="menu-panel p-3 max-h-72 overflow-y-auto"
                 >
                   {Object.entries(REFERENCE_CURRENCY_REGIONS).map(([region, codes]) => (
                     <div key={region} className="mb-2.5 last:mb-0">
@@ -183,6 +202,7 @@ export function GlobalReferenceRateCard() {
                           return (
                             <button
                               key={code}
+                              type="button"
                               onClick={() => {
                                 setSelectedFiat(code);
                                 setPickerOpen(false);
@@ -278,7 +298,7 @@ export function GlobalReferenceRateCard() {
       </div>
 
       {/* Footer */}
-      <div className="relative mt-3 pt-3 border-t border-black/[0.05] dark:border-white/8 space-y-1.5">
+      <div className="relative mt-3 pt-3 border-t border-black/[0.05] dark:border-white/10 space-y-1.5">
         <p className="text-[11px] text-ink-muted">
           {rates.lastUpdated > 0 ? `Updated ${formatDistanceToNow(rates.lastUpdated, { addSuffix: true })}` : "Using cached reference rates"}
         </p>
