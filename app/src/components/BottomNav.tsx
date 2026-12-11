@@ -24,24 +24,13 @@ export function BottomNav() {
               className={clsx(
                 "relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-2 min-h-[52px] transition-all duration-200",
                 active
-                  ? "text-vlite-purple dark:text-vlite-cyan"
+                  ? "text-vlite-purple dark:text-vlite-cyan bg-vlite-purple/15 dark:bg-vlite-cyan/15 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.2)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
                   : "text-ink-muted hover:text-ink-light dark:hover:text-ink-dark"
               )}
             >
-              {/* Active background pill */}
-              <span
-                aria-hidden
-                className={clsx(
-                  "absolute inset-x-1 inset-y-1 rounded-2xl transition-all duration-200",
-                  active
-                    ? "bg-vlite-purple/12 dark:bg-vlite-cyan/12 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
-                    : "bg-transparent"
-                )}
-              />
-
               <div
                 className={clsx(
-                  "relative z-10 transition-transform duration-200",
+                  "relative transition-transform duration-200",
                   active && "scale-105 drop-shadow-[0_0_10px_rgba(124,58,237,0.45)] dark:drop-shadow-[0_0_10px_rgba(34,211,238,0.4)]"
                 )}
               >
@@ -49,7 +38,7 @@ export function BottomNav() {
               </div>
               <span
                 className={clsx(
-                  "relative z-10 text-[11px] font-medium tracking-tight transition-colors",
+                  "text-[11px] font-medium tracking-tight transition-colors",
                   active && "font-semibold"
                 )}
               >
