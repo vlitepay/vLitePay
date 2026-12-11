@@ -138,7 +138,7 @@ export function TradeChat({
 
   return (
     <div className="glass-panel flex flex-col h-[70dvh] min-h-[26rem] overflow-hidden">
-      <div className="px-4 py-3 border-b border-black/[0.06] dark:border-white/8 text-sm font-semibold tracking-tight">
+      <div className="px-4 py-3 border-b border-black/[0.06] dark:border-white/10 text-sm font-semibold tracking-tight">
         Trade chat
       </div>
 
@@ -193,7 +193,7 @@ export function TradeChat({
           it just reads whichever saved accounts belong to the connected
           address (Profile > Bank details). */}
       {myRole === "seller" && (
-        <div className="relative px-3 pt-2 border-t border-black/[0.06] dark:border-white/8">
+        <div className="relative px-3 pt-2 border-t border-black/[0.06] dark:border-white/10">
           <button
             onClick={() => setShowBankPicker((v) => !v)}
             className="w-full flex items-center justify-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-ink-light dark:hover:text-ink-dark py-2 transition-colors"
@@ -203,7 +203,7 @@ export function TradeChat({
           </button>
 
           {showBankPicker && (
-            <div className="absolute bottom-full left-3 right-3 mb-1 menu-panel p-2 space-y-1 max-h-40 overflow-y-auto z-10">
+            <div className="absolute bottom-full left-3 right-3 mb-1 glass-panel p-2 space-y-1 max-h-40 overflow-y-auto z-10">
               <div className="flex items-center justify-between px-1 pb-1">
                 <span className="text-[11px] text-ink-muted">Choose an account to share</span>
                 <button onClick={() => setShowBankPicker(false)} aria-label="Close">
@@ -211,7 +211,9 @@ export function TradeChat({
                 </button>
               </div>
               {bankAccounts.length === 0 ? (
-                <p className="text-xs text-ink-muted px-1 pb-1">No saved bank accounts yet. Add one in Profile > Bank details.</p>
+                <p className="text-xs text-ink-muted px-1 pb-1">
+                  No saved bank accounts yet. Add one in Profile > Bank details.
+                </p>
               ) : (
                 bankAccounts.map((acc) => (
                   <button
@@ -235,7 +237,7 @@ export function TradeChat({
 
       <ErrorNotice message={sendError} />
 
-      <div className="p-3 border-t border-black/[0.06] dark:border-white/8 flex items-center gap-2">
+      <div className="p-3 border-t border-black/[0.06] dark:border-white/10 flex items-center gap-2">
         <input
           ref={fileInputRef}
           type="file"
