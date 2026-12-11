@@ -130,80 +130,121 @@ export function GlobalReferenceRateCard() {
     return { symbol: row.symbol, displayValue: last ?? null, cached: last != null };
   });
 
+  const primary = rows.find((r) => r.symbol === "USDC") ?? rows[0];
+  const secondary = rows.filter((r) => r.symbol !== "USDC");
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-      className="glass-panel relative overflow-hidden p-3.5"
+      className="glass-panel relative overflow-hidden p-4 rounded-[1.5rem]"
     >
-      <div className="vlite-halo -top-20 -right-16 h-48 w-48 rounded-full" aria-hidden />
+      <div className="portfolio-wash absolute inset-0" aria-hidden />
 
       {/* Header */}
-      <div className="relative flex items-center gap-2 mb-2">
-        <h2 className="font-display font-semibold text-sm sm:text-base">Global Reference Rate</h2>
-        <span className="pill bg-vlite-gold/15 text-vlite-gold text-[10px] font-semibold uppercase tracking-wide">Reference</span>
-      </div>
+      <div className="relative flex items-start justify-between gap-3 mb-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="font-display font-semibold text-base tracking-tight">Reference rates</h2>
+            <span className="pill bg-vlite-gold/15 text-vlite-gold text-[10px] font-semibold uppercase tracking-wide">Guide</span>
+          </div>
+          <p className="mt-0.5 text-[11px] text-ink-muted">Market guide — merchants set their own prices</p>
+        </div>
 
-      {/* Currency picker */}
-      <div ref={triggerWrapRef} className="relative mb-2.5">
-        <button
-          onClick={() => setPickerOpen((v) => !v)}
-          className="glass-panel-flush rounded-xl px-3 py-2 flex items-center gap-2 text-sm font-medium w-full sm:w-auto"
-        >
-          <span>{selectedMeta.flag}</span>
-          <span>{selectedMeta.code}</span>
-          <span className="text-ink-muted font-normal hidden sm:inline">· {selectedMeta.label}</span>
-          <ChevronDown size={13} className={clsx("ml-auto sm:ml-1 text-ink-muted transition-transform", pickerOpen && "rotate-180")} />
-        </button>
+        <div ref={triggerWrapRef} className="relative shrink-0">
+          <button
+            onClick={() => setPickerOpen((v) => !v)}
+            className="glass-panel-flush rounded-full pl-2.5 pr-2.5 py-1.5 flex items-center gap-1.5 text-xs font-semibold transition-all active:scale-[0.97]"
+          >
+            <span className="text-sm leading-none">{selectedMeta.flag}</span>
+            <span>{selectedMeta.code}</span>
+            <ChevronDown size={12} className={clsx("text-ink-muted transition-transform", pickerOpen && "rotate-180")} />
+          </button>
 
-        {pickerOpen &&
-          menuRect &&
-          createPortal(
-            <AnimatePresence>
-              <motion.div
-                initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                transition={{ duration: 0.12 }}
-                style={{ position: "fixed", top: menuRect.top, left: menuRect.left, width: menuRect.width }}
-                className="glass-panel p-3 z-30 max-h-72 overflow-y-auto"
-              >
-                {Object.entries(REFERENCE_CURRENCY_REGIONS).map(([region, codes]) => (
-                  <div key={region} className="mb-2 last:mb-0">
-                    <p className="text-[10px] uppercase tracking-wide text-ink-muted px-2 mb-1">{region}</p>
-                    <div className="grid grid-cols-2 gap-1">
-                      {codes.map((code) => {
-                        const meta = REFERENCE_CURRENCIES.find((c) => c.code === code)!;
-                        return (
-                          <button
-                            key={code}
-                            onClick={() => {
-                              setSelectedFiat(code);
-                              setPickerOpen(false);
-                            }}
-                            className={clsx(
-                              "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-left transition",
-                              code === currency ? "bg-vlite-navy-light text-white" : "hover:bg-white/60 dark:hover:bg-white/10"
-                            )}
-                          >
-                            <span>{meta.flag}</span>
-                            <span className="font-medium">{meta.code}</span>
-                          </button>
-                        );
-                      })}
+          {pickerOpen &&
+            menuRect &&
+            createPortal(
+              <AnimatePresence>
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                  transition={{ duration: 0.12 }}
+                  style={{ position: "fixed", top: menuRect.top, left: menuRect.left, width: menuRect.width }}
+                  className="menu-panel p-3 z-30 max-h-72 overflow-y-auto"
+                >
+                  {Object.entries(REFERENCE_CURRENCY_REGIONS).map(([region, codes]) => (
+                    <div key={region} className="mb-2.5 last:mb-0">
+                      <p className="text-[10px] uppercase tracking-wide text-ink-muted px-2 mb-1.5 font-semibold">{region}</p>
+                      <div className="grid grid-cols-2 gap-1">
+                        {codes.map((code) => {
+                          const meta = REFERENCE_CURRENCIES.find((c) => c.code === code)!;
+                          return (
+                            <button
+                              key={code}
+                              onClick={() => {
+                                setSelectedFiat(code);
+                                setPickerOpen(false);
+                              }}
+                              className={clsx(
+                                "flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm text-left transition-colors",
+                                code === currency
+                                  ? "bg-vlite-navy-light text-white font-semibold"
+                                  : "hover:bg-white/60 dark:hover:bg-white/10"
+                              )}
+                            >
+                              <span>{meta.flag}</span>
+                              <span className="font-medium">{meta.code}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </motion.div>
-            </AnimatePresence>,
-            document.body
-          )}
+                  ))}
+                </motion.div>
+              </AnimatePresence>,
+              document.body
+            )}
+        </div>
       </div>
 
-      {/* Rate rows — tight list, not tiles. Per-row Live/Cached, never both. */}
-      <div className="relative divide-y divide-white/15 dark:divide-white/5 rounded-xl bg-white/30 dark:bg-white/5 px-3">
-        {rows.map(({ symbol, displayValue, cached }) => {
+      {/* Primary rate (USDC) */}
+      {primary && (
+        <button
+          type="button"
+          onClick={() => setExpanded((cur) => (cur === primary.symbol ? null : primary.symbol))}
+          className="relative w-full text-left rounded-2xl glass-panel-flush px-3.5 py-3.5 mb-2 transition-transform active:scale-[0.99]"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2.5 min-w-0">
+              <TokenIcon symbol={primary.symbol} size={28} />
+              <span>
+                <span className="block text-xs font-medium text-ink-muted">1 {primary.symbol}</span>
+                <span className={clsx("stat-mono text-[1.65rem] font-bold tracking-tight leading-none", loading && "opacity-50")}>
+                  {primary.displayValue != null ? formatRate(primary.displayValue) : "—"}
+                </span>
+                <span className="ml-1.5 text-sm font-semibold text-ink-muted">{currency}</span>
+              </span>
+            </span>
+            {primary.displayValue != null &&
+              (primary.cached ? (
+                <span className="text-[10px] font-semibold text-ink-muted bg-black/5 dark:bg-white/10 rounded-full px-2 py-0.5">
+                  Cached
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-success">
+                  <span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
+                  Live
+                </span>
+              ))}
+          </div>
+        </button>
+      )}
+
+      {/* Secondary rates */}
+      <div className="relative rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] divide-y divide-black/[0.05] dark:divide-white/[0.06] overflow-hidden">
+        {secondary.map(({ symbol, displayValue, cached }) => {
           const isExpanded = expanded === symbol;
           const showCompact = symbol === "cirBTC" && displayValue != null && displayValue >= 1_000_000 && !isExpanded;
           return (
@@ -211,20 +252,20 @@ export function GlobalReferenceRateCard() {
               key={symbol}
               type="button"
               onClick={() => setExpanded((cur) => (cur === symbol ? null : symbol))}
-              className="w-full flex items-center justify-between gap-2 py-2.5 text-left"
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-left transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
             >
-              <span className="flex items-center gap-2 min-w-0">
-                <TokenIcon symbol={symbol} size={20} />
-                <span className="text-xs text-ink-muted shrink-0">1 {symbol} ≈</span>
+              <span className="flex items-center gap-2.5 min-w-0">
+                <TokenIcon symbol={symbol} size={22} />
+                <span className="text-xs font-medium text-ink-muted shrink-0">1 {symbol}</span>
               </span>
-              <span className="flex items-center gap-1.5 shrink-0">
-                <span className={clsx("stat-mono font-semibold text-sm", loading && "opacity-50")}>
-                  {displayValue != null ? (showCompact ? formatCompact(displayValue) : formatRate(displayValue)) : "-"}
-                  <span className="text-xs font-medium text-ink-muted ml-1">{currency}</span>
+              <span className="flex items-center gap-2 shrink-0">
+                <span className={clsx("stat-mono font-semibold text-[15px] tracking-tight", loading && "opacity-50")}>
+                  {displayValue != null ? (showCompact ? formatCompact(displayValue) : formatRate(displayValue)) : "—"}
+                  <span className="text-[11px] font-medium text-ink-muted ml-1">{currency}</span>
                 </span>
                 {displayValue != null &&
                   (cached ? (
-                    <span className="text-[10px] font-semibold text-ink-muted bg-white/40 dark:bg-white/10 rounded-full px-1.5 py-0.5">
+                    <span className="text-[10px] font-semibold text-ink-muted bg-black/5 dark:bg-white/10 rounded-full px-1.5 py-0.5">
                       Cached
                     </span>
                   ) : (
@@ -236,13 +277,13 @@ export function GlobalReferenceRateCard() {
         })}
       </div>
 
-      {/* Footer: timestamp + one-line disclaimer — no provider names */}
-      <div className="relative mt-2.5 pt-2.5 border-t border-white/15 dark:border-white/5 space-y-1.5">
+      {/* Footer */}
+      <div className="relative mt-3 pt-3 border-t border-black/[0.05] dark:border-white/8 space-y-1.5">
         <p className="text-[11px] text-ink-muted">
           {rates.lastUpdated > 0 ? `Updated ${formatDistanceToNow(rates.lastUpdated, { addSuffix: true })}` : "Using cached reference rates"}
         </p>
-        <p className="flex items-start gap-1.5 text-[11px] text-ink-muted">
-          <Info size={12} className="shrink-0 mt-0.5" />
+        <p className="flex items-start gap-1.5 text-[11px] text-ink-muted leading-relaxed">
+          <Info size={12} className="shrink-0 mt-0.5 opacity-80" />
           Merchants set their own rates. This is a reference, not a trading price.
         </p>
       </div>
