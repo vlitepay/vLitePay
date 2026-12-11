@@ -10,23 +10,34 @@ import { LiveTicker } from "@/components/LiveTicker";
 
 export default function P2PPage() {
   return (
-    <div className="space-y-4 animate-slide-up">
-      <div className="flex items-center justify-end">
+    <div className="space-y-4 animate-slide-up pb-2">
+      {/* Page header */}
+      <div className="flex items-end justify-between gap-3 px-0.5 pt-0.5">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">P2P</h1>
+          <p className="mt-0.5 text-sm text-ink-muted">Buy and sell with local merchants</p>
+        </div>
         <Link
           href="/p2p/myshop"
-          className="glass-panel-flush rounded-full px-3 py-1.5 flex items-center gap-1.5 text-xs font-medium hover:bg-white/60 dark:hover:bg-white/10 transition"
+          className="shrink-0 glass-panel-flush rounded-full px-3.5 py-2 flex items-center gap-1.5 text-xs font-semibold transition-all duration-150 hover:bg-white/60 dark:hover:bg-white/10 active:scale-[0.97]"
         >
-          <Store size={13} className="text-vlite-purple" />
+          <Store size={14} className="text-vlite-purple dark:text-vlite-cyan" />
           MyShop
         </Link>
       </div>
 
-      <LiveTicker />
+      {/* Primary controls: pair + Buy/Sell in one surface */}
+      <div className="glass-panel p-3 space-y-3">
+        <CurrencyPairSelector />
+        <BuySellTabs />
+      </div>
 
+      {/* Market context */}
       <GlobalReferenceRateCard />
 
-      <CurrencyPairSelector />
-      <BuySellTabs />
+      <LiveTicker />
+
+      {/* Offers */}
       <OfferList />
     </div>
   );
