@@ -74,14 +74,14 @@ export function HomeActionSheet({
 
   useEffect(() => setMounted(true), []);
 
-  const duration = reduceMotion ? 0 : 0.25;
+  const duration = reduceMotion ? 0 : 0.32;
 
   useEffect(() => {
     if (open) {
       setRendered(true);
       return;
     }
-    const t = window.setTimeout(() => setRendered(false), duration * 1000 + 60);
+    const t = window.setTimeout(() => setRendered(false), duration * 1000 + 80);
     // Coming back from another app or a native sheet: make sure a closed sheet is really gone.
     function onVisible() {
       if (document.visibilityState === "visible") setRendered(false);
@@ -119,7 +119,7 @@ export function HomeActionSheet({
       aria-label={title}
     >
       <motion.div
-        className="absolute inset-0 bg-black/50"
+        className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
         onClick={onClose}
         initial={{ opacity: 0 }}
         animate={{ opacity: open ? 1 : 0 }}
@@ -127,22 +127,24 @@ export function HomeActionSheet({
       />
       <motion.div
         className={clsx(
-          "absolute inset-x-0 bottom-0 mx-auto w-full max-w-lg rounded-t-3xl border border-black/10 dark:border-white/10 bg-surface-light dark:bg-surface-dark-raised px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
+          "absolute inset-x-0 bottom-0 mx-auto w-full max-w-lg rounded-t-[1.75rem] border border-black/10 dark:border-white/10 bg-surface-light dark:bg-surface-dark-raised px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
           sheetClassName
         )}
         initial={{ y: "100%" }}
         animate={{ y: open ? 0 : "100%" }}
-        transition={{ duration, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration, ease: [0.22, 1, 0.36, 1] }}
       >
-            <div className="mx-auto h-1 w-10 shrink-0 rounded-full bg-black/15 dark:bg-white/20" aria-hidden />
+            {/* Drag handle */}
+            <div className="mx-auto h-1.5 w-11 shrink-0 rounded-full bg-black/12 dark:bg-white/18" aria-hidden />
+
             <div className="relative flex shrink-0 items-center justify-center py-4">
-              <h2 className="text-base font-semibold">{title}</h2>
+              <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
               <button
                 onClick={onClose}
                 aria-label="Close"
-                className="absolute right-0 h-9 w-9 rounded-full glass-panel-flush flex items-center justify-center"
+                className="absolute right-0 h-9 w-9 rounded-full glass-panel-flush flex items-center justify-center transition-transform active:scale-90"
               >
-                <X size={18} />
+                <X size={17} strokeWidth={2.2} />
               </button>
             </div>
 
@@ -166,18 +168,21 @@ export function HomeActionSheet({
                         <div
                           className={clsx(
                             "h-14 w-14 rounded-2xl flex items-center justify-center",
-                            t.gradient ? "bg-vlite-gradient text-white" : "glass-panel-flush"
+                            t.gradient ? "bg-vlite-gradient text-white shadow-glow" : "glass-panel-flush"
                           )}
                         >
                           <t.icon size={28} className={t.gradient ? undefined : t.tint} />
                         </div>
                       }
                     />
-                    <span className="text-sm font-semibold">{t.label}</span>
+                    <span className="text-sm font-semibold tracking-tight">{t.label}</span>
                     {t.caption && <span className="text-[11px] text-ink-muted -mt-2">{t.caption}</span>}
                   </>
                 );
-                const base = clsx("glass-panel flex flex-col items-center gap-3 py-6 text-center", t.fullWidth && "col-span-2");
+                const base = clsx(
+                  "glass-panel flex flex-col items-center gap-3 py-6 text-center transition-all duration-150",
+                  t.fullWidth && "col-span-2"
+                );
                 return t.href ? (
                   <Link
                     key={t.label}
@@ -186,7 +191,7 @@ export function HomeActionSheet({
                       t.onSelect?.();
                       onClose();
                     }}
-                    className={clsx(base, "transition-transform duration-150 active:scale-95")}
+                    className={clsx(base, "active:scale-[0.97] hover:brightness-[1.02]")}
                   >
                     {inner}
                   </Link>
@@ -198,7 +203,7 @@ export function HomeActionSheet({
                       t.onSelect?.();
                       onClose();
                     }}
-                    className={clsx(base, "transition-transform duration-150 active:scale-95")}
+                    className={clsx(base, "active:scale-[0.97] hover:brightness-[1.02]")}
                   >
                     {inner}
                   </button>
