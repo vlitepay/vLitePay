@@ -159,7 +159,10 @@ export default function TradeDetailPage() {
 
   return (
     <div className="space-y-4 animate-slide-up pb-6">
-      <button onClick={() => router.push("/p2p")} className="flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink-light dark:hover:text-ink-dark">
+      <button
+        onClick={() => router.push("/p2p")}
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink-light dark:hover:text-ink-dark transition-colors"
+      >
         <ArrowLeft size={15} /> Back to P2P
       </button>
 
@@ -169,36 +172,38 @@ export default function TradeDetailPage() {
         <TradeTimer secondsLeft={timeRemainingSec} totalSeconds={Number(trade.timerDuration)} />
       )}
 
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="glass-panel p-5 space-y-3">
-        <div className="flex items-center justify-between">
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="glass-panel p-5 space-y-3.5">
+        <div className="flex items-center justify-between gap-3">
           <span className="text-sm text-ink-muted">Amount</span>
-          <span className="stat-mono font-semibold">
+          <span className="stat-mono text-base font-semibold tracking-tight">
             {amount} {trade.tokenSymbol}
           </span>
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <span className="text-sm text-ink-muted">Fiat value</span>
-          <span className="stat-mono font-semibold">
+          <span className="stat-mono text-base font-semibold tracking-tight">
             {fiatAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })} {trade.fiatCurrency}
           </span>
         </div>
         {(trade.makerFeeAmount > 0n || trade.takerFeeAmount > 0n) && (
-          <div className="flex items-center justify-between text-xs text-ink-muted">
+          <div className="flex items-center justify-between gap-3 text-xs text-ink-muted">
             <span>Fee (paid by seller{trade.takerFeeAmount > 0n ? " + buyer" : ""})</span>
             <span className="stat-mono">
               {formatTokenAmount(Number(formatUnits(trade.makerFeeAmount + trade.takerFeeAmount, token.decimals)), trade.tokenSymbol)} {trade.tokenSymbol}
             </span>
           </div>
         )}
-        <div className="flex items-center justify-between">
+        <div className="h-px bg-black/[0.06] dark:bg-white/8" />
+        <div className="flex items-center justify-between gap-3">
           <span className="text-sm text-ink-muted">{myRole === "buyer" ? "Seller" : "Buyer"}</span>
-          <span className="stat-mono text-sm flex items-center gap-1.5">
+          <span className="stat-mono text-sm flex items-center gap-1.5 font-medium">
             {(counterpartyUsername as string | undefined) || shortAddr(counterparty)}
             <button
               onClick={() => navigator.clipboard.writeText((counterpartyUsername as string | undefined) || counterparty)}
               aria-label={counterpartyUsername ? "Copy username" : "Copy address"}
+              className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
             >
-              <Copy size={12} className="text-ink-muted hover:text-ink-light dark:hover:text-ink-dark" />
+              <Copy size={12} className="text-ink-muted" />
             </button>
           </span>
         </div>
@@ -206,7 +211,7 @@ export default function TradeDetailPage() {
           href={`https://testnet.arcscan.app/address/${counterparty}`}
           target="_blank"
           rel="noreferrer"
-          className="flex items-center gap-1 text-xs text-vlite-purple dark:text-vlite-cyan hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-medium text-vlite-purple dark:text-vlite-cyan hover:underline"
         >
           View on ArcScan <ExternalLink size={11} />
         </a>
@@ -263,10 +268,10 @@ export default function TradeDetailPage() {
                   onClick={(e) => e.stopPropagation()}
                   className="glass-panel w-full max-w-sm p-6 space-y-4"
                 >
-                  <h3 id="confirm-release-title" className="font-semibold text-lg">
+                  <h3 id="confirm-release-title" className="font-semibold text-lg tracking-tight">
                     Confirm release
                   </h3>
-                  <p className="text-sm text-ink-muted">
+                  <p className="text-sm text-ink-muted leading-relaxed">
                     Have you received the payment in your bank app? Releasing will send the crypto to the buyer. This cannot be undone.
                   </p>
                   <div className="flex gap-2">
