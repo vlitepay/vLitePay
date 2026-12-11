@@ -148,7 +148,7 @@ export function TradeChat({
           <div className="flex flex-col items-center justify-center gap-1.5 mt-10 px-4 text-center">
             <p className="text-sm font-medium text-ink-muted">No messages yet</p>
             <p className="text-xs text-ink-muted max-w-[220px] leading-relaxed">
-              Say hi, confirm payment details, and attach a screenshot once you've sent the fiat.
+              {"Say hi, confirm payment details, and attach a screenshot once you've sent the fiat."}
             </p>
           </div>
         )}
@@ -163,7 +163,7 @@ export function TradeChat({
             >
               {m.bankDetails ? (
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold flex items-center gap-1.5">🏦 Bank details shared</p>
+                  <p className="text-sm font-semibold flex items-center gap-1.5">Bank details shared</p>
                   <p className="text-sm font-medium">
                     {m.bankDetails.bankName} · {m.bankDetails.currency}
                   </p>
@@ -191,7 +191,7 @@ export function TradeChat({
           a reason to share payment details, so this is hidden entirely for
           the buyer. Works the same for a merchant or a regular user, since
           it just reads whichever saved accounts belong to the connected
-          address (Profile > Bank details). */}
+          address (Profile, Bank details). */}
       {myRole === "seller" && (
         <div className="relative px-3 pt-2 border-t border-black/[0.06] dark:border-white/10">
           <button
@@ -212,7 +212,7 @@ export function TradeChat({
               </div>
               {bankAccounts.length === 0 ? (
                 <p className="text-xs text-ink-muted px-1 pb-1">
-                  No saved bank accounts yet. Add one in Profile > Bank details.
+                  {"No saved bank accounts yet. Add one in Profile under Bank details."}
                 </p>
               ) : (
                 bankAccounts.map((acc) => (
