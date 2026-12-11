@@ -27,37 +27,51 @@ export function BankDetailsEditor() {
     setShowForm(false);
   }
 
+  const inputClass =
+    "w-full rounded-xl px-3.5 py-2.5 bg-white/60 dark:bg-white/5 border border-black/[0.06] dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan/60 transition-shadow";
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold flex items-center gap-1.5">
+        <h3 className="text-sm font-semibold flex items-center gap-1.5 tracking-tight">
           <Landmark size={14} className="text-vlite-gold" /> Bank details
         </h3>
-        <button onClick={() => setShowForm((v) => !v)} className="text-xs font-medium text-vlite-purple dark:text-vlite-cyan">
+        <button
+          onClick={() => setShowForm((v) => !v)}
+          className="text-xs font-semibold text-vlite-purple dark:text-vlite-cyan transition-opacity hover:opacity-80 active:scale-95"
+        >
           {showForm ? "Cancel" : "+ Add"}
         </button>
       </div>
 
-      <p className="text-[11px] text-ink-muted">
+      <p className="text-[11px] text-ink-muted leading-relaxed">
         Speeds up P2P trades. Shared only when you choose to send it in a trade chat.
       </p>
 
       {profile.bankAccounts.length > 0 && (
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           {profile.bankAccounts.map((b) => {
             const fiat = FIAT_CURRENCIES.find((f) => f.code === b.currency);
             return (
-              <div key={b.id} className="rounded-xl bg-white/40 dark:bg-white/5 px-3 py-2.5 text-sm flex items-start justify-between">
-                <div>
-                  <p className="font-medium">
-                    {fiat?.flag} {b.bankName} <span className="text-ink-muted font-normal">· {b.currency}</span>
+              <div
+                key={b.id}
+                className="rounded-2xl glass-panel-flush px-3.5 py-3 text-sm flex items-start justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold tracking-tight">
+                    {fiat?.flag} {b.bankName}{" "}
+                    <span className="text-ink-muted font-medium">· {b.currency}</span>
                   </p>
-                  <p className="text-xs text-ink-muted stat-mono">
-                    {b.accountName}, {b.accountNumber}
+                  <p className="text-xs text-ink-muted stat-mono mt-0.5 truncate">
+                    {b.accountName} — {b.accountNumber}
                   </p>
                 </div>
-                <button onClick={() => address && removeBankAccount(address, b.id)} aria-label="Remove bank account">
-                  <X size={13} className="text-ink-muted hover:text-danger" />
+                <button
+                  onClick={() => address && removeBankAccount(address, b.id)}
+                  aria-label="Remove bank account"
+                  className="shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-ink-muted hover:text-danger hover:bg-danger/10 transition-colors"
+                >
+                  <X size={14} />
                 </button>
               </div>
             );
@@ -66,12 +80,8 @@ export function BankDetailsEditor() {
       )}
 
       {showForm && (
-        <div className="space-y-2 rounded-xl bg-white/40 dark:bg-white/5 p-3">
-          <select
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value as FiatCode)}
-            className="w-full rounded-xl px-3 py-2 bg-white/60 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
-          >
+        <div className="space-y-2.5 rounded-2xl glass-panel-flush p-3.5">
+          <select value={currency} onChange={(e) => setCurrency(e.target.value as FiatCode)} className={inputClass}>
             {FIAT_CURRENCIES.map((f) => (
               <option key={f.code} value={f.code}>
                 {f.flag} {f.code} · {f.label}
@@ -82,21 +92,24 @@ export function BankDetailsEditor() {
             value={bankName}
             onChange={(e) => setBankName(e.target.value)}
             placeholder="Bank name"
-            className="w-full rounded-xl px-3 py-2 bg-white/60 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+            className={inputClass}
           />
           <input
             value={accountName}
             onChange={(e) => setAccountName(e.target.value)}
             placeholder="Account holder name"
-            className="w-full rounded-xl px-3 py-2 bg-white/60 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+            className={inputClass}
           />
           <input
             value={accountNumber}
             onChange={(e) => setAccountNumber(e.target.value)}
             placeholder="Account number / IBAN"
-            className="w-full stat-mono rounded-xl px-3 py-2 bg-white/60 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+            className={`${inputClass} stat-mono`}
           />
-          <button onClick={handleAdd} className="btn-vlite-primary w-full !py-2 text-sm flex items-center justify-center gap-1.5">
+          <button
+            onClick={handleAdd}
+            className="btn-vlite-primary w-full !py-2.5 text-sm flex items-center justify-center gap-1.5"
+          >
             <Plus size={14} /> Save bank account
           </button>
         </div>
