@@ -137,23 +137,28 @@ export function TradeChat({
   }
 
   return (
-    <div className="glass-panel flex flex-col h-[70dvh] min-h-[26rem]">
-      <div className="px-4 py-3 border-b border-white/15 dark:border-white/5 text-sm font-medium">Trade chat</div>
+    <div className="glass-panel flex flex-col h-[70dvh] min-h-[26rem] overflow-hidden">
+      <div className="px-4 py-3 border-b border-black/[0.06] dark:border-white/8 text-sm font-semibold tracking-tight">
+        Trade chat
+      </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3">
         {header}
         {messages.length === 0 && (
-          <p className="text-xs text-ink-muted text-center mt-8">
-            Say hi, confirm payment details, and attach a screenshot once you've sent the fiat.
-          </p>
+          <div className="flex flex-col items-center justify-center gap-1.5 mt-10 px-4 text-center">
+            <p className="text-sm font-medium text-ink-muted">No messages yet</p>
+            <p className="text-xs text-ink-muted max-w-[220px] leading-relaxed">
+              Say hi, confirm payment details, and attach a screenshot once you've sent the fiat.
+            </p>
+          </div>
         )}
         {messages.map((m) => (
           <div key={m.id} className={m.sender === myRole ? "flex justify-end" : "flex justify-start"}>
             <div
               className={
                 m.sender === myRole
-                  ? "bg-vlite-gradient text-white rounded-2xl rounded-br-md px-3 py-2 max-w-[75%]"
-                  : "glass-panel-flush rounded-2xl rounded-bl-md px-3 py-2 max-w-[75%]"
+                  ? "bg-vlite-gradient text-white rounded-2xl rounded-br-md px-3.5 py-2.5 max-w-[78%] shadow-sm"
+                  : "glass-panel-flush rounded-2xl rounded-bl-md px-3.5 py-2.5 max-w-[78%]"
               }
             >
               {m.bankDetails ? (
@@ -173,10 +178,10 @@ export function TradeChat({
                       <Image src={m.proofDataUrl} alt="Payment proof" width={220} height={160} className="object-cover" unoptimized />
                     </div>
                   )}
-                  {m.text && <p className="text-sm">{m.text}</p>}
+                  {m.text && <p className="text-sm leading-snug">{m.text}</p>}
                 </>
               )}
-              <p className="text-[10px] opacity-70 mt-0.5">{new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+              <p className="text-[10px] opacity-70 mt-1">{new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
             </div>
           </div>
         ))}
@@ -188,17 +193,17 @@ export function TradeChat({
           it just reads whichever saved accounts belong to the connected
           address (Profile > Bank details). */}
       {myRole === "seller" && (
-        <div className="relative px-3 pt-2 border-t border-white/15 dark:border-white/5">
+        <div className="relative px-3 pt-2 border-t border-black/[0.06] dark:border-white/8">
           <button
             onClick={() => setShowBankPicker((v) => !v)}
-            className="w-full flex items-center justify-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink-light dark:hover:text-ink-dark py-1.5"
+            className="w-full flex items-center justify-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-ink-light dark:hover:text-ink-dark py-2 transition-colors"
           >
             <Landmark size={13} />
             Share bank details
           </button>
 
           {showBankPicker && (
-            <div className="absolute bottom-full left-3 right-3 mb-1 glass-panel p-2 space-y-1 max-h-40 overflow-y-auto z-10">
+            <div className="absolute bottom-full left-3 right-3 mb-1 menu-panel p-2 space-y-1 max-h-40 overflow-y-auto z-10">
               <div className="flex items-center justify-between px-1 pb-1">
                 <span className="text-[11px] text-ink-muted">Choose an account to share</span>
                 <button onClick={() => setShowBankPicker(false)} aria-label="Close">
@@ -206,7 +211,7 @@ export function TradeChat({
                 </button>
               </div>
               {bankAccounts.length === 0 ? (
-                <p className="text-xs text-ink-muted px-1 pb-1">No saved bank accounts yet. Add one in Profile &gt; Bank details.</p>
+                <p className="text-xs text-ink-muted px-1 pb-1">No saved bank accounts yet. Add one in Profile > Bank details.</p>
               ) : (
                 bankAccounts.map((acc) => (
                   <button
@@ -230,7 +235,7 @@ export function TradeChat({
 
       <ErrorNotice message={sendError} />
 
-      <div className="p-3 border-t border-white/15 dark:border-white/5 flex items-center gap-2">
+      <div className="p-3 border-t border-black/[0.06] dark:border-white/8 flex items-center gap-2">
         <input
           ref={fileInputRef}
           type="file"
@@ -246,7 +251,7 @@ export function TradeChat({
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
           placeholder="Message…"
-          className="flex-1 rounded-xl px-3 py-2 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
+          className="flex-1 rounded-xl px-3.5 py-2.5 bg-white/50 dark:bg-white/5 border border-black/[0.06] dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan/60 transition-shadow"
         />
         <button onClick={handleSend} className="btn-vlite-icon shrink-0" aria-label="Send message">
           <Send size={16} />
