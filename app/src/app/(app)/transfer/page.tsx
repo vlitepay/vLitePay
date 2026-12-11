@@ -33,7 +33,7 @@ function Chip({ icon: Icon, image, tint, gradient }: Pick<Row, "icon" | "image" 
       size={44}
       boxClassName="h-11 w-11"
       fallback={
-        <div className={clsx("h-11 w-11 rounded-2xl flex items-center justify-center", gradient ? "bg-vlite-gradient text-white" : "glass-panel-flush")}>
+        <div className={clsx("h-11 w-11 rounded-2xl flex items-center justify-center", gradient ? "bg-vlite-gradient text-white shadow-sm" : "glass-panel-flush")}>
           <Icon size={22} className={gradient ? undefined : tint} />
         </div>
       }
@@ -45,24 +45,24 @@ function Group({ title, rows, onOpen }: { title: string; rows: Row[]; onOpen: (r
   return (
     <section className="space-y-2">
       <SectionHeader title={title} />
-      <div className="glass-panel divide-y divide-black/[0.06] dark:divide-white/[0.06] overflow-hidden !p-0">
+      <div className="glass-panel divide-y divide-black/[0.05] dark:divide-white/[0.06] overflow-hidden !p-0">
         {rows.map((r) => {
           const inner = (
             <>
               <Chip icon={r.icon} image={r.image} tint={r.tint} gradient={r.gradient} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold leading-tight">{r.label}</span>
-                <span className="mt-0.5 block text-xs text-ink-muted">{r.hint}</span>
+                <span className="block text-[15px] font-semibold tracking-tight leading-tight">{r.label}</span>
+                <span className="mt-0.5 block text-xs text-ink-muted leading-snug">{r.hint}</span>
               </span>
               {r.badge ? (
                 <span className="shrink-0 rounded-full glass-panel-flush px-2.5 py-1 text-[11px] font-semibold text-ink-muted">{r.badge}</span>
               ) : (
-                <ChevronRight size={18} className="shrink-0 text-ink-muted" aria-hidden />
+                <ChevronRight size={18} className="shrink-0 text-ink-muted opacity-70" aria-hidden />
               )}
             </>
           );
           return r.badge ? (
-            <div key={r.key} aria-disabled="true" className="flex items-center gap-3.5 px-4 py-3.5 opacity-70">
+            <div key={r.key} aria-disabled="true" className="flex items-center gap-3.5 px-4 py-3.5 opacity-65">
               {inner}
             </div>
           ) : (
@@ -70,7 +70,7 @@ function Group({ title, rows, onOpen }: { title: string; rows: Row[]; onOpen: (r
               key={r.key}
               type="button"
               onClick={() => onOpen(r)}
-              className="flex w-full min-h-[64px] items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-black/[0.04] dark:active:bg-white/[0.05]"
+              className="flex w-full min-h-[64px] items-center gap-3.5 px-4 py-3.5 text-left transition-all duration-150 active:bg-black/[0.04] dark:active:bg-white/[0.05] active:scale-[0.995]"
             >
               {inner}
             </button>
@@ -119,8 +119,8 @@ function MoveHub() {
   }
 
   return (
-    <div className="space-y-6 animate-slide-up">
-      <header className="px-1 pt-2">
+    <div className="space-y-5 animate-slide-up">
+      <header className="px-1 pt-1">
         <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">Move money</h1>
         <p className="mt-1 text-sm text-ink-muted">Send, receive, convert and cash out from one place.</p>
       </header>
