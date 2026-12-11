@@ -22,13 +22,13 @@ function Dropdown<T extends string>({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="relative">
+    <div className="relative flex-1 min-w-0">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="glass-panel-flush rounded-2xl px-3.5 py-2.5 flex items-center gap-2 min-w-[110px]"
+        className="w-full glass-panel-flush rounded-2xl px-3.5 py-2.5 flex items-center gap-2 transition-all active:scale-[0.99]"
       >
         {render}
-        <ChevronDown size={14} className={clsx("ml-auto text-ink-muted transition-transform", open && "rotate-180")} />
+        <ChevronDown size={14} className={clsx("ml-auto text-ink-muted transition-transform shrink-0", open && "rotate-180")} />
       </button>
       <AnimatePresence>
         {open && (
@@ -37,7 +37,7 @@ function Dropdown<T extends string>({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={{ duration: 0.12 }}
-            className="glass-panel absolute left-0 mt-2 w-48 p-1.5 z-30 max-h-64 overflow-y-auto"
+            className="menu-panel absolute left-0 mt-2 w-52 p-1.5 z-30 max-h-64 overflow-y-auto"
           >
             {options.map((opt) => (
               <button
@@ -47,8 +47,10 @@ function Dropdown<T extends string>({
                   setOpen(false);
                 }}
                 className={clsx(
-                  "w-full flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-left hover:bg-white/60 dark:hover:bg-white/10 transition",
-                  opt.value === value && "bg-white/50 dark:bg-white/10 font-medium"
+                  "w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-left transition-colors",
+                  opt.value === value
+                    ? "bg-vlite-navy-light text-white font-semibold"
+                    : "hover:bg-white/60 dark:hover:bg-white/10"
                 )}
               >
                 {opt.render}
@@ -76,7 +78,7 @@ export function CurrencyPairSelector() {
         value={selectedToken}
         onSelect={setSelectedToken}
         render={
-          <span className="flex items-center gap-1.5 text-sm font-semibold">
+          <span className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
             <TokenIcon symbol={selectedToken} size={20} />
             {selectedToken}
           </span>
@@ -93,13 +95,15 @@ export function CurrencyPairSelector() {
         }))}
       />
 
-      <span className="text-ink-muted text-sm">→</span>
+      <span className="text-ink-muted text-sm font-medium shrink-0" aria-hidden>
+        →
+      </span>
 
       <Dropdown
         value={selectedFiat}
         onSelect={setSelectedFiat}
         render={
-          <span className="flex items-center gap-1.5 text-sm font-semibold">
+          <span className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
             <span>{fiat.flag}</span>
             {fiat.code}
           </span>
