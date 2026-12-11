@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import clsx from "clsx";
@@ -20,45 +21,97 @@ function Dropdown<T extends string>({
   onSelect: (v: T) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [menuRect, setMenuRect] = useState<{ top: number; left: number; width: number } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function updateRect() {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.max(rect.width, 208);
+      let left = rect.left;
+      const maxLeft = window.innerWidth - width - 12;
+      if (left > maxLeft) left = Math.max(12, maxLeft);
+      if (left < 12) left = 12;
+      setMenuRect({ top: rect.bottom + 8, left, width });
+    }
+    updateRect();
+    window.addEventListener("resize", updateRect);
+    window.addEventListener("scroll", updateRect, true);
+    return () => {
+      window.removeEventListener("resize", updateRect);
+      window.removeEventListener("scroll", updateRect, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    function onPointer(e: MouseEvent) {
+      const t = e.target as Node;
+      if (triggerRef.current?.contains(t)) return;
+      // Portaled menu is outside the trigger; close on outside click via capture on document.
+      const menus = document.querySelectorAll("[data-pair-menu]");
+      for (const m of menus) if (m.contains(t)) return;
+      setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onPointer);
+    };
+  }, [open]);
 
   return (
     <div className="relative flex-1 min-w-0">
       <button
+        ref={triggerRef}
+        type="button"
         onClick={() => setOpen((v) => !v)}
         className="w-full glass-panel-flush rounded-2xl px-3.5 py-2.5 flex items-center gap-2 transition-all active:scale-[0.99]"
       >
         {render}
         <ChevronDown size={14} className={clsx("ml-auto text-ink-muted transition-transform shrink-0", open && "rotate-180")} />
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97 }}
-            transition={{ duration: 0.12 }}
-            className="menu-panel absolute left-0 mt-2 w-52 p-1.5 z-30 max-h-64 overflow-y-auto"
-          >
-            {options.map((opt) => (
-              <button
-                key={opt.value}
-                onClick={() => {
-                  onSelect(opt.value);
-                  setOpen(false);
-                }}
-                className={clsx(
-                  "w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-left transition-colors",
-                  opt.value === value
-                    ? "bg-vlite-navy-light text-white font-semibold"
-                    : "hover:bg-white/60 dark:hover:bg-white/10"
-                )}
-              >
-                {opt.render}
-              </button>
-            ))}
-          </motion.div>
+      {open &&
+        menuRect &&
+        createPortal(
+          <AnimatePresence>
+            <motion.div
+              data-pair-menu
+              initial={{ opacity: 0, y: -6, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.97 }}
+              transition={{ duration: 0.12 }}
+              style={{ position: "fixed", top: menuRect.top, left: menuRect.left, width: menuRect.width, zIndex: 80 }}
+              className="menu-panel p-1.5 max-h-64 overflow-y-auto"
+            >
+              {options.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    onSelect(opt.value);
+                    setOpen(false);
+                  }}
+                  className={clsx(
+                    "w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-left transition-colors",
+                    opt.value === value
+                      ? "bg-vlite-navy-light text-white font-semibold"
+                      : "hover:bg-white/60 dark:hover:bg-white/10"
+                  )}
+                >
+                  {opt.render}
+                </button>
+              ))}
+            </motion.div>
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </div>
   );
 }
