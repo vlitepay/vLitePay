@@ -60,34 +60,34 @@ export function OfferCard({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index * 0.05, 0.3), duration: 0.3 }}
+      transition={{ delay: Math.min(index * 0.04, 0.24), duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
     >
       <Link
         href={`/p2p/offer/${offer.id}`}
-        className="glass-panel block p-4 space-y-3 hover:-translate-y-0.5 hover:shadow-card dark:hover:shadow-card-dark active:scale-[0.99] transition-[transform,box-shadow]"
+        className="glass-panel block px-4 py-3.5 space-y-2.5 hover:-translate-y-0.5 hover:shadow-card dark:hover:shadow-card-dark active:scale-[0.985] transition-[transform,box-shadow] duration-150"
       >
         {/* 1. Merchant: avatar, then username (bold) + verified badge + rating on one line. The username truncates first,
             so the badge and rating always stay visible. */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <MerchantAvatar
             url={avatarUrl}
             alt={displayName}
             initials={shortAddr(offer.merchant).slice(2, 4).toUpperCase()}
-            className="h-11 w-11"
+            className="h-10 w-10"
           />
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            <span className="font-bold text-base truncate min-w-0">{displayName}</span>
-            <ShieldCheck size={15} className="text-success shrink-0" />
-            <span className="flex items-center gap-1 text-sm text-ink-muted shrink-0 ml-1">
+            <span className="font-semibold text-[15px] tracking-tight truncate min-w-0">{displayName}</span>
+            <ShieldCheck size={14} className="text-success shrink-0" />
+            <span className="flex items-center gap-1 text-xs text-ink-muted shrink-0 ml-0.5">
               {rating ? (
                 <>
-                  <Star size={12} fill="currentColor" className="text-vlite-gold" />
+                  <Star size={11} fill="currentColor" className="text-vlite-gold" />
                   <span className="stat-mono">{rating.average.toFixed(1)}</span>
                 </>
               ) : (
-                <span className="font-medium text-vlite-purple">New</span>
+                <span className="font-medium text-vlite-purple dark:text-vlite-cyan">New</span>
               )}
             </span>
           </div>
@@ -95,8 +95,8 @@ export function OfferCard({
             <span
               className={
                 badge.tier === "top"
-                  ? "shrink-0 rounded-full bg-vlite-gold/20 text-[11px] font-semibold px-2 py-0.5 text-amber-600 dark:text-vlite-gold"
-                  : "shrink-0 rounded-full bg-success/15 text-[11px] font-semibold px-2 py-0.5 text-success"
+                  ? "shrink-0 rounded-full bg-vlite-gold/20 text-[10px] font-semibold px-2 py-0.5 text-amber-600 dark:text-vlite-gold"
+                  : "shrink-0 rounded-full bg-success/15 text-[10px] font-semibold px-2 py-0.5 text-success"
               }
             >
               {badge.label}
@@ -108,31 +108,31 @@ export function OfferCard({
             The whole card is the link into the same offer/accept route; the pill is the visual action. */}
         <div className="flex items-center justify-between gap-3">
           <p className="stat-mono leading-none min-w-0">
-            <span className="text-2xl font-bold">{rate.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>{" "}
-            <span className="text-xs text-ink-muted">{offer.fiatCurrency}</span>
+            <span className="text-[1.65rem] font-bold tracking-tight">{rate.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>{" "}
+            <span className="text-[11px] font-medium text-ink-muted">{offer.fiatCurrency}</span>
           </p>
-          <span className="shrink-0 min-w-[76px] text-center rounded-full bg-vlite-navy-light px-5 py-2 text-sm font-semibold text-white">
+          <span className="shrink-0 min-w-[72px] text-center rounded-full bg-vlite-navy-light px-4 py-1.5 text-[13px] font-semibold text-white shadow-sm">
             {action === "sell" ? "Sell" : "Buy"}
           </span>
         </div>
 
         {/* 3. Meta: Trades · Volume · Limits on one secondary line (wraps only if the screen is too narrow).
             The offer has no "quantity available" field, so none is shown. */}
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-muted stat-mono">
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-muted stat-mono leading-snug">
           <span>{offer.tradesCount.toString()} trades</span>
-          <span aria-hidden>·</span>
+          <span aria-hidden className="opacity-50">·</span>
           <span>
             Vol {formatTokenAmount(volume, offer.tokenSymbol)} {offer.tokenSymbol}
           </span>
-          <span aria-hidden>·</span>
+          <span aria-hidden className="opacity-50">·</span>
           <span>
-            Limits {formatTokenAmount(min, offer.tokenSymbol)} to {formatTokenAmount(max, offer.tokenSymbol)} {offer.tokenSymbol}
+            Limits {formatTokenAmount(min, offer.tokenSymbol)}–{formatTokenAmount(max, offer.tokenSymbol)} {offer.tokenSymbol}
           </span>
         </p>
 
         {/* 4. Payment methods: only when the offer has a PAY: line */}
         {payMethods.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 pt-0.5">
             {payMethods.map((m) => (
               <PaymentChip key={m} label={m} />
             ))}
