@@ -246,7 +246,7 @@ function MoveHub() {
       label: "Move networks",
       hint: "Your wallets on Arc, Base…",
       icon: ArrowRightLeft,
-      image: "/icons/transfer/other-chains.webp",
+      // Distinct from Other chains — bidirectional arrows = rebalance yourself
       tint: "text-vlite-cyan",
       kind: "networks",
     },
