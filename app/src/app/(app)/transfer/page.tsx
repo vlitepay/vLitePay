@@ -8,7 +8,6 @@ import {
   ArrowRightLeft,
   AtSign,
   Banknote,
-  ChevronRight,
   Globe,
   Landmark,
   PiggyBank,
@@ -21,7 +20,7 @@ import { useP2PStore } from "@/store/useP2PStore";
 import { TileArt } from "@/components/TileArt";
 import { TransferSheet, type TransferSheetKind } from "@/components/transfer/TransferSheet";
 
-interface Row {
+interface Action {
   key: string;
   label: string;
   hint: string;
@@ -34,14 +33,20 @@ interface Row {
   badge?: string;
 }
 
-function Chip({
+function ActionIcon({
   icon: Icon,
   image,
   tint,
   gradient,
-  size = 40,
-}: Pick<Row, "icon" | "image" | "tint" | "gradient"> & { size?: number }) {
-  const box = size >= 44 ? "h-11 w-11" : "h-10 w-10";
+  size,
+}: {
+  icon: LucideIcon;
+  image?: string;
+  tint?: string;
+  gradient?: boolean;
+  size: number;
+}) {
+  const box = size >= 48 ? "h-12 w-12" : size >= 40 ? "h-10 w-10" : "h-9 w-9";
   return (
     <TileArt
       image={image}
@@ -55,65 +60,18 @@ function Chip({
             gradient ? "bg-vlite-gradient text-white shadow-sm" : "glass-panel-flush"
           )}
         >
-          <Icon size={Math.round(size * 0.5)} className={gradient ? undefined : tint} />
+          <Icon size={Math.round(size * 0.48)} className={gradient ? undefined : tint} />
         </div>
       }
     />
   );
 }
 
-function SoftLabel({ children }: { children: string }) {
-  return (
-    <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{children}</p>
-  );
-}
-
-function CompactGroup({ title, rows, onOpen }: { title: string; rows: Row[]; onOpen: (r: Row) => void }) {
-  return (
-    <section className="space-y-2">
-      <SoftLabel>{title}</SoftLabel>
-      <div className="glass-panel divide-y divide-black/[0.05] dark:divide-white/[0.06] overflow-hidden !p-0">
-        {rows.map((r) => {
-          const inner = (
-            <>
-              <Chip icon={r.icon} image={r.image} tint={r.tint} gradient={r.gradient} size={40} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-semibold tracking-tight leading-tight">{r.label}</span>
-                <span className="mt-0.5 block text-[11px] text-ink-muted leading-snug">{r.hint}</span>
-              </span>
-              {r.badge ? (
-                <span className="shrink-0 rounded-full glass-panel-flush px-2.5 py-1 text-[10px] font-semibold text-ink-muted">
-                  {r.badge}
-                </span>
-              ) : (
-                <ChevronRight size={16} className="shrink-0 text-ink-muted opacity-60" aria-hidden />
-              )}
-            </>
-          );
-          return r.badge ? (
-            <div key={r.key} aria-disabled="true" className="flex items-center gap-3 px-3.5 py-3 opacity-60">
-              {inner}
-            </div>
-          ) : (
-            <button
-              key={r.key}
-              type="button"
-              onClick={() => onOpen(r)}
-              className="flex w-full min-h-[56px] items-center gap-3 px-3.5 py-3 text-left transition-all duration-150 active:bg-black/[0.04] dark:active:bg-white/[0.05] active:scale-[0.995]"
-            >
-              {inner}
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
+/** Primary intents — same glass + portfolio-wash language as the Home balance card. */
 function FeaturedCard({
   label,
   hint,
-  icon: Icon,
+  icon,
   image,
   gradient,
   tint,
@@ -131,14 +89,81 @@ function FeaturedCard({
     <button
       type="button"
       onClick={onClick}
-      className="glass-panel relative flex flex-1 flex-col items-start gap-3 p-4 text-left transition-all duration-150 hover:bg-white/50 dark:hover:bg-white/[0.07] active:scale-[0.98] min-h-[120px]"
+      className="relative flex flex-1 flex-col items-start gap-3 overflow-hidden rounded-[1.5rem] glass-panel p-4 text-left min-h-[132px] transition-all duration-150 active:scale-[0.98]"
     >
-      <Chip icon={Icon} image={image} tint={tint} gradient={gradient} size={48} />
-      <span className="mt-auto">
+      <div className="portfolio-wash absolute inset-0" aria-hidden />
+      <span className="relative">
+        <ActionIcon icon={icon} image={image} gradient={gradient} tint={tint} size={48} />
+      </span>
+      <span className="relative mt-auto">
         <span className="block text-[15px] font-semibold tracking-tight">{label}</span>
         <span className="mt-0.5 block text-[11px] text-ink-muted">{hint}</span>
       </span>
     </button>
+  );
+}
+
+/** Secondary gallery tile — smaller than featured, still a card not a list row. */
+function GalleryCard({ action, onOpen }: { action: Action; onOpen: (a: Action) => void }) {
+  const disabled = !!action.badge;
+  const inner = (
+    <>
+      <div className="flex items-start justify-between gap-2 w-full">
+        <ActionIcon
+          icon={action.icon}
+          image={action.image}
+          tint={action.tint}
+          gradient={action.gradient}
+          size={36}
+        />
+        {action.badge && (
+          <span className="rounded-full glass-panel-flush px-2 py-0.5 text-[10px] font-semibold text-ink-muted">
+            {action.badge}
+          </span>
+        )}
+      </div>
+      <span className="mt-auto pt-2">
+        <span className="block text-[13px] font-semibold tracking-tight leading-tight">{action.label}</span>
+        <span className="mt-0.5 block text-[10px] text-ink-muted leading-snug line-clamp-2">{action.hint}</span>
+      </span>
+    </>
+  );
+
+  if (disabled) {
+    return (
+      <div className="glass-panel-flush flex flex-col items-start rounded-2xl p-3.5 min-h-[108px] opacity-60">
+        {inner}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(action)}
+      className="glass-panel-flush flex flex-col items-start rounded-2xl p-3.5 min-h-[108px] text-left transition-all duration-150 active:scale-[0.98] active:bg-black/[0.04] dark:active:bg-white/[0.05]"
+    >
+      {inner}
+    </button>
+  );
+}
+
+function SoftLabel({ children }: { children: string }) {
+  return (
+    <p className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{children}</p>
+  );
+}
+
+function Gallery({ title, actions, onOpen }: { title: string; actions: Action[]; onOpen: (a: Action) => void }) {
+  return (
+    <section className="space-y-2">
+      <SoftLabel>{title}</SoftLabel>
+      <div className="grid grid-cols-2 gap-2.5">
+        {actions.map((a) => (
+          <GalleryCard key={a.key} action={a} onOpen={onOpen} />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -159,12 +184,12 @@ function MoveHub() {
     setSheet(kind);
   }
 
-  function open(r: Row) {
-    if (r.onSelect) r.onSelect();
-    else if (r.kind) setSheet(r.kind);
+  function open(a: Action) {
+    if (a.onSelect) a.onSelect();
+    else if (a.kind) setSheet(a.kind);
   }
 
-  const people: Row[] = [
+  const people: Action[] = [
     { key: "request", label: "Request", hint: "Pay link and QR", icon: HandCoins, tint: "text-vlite-cyan", kind: "request" },
     {
       key: "username",
@@ -177,7 +202,7 @@ function MoveHub() {
     },
   ];
 
-  const cash: Row[] = [
+  const cash: Action[] = [
     {
       key: "cashout",
       label: "Cash out",
@@ -189,7 +214,7 @@ function MoveHub() {
     },
     {
       key: "bank",
-      label: "Cash out to bank",
+      label: "To bank",
       hint: "Straight to your account",
       icon: Landmark,
       tint: "text-ink-muted",
@@ -197,7 +222,7 @@ function MoveHub() {
     },
   ];
 
-  const convert: Row[] = [
+  const convert: Action[] = [
     {
       key: "swap",
       label: "Swap",
@@ -210,7 +235,7 @@ function MoveHub() {
     {
       key: "earn",
       label: "Earn",
-      hint: "Put idle USDC to work",
+      hint: "Idle USDC to work",
       icon: PiggyBank,
       image: "/icons/transfer/earn.webp",
       tint: "text-success",
@@ -218,7 +243,7 @@ function MoveHub() {
     },
     {
       key: "networks",
-      label: "Move across networks",
+      label: "Move networks",
       hint: "Your wallets on Arc, Base…",
       icon: ArrowRightLeft,
       image: "/icons/transfer/other-chains.webp",
@@ -227,8 +252,8 @@ function MoveHub() {
     },
     {
       key: "other",
-      label: "Send to other chains",
-      hint: "From balances on Base, Arb…",
+      label: "Other chains",
+      hint: "Pay from Base, Arb balances",
       icon: Globe,
       image: "/icons/transfer/other-chains.webp",
       tint: "text-vlite-cyan",
@@ -242,7 +267,6 @@ function MoveHub() {
         <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">Move money</h1>
       </header>
 
-      {/* Primary intents — one tap into existing sheets */}
       <div className="flex gap-3">
         <FeaturedCard
           label="Send"
@@ -262,9 +286,9 @@ function MoveHub() {
         />
       </div>
 
-      <CompactGroup title="People" rows={people} onOpen={open} />
-      <CompactGroup title="Cash" rows={cash} onOpen={open} />
-      <CompactGroup title="Convert & networks" rows={convert} onOpen={open} />
+      <Gallery title="People" actions={people} onOpen={open} />
+      <Gallery title="Cash" actions={cash} onOpen={open} />
+      <Gallery title="Convert & networks" actions={convert} onOpen={open} />
 
       <TransferSheet kind={sheet} onClose={() => setSheet(null)} />
     </div>
