@@ -14,15 +14,11 @@ interface Row {
   label: string;
   hint: string;
   icon: LucideIcon;
-  /** Artwork shown instead of the icon; the icon is the fallback if it can't load. */
   image?: string;
   tint?: string;
   gradient?: boolean;
-  /** Opens a sheet. */
   kind?: TransferSheetKind;
-  /** Runs instead of opening a sheet (e.g. Cash out goes to P2P). */
   onSelect?: () => void;
-  /** Non-interactive, shown with a small badge (e.g. "Soon"). */
   badge?: string;
 }
 
@@ -84,13 +80,11 @@ function Group({ title, rows, onOpen }: { title: string; rows: Row[]; onOpen: (r
 function MoveHub() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  // Old links (?tab=send|swap|deposit|earn, and SearchOverlay's ?tab=send&to=…) open the matching sheet, same UI and no second entry point.
   const [sheet, setSheet] = useState<TransferSheetKind | null>(() => {
     const tab = searchParams.get("tab");
     return tab === "send" || tab === "deposit" || tab === "swap" || tab === "earn" ? tab : null;
   });
 
-  // Cash out = sell to a local merchant on P2P, paid in local currency (same as Home's Cash out).
   function cashOut() {
     useP2PStore.getState().setTab("sell");
     router.push("/p2p");
@@ -109,8 +103,24 @@ function MoveHub() {
   const grow: Row[] = [
     { key: "swap", label: "Swap", hint: "Convert between USDC, EURC and cirBTC", icon: ArrowDownUp, image: "/icons/transfer/swap.webp", tint: "text-vlite-purple", kind: "swap" },
     { key: "earn", label: "Earn", hint: "Put idle USDC to work", icon: PiggyBank, image: "/icons/transfer/earn.webp", tint: "text-success", kind: "earn" },
-    { key: "networks", label: "Move across networks", hint: "Between your own wallets on Arc, Base and more", icon: ArrowRightLeft, tint: "text-vlite-cyan", kind: "networks" },
-    { key: "other", label: "Send to other chains", hint: "Pay someone on Base, Arbitrum and more", icon: Globe, image: "/icons/transfer/other-chains.webp", tint: "text-vlite-cyan", kind: "other" },
+    {
+      key: "networks",
+      label: "Move across networks",
+      hint: "Between your own wallets on Arc, Base and more",
+      icon: ArrowRightLeft,
+      image: "/icons/transfer/other-chains.webp",
+      tint: "text-vlite-cyan",
+      kind: "networks",
+    },
+    {
+      key: "other",
+      label: "Send to other chains",
+      hint: "Pay someone from balances on Base, Arbitrum and more",
+      icon: Globe,
+      image: "/icons/transfer/other-chains.webp",
+      tint: "text-vlite-cyan",
+      kind: "other",
+    },
   ];
 
   function open(r: Row) {
