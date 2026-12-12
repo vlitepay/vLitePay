@@ -240,7 +240,7 @@ export function OtherChainsPanel() {
     return (
       <div className="space-y-4">
         <div className={clsx(cardClass, "text-center space-y-1")}>
-          <p className="text-xs text-ink-muted">You're sending</p>
+          <p className="text-xs text-ink-muted">{"You're sending"}</p>
           <p className="stat-mono text-4xl font-bold tracking-[-0.03em]">{fmt(units)} USDC</p>
         </div>
         <div className={clsx(cardClass, "text-sm space-y-2")}>
@@ -380,7 +380,7 @@ export function OtherChainsPanel() {
       </div>
 
       <ErrorNotice message={error} />
-      {isSelfSend && <p className="text-sm text-danger">You can't send to yourself.</p>}
+      {isSelfSend && <p className="text-sm text-danger">{"You can't send to yourself."}</p>}
       <button
         type="button"
         onClick={() => {
