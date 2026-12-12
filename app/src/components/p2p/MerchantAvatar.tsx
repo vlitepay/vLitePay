@@ -4,11 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 
 /**
- * Merchant avatar circle for the P2P offer card and the Accept offer sheet. Same markup/classes both
- * places used before (gradient circle with initials); the only difference is how the image is handled:
- * the <img> is mounted the moment a URL is known (eager, no lazy-load) and sits over the initials, which
- * stay visible only while it loads or if it fails (broken/removed URL).
+ * Merchant / user avatar circle (P2P cards, Accept sheet, Search, Send).
+ * Initials show only while the image is genuinely unknown or failed.
+ * URLs that have already loaded once in this tab (or completed from the
+ * browser disk cache on mount) skip the initials flash.
  */
+
+/** Session memory of URLs that painted successfully — survives React remounts. */
+const loadedUrls = new Set<string>();
+const failedUrls = new Set<string>();
+
 export function MerchantAvatar({
   url,
   alt,
@@ -21,17 +26,51 @@ export function MerchantAvatar({
   /** Size classes for the circle, e.g. "h-11 w-11". */
   className: string;
 }) {
-  const [status, setStatus] = useState<{ url: string; state: "loaded" | "error" } | null>(null);
   const imgRef = useRef<HTMLImageElement>(null);
+  const knownLoaded = !!(url && loadedUrls.has(url));
+  const knownFailed = !!(url && failedUrls.has(url));
 
-  // Already in the browser cache (or finished before hydration)? onLoad may never fire — check directly.
+  const [status, setStatus] = useState<{ url: string; state: "loaded" | "error" } | null>(() => {
+    if (url && loadedUrls.has(url)) return { url, state: "loaded" };
+    if (url && failedUrls.has(url)) return { url, state: "error" };
+    return null;
+  });
+
+  // Keep state in sync when the URL prop changes.
   useEffect(() => {
+    if (!url) {
+      setStatus(null);
+      return;
+    }
+    if (loadedUrls.has(url)) {
+      setStatus({ url, state: "loaded" });
+      return;
+    }
+    if (failedUrls.has(url)) {
+      setStatus({ url, state: "error" });
+      return;
+    }
+    // Already complete from HTTP cache before React hydrated the effect?
     const el = imgRef.current;
-    if (!url || !el || !el.complete) return;
-    setStatus({ url, state: el.naturalWidth > 0 ? "loaded" : "error" });
+    if (el && el.complete) {
+      if (el.naturalWidth > 0) {
+        loadedUrls.add(url);
+        setStatus({ url, state: "loaded" });
+      } else {
+        failedUrls.add(url);
+        setStatus({ url, state: "error" });
+      }
+    }
   }, [url]);
 
-  const state = url && status?.url === url ? status.state : "loading";
+  const state =
+    url && status?.url === url
+      ? status.state
+      : knownLoaded
+        ? "loaded"
+        : knownFailed
+          ? "error"
+          : "loading";
 
   return (
     <div
@@ -48,8 +87,16 @@ export function MerchantAvatar({
           alt={alt}
           loading="eager"
           decoding="async"
-          onLoad={() => setStatus({ url, state: "loaded" })}
-          onError={() => setStatus({ url, state: "error" })}
+          // Hint the browser this is important chrome, not below-the-fold content.
+          fetchPriority="high"
+          onLoad={() => {
+            if (url) loadedUrls.add(url);
+            setStatus({ url: url!, state: "loaded" });
+          }}
+          onError={() => {
+            if (url) failedUrls.add(url);
+            setStatus({ url: url!, state: "error" });
+          }}
           className="absolute inset-0 h-full w-full object-cover"
         />
       )}
