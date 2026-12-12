@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 import clsx from "clsx";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Fuel } from "lucide-react";
 import { isAddress, formatUnits, parseUnits } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { CIRCLE_WALLET_CHAINS, CONTRACTS, GAS_NOT_SPONSORED_NOTE, gasNoteFor } from "@/lib/constants";
@@ -270,7 +270,10 @@ export function OtherChainsPanel() {
             {busy ? "Confirming send…" : "Confirm and send"}
           </button>
         </div>
-        <p className={clsx("text-center text-[11px]", gasNote ? "text-warning" : "text-ink-muted")}>{gasNote ?? "Gas is sponsored on this chain."}</p>
+        <p className={clsx("flex items-center justify-center gap-1.5 text-[11px]", gasNote ? "text-warning" : "text-ink-muted")}>
+          <Fuel size={11} aria-hidden />
+          {gasNote ?? "Gas is free on this network."}
+        </p>
       </div>
     );
   }
@@ -392,7 +395,10 @@ export function OtherChainsPanel() {
       >
         Review
       </button>
-      <p className={clsx("text-center text-[11px]", gasNote ? "text-warning" : "text-ink-muted")}>{gasNote ?? "Gas is sponsored on this chain."}</p>
+      <p className={clsx("flex items-center justify-center gap-1.5 text-[11px]", gasNote ? "text-warning" : "text-ink-muted")}>
+        <Fuel size={11} aria-hidden />
+        {gasNote ?? "Gas is free on this network."}
+      </p>
     </div>
   );
 }
