@@ -20,9 +20,6 @@ interface SocialLinkLike {
   url: string;
 }
 
-// Same defensive jsonb guard useProfileStore.ts's loadFromSupabase already
-// applies to the same untyped `socials` column — kept local here rather
-// than exported/shared, since it's a one-line shape check, not shared logic.
 function isSocialLink(x: unknown): x is SocialLinkLike {
   return (
     typeof x === "object" &&
@@ -42,11 +39,8 @@ function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
 
-// Shared, persisted cache of what the overlay shows for a searched address (profile row + Verified Merchant status), so a result
-// renders complete on the first frame — avatar, username and badge — instead of appearing bare and filling in after two network
-// round trips. Same pattern as hooks/useMerchantAvatars.ts: in-memory first, localStorage for reloads, background revalidation.
 const SEARCH_CACHE_KEY = "vlitepay-search-profiles-v1";
-const SEARCH_PROFILE_TTL_MS = 60 * 1000;
+const SEARCH_PROFILE_TTL_MS = 30 * 60 * 1000; // 30m — profile chrome stays warm across refreshes
 const SEARCH_CACHE_MAX = 40;
 const searchProfiles = new Map<string, { row: ProfileRow | null; t: number }>();
 const searchMerchants = new Map<string, boolean>();
@@ -77,7 +71,6 @@ function persistSearchCache() {
       Array.from(searchProfiles.entries())
         .sort((a, b) => b[1].t - a[1].t)
         .slice(0, SEARCH_CACHE_MAX)
-        // Only the public display fields ever touch localStorage; data: avatars can be huge, so those stay in memory only.
         .map(([a, e]) => [
           a,
           {
@@ -99,13 +92,6 @@ function persistSearchCache() {
   }
 }
 
-/**
- * Header search icon + overlay. Deliberately no Zustand store: `open` is
- * plain useState, so there's nothing to rehydrate into a stale "still
- * open" state on reload, and closing on route change is just an effect
- * keyed off usePathname() rather than something a store would need to
- * coordinate.
- */
 export function SearchOverlay() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -113,12 +99,10 @@ export function SearchOverlay() {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Route change -> always closed.
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
 
-  // Escape -> closed. Only listens while actually open.
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
@@ -138,8 +122,6 @@ export function SearchOverlay() {
   const username = query.trim().toLowerCase();
   const looksLikeUsername = username.length >= 3;
 
-  // Same resolve() read UsernameCard/RecipientInput already use for
-  // username -> address — no new resolver, no eth_getLogs.
   const { data: resolved } = useResolveUsername(looksLikeUsername ? username : "");
   const resolvedAddress = resolved && resolved !== ZERO_ADDRESS ? (resolved as `0x${string}`) : null;
 
@@ -156,11 +138,8 @@ export function SearchOverlay() {
   const addrKey = resolvedAddress ? resolvedAddress.toLowerCase() : null;
   useEffect(() => {
     if (!resolvedAddress || !addrKey) return;
-    // Cached and fresh: nothing to fetch. Cached but stale: it is already on screen; refresh in the background.
     const cached = searchProfiles.get(addrKey);
     if (cached && Date.now() - cached.t < SEARCH_PROFILE_TTL_MS) return;
-    // Same GET /api/profile read useProfileStore.ts's loadFromSupabase
-    // already uses — no new backend path. Not cancelled on purpose: the result still warms the cache.
     fetch(`/api/profile?wallet=${encodeURIComponent(resolvedAddress)}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
@@ -169,20 +148,13 @@ export function SearchOverlay() {
         persistSearchCache();
         searchListeners.forEach((l) => l());
       })
-      .catch(() => {
-        // Keep whatever is cached.
-      });
+      .catch(() => {});
   }, [resolvedAddress, addrKey]);
   const profileRow = addrKey ? (searchProfiles.get(addrKey)?.row ?? null) : null;
 
-  // Avatar: the shared persisted avatar cache first (already warm for anyone seen in P2P/search), the profile row's URL as backup.
   const cachedAvatars = useMerchantAvatars([resolvedAddress ?? undefined]);
   const avatarUrl = (addrKey ? cachedAvatars[addrKey] : undefined) ?? profileRow?.avatar_url ?? null;
 
-  // Same isApprovedMerchant view MyShop/useMerchantStatus.ts already reads
-  // — same ABI/function, just for the searched address instead of the
-  // connected wallet. isPendingMerchant is deliberately not read: pending
-  // merchants never show "Verified Merchant" here.
   const { data: isApprovedMerchant } = useReadContract({
     address: CONTRACTS.p2pEscrow,
     abi: p2pEscrowAbi,
@@ -191,7 +163,6 @@ export function SearchOverlay() {
     query: { enabled: !!resolvedAddress && !!CONTRACTS.p2pEscrow },
   });
 
-  // Live read wins; until it lands, the last known status for this address keeps the badge on screen (no flash in/out).
   useEffect(() => {
     if (addrKey && typeof isApprovedMerchant === "boolean" && searchMerchants.get(addrKey) !== isApprovedMerchant) {
       searchMerchants.set(addrKey, isApprovedMerchant);
@@ -204,7 +175,6 @@ export function SearchOverlay() {
 
   function handleSend() {
     if (!username) return;
-    // Existing SendPanel, existing Send tab — just pre-filled via ?to=.
     router.push(`/transfer?tab=send&to=${encodeURIComponent(username)}`);
     setOpen(false);
   }
@@ -214,9 +184,7 @@ export function SearchOverlay() {
       await navigator.clipboard.writeText(`@${username}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard API unavailable/denied — nothing safe to fall back to.
-    }
+    } catch {}
   }
 
   return (
