@@ -8,6 +8,22 @@ const nextConfig = {
   async rewrites() {
     return [{ source: "/@:username", destination: "/pay/:username" }];
   },
+  // Token / chain / transfer artwork in /public is content-addressed by path
+  // and only changes on deploy. Long immutable cache stops re-fetch on every
+  // soft navigation and full page refresh.
+  async headers() {
+    const longCache = [
+      {
+        key: "Cache-Control",
+        value: "public, max-age=31536000, immutable",
+      },
+    ];
+    return [
+      { source: "/tokens/:path*", headers: longCache },
+      { source: "/chains/:path*", headers: longCache },
+      { source: "/icons/:path*", headers: longCache },
+    ];
+  },
   webpack: (config) => {
     // --- Why this exists ---
     // wagmi's `connectors` package re-exports EVERY connector (injected,
