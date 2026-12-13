@@ -45,9 +45,8 @@ export type ParsedPayInput = {
 } | null;
 
 /**
- * Accepts a full pay URL, path, or bare @username / username and returns
- * the username + optional amount/token/note. Returns null when nothing
- * usable can be extracted (caller shows "Pay link not found" after resolve).
+ * Pay sheet only: accepts a real pay/request link — full URL or path like /@name or /pay/name
+ * (with optional ?amount=&token=&note=). Bare @username is intentionally rejected; that belongs in Send.
  */
 export function parsePayInput(raw: string): ParsedPayInput {
   const trimmed = raw.trim();
@@ -62,36 +61,21 @@ export function parsePayInput(raw: string): ParsedPayInput {
       const u = new URL(trimmed);
       search = u.searchParams;
       const path = u.pathname.replace(/\/+$/, "");
-      // /@name or /pay/name
       const at = path.match(/^\/@([a-z0-9_]{3,32})$/i);
       const pay = path.match(/^\/pay\/([a-z0-9_]{3,32})$/i);
       username = (at?.[1] ?? pay?.[1] ?? "").toLowerCase();
     }
   } catch {
-    // fall through to other shapes
+    // fall through
   }
 
+  // Path-only: /@ada?amount=5 or /pay/ada?note=Lunch (no bare username)
   if (!username) {
-    // Path-only: /@ada?amount=5 or /pay/ada
-    const pathMatch = trimmed.match(/^(?:https?:\/\/[^/]+)?(\/(?:@|pay\/)[a-z0-9_]{3,32})(?:\?.*)?$/i);
-    if (pathMatch) {
-      try {
-        const u = new URL(trimmed.startsWith("http") ? trimmed : `https://local.invalid${trimmed.startsWith("/") ? trimmed : `/${trimmed}`}`);
-        search = u.searchParams;
-        const path = u.pathname;
-        username = (path.match(/\/@([a-z0-9_]{3,32})$/i)?.[1] ?? path.match(/\/pay\/([a-z0-9_]{3,32})$/i)?.[1] ?? "").toLowerCase();
-      } catch {
-        /* ignore */
-      }
-    }
-  }
-
-  if (!username) {
-    // Bare @name or name (optional query after ?)
-    const bare = trimmed.match(/^@?([a-z0-9_]{3,32})(?:\?(.*))?$/i);
-    if (bare) {
-      username = bare[1].toLowerCase();
-      if (bare[2]) search = new URLSearchParams(bare[2]);
+    const pathOnly = trimmed.match(/^(\/(?:@|pay\/)[a-z0-9_]{3,32})(?:\?(.*))?$/i);
+    if (pathOnly) {
+      const path = pathOnly[1];
+      if (pathOnly[2]) search = new URLSearchParams(pathOnly[2]);
+      username = (path.match(/^\/@([a-z0-9_]{3,32})$/i)?.[1] ?? path.match(/^\/pay\/([a-z0-9_]{3,32})$/i)?.[1] ?? "").toLowerCase();
     }
   }
 
