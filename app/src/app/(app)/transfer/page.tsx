@@ -10,6 +10,7 @@ import {
   Banknote,
   Globe,
   Landmark,
+  Link2,
   PiggyBank,
   QrCode,
   Send,
@@ -19,6 +20,7 @@ import {
 import { useP2PStore } from "@/store/useP2PStore";
 import { TileArt } from "@/components/TileArt";
 import { TransferSheet, type TransferSheetKind } from "@/components/transfer/TransferSheet";
+import { PayLinkSheet } from "@/components/transfer/PayLinkSheet";
 
 interface Action {
   key: string;
@@ -67,7 +69,6 @@ function ActionIcon({
   );
 }
 
-/** Primary intents — same glass + portfolio-wash language as the Home balance card. */
 function FeaturedCard({
   label,
   hint,
@@ -103,7 +104,6 @@ function FeaturedCard({
   );
 }
 
-/** Secondary gallery tile — smaller than featured, still a card not a list row. */
 function GalleryCard({ action, onOpen }: { action: Action; onOpen: (a: Action) => void }) {
   const disabled = !!action.badge;
   const inner = (
@@ -174,6 +174,7 @@ function MoveHub() {
     const tab = searchParams.get("tab");
     return tab === "send" || tab === "deposit" || tab === "swap" || tab === "earn" ? tab : null;
   });
+  const [payOpen, setPayOpen] = useState(false);
 
   function cashOut() {
     useP2PStore.getState().setTab("sell");
@@ -191,6 +192,14 @@ function MoveHub() {
 
   const people: Action[] = [
     { key: "request", label: "Request", hint: "Pay link and QR", icon: HandCoins, tint: "text-vlite-cyan", kind: "request" },
+    {
+      key: "pay",
+      label: "Pay link",
+      hint: "Paste a request link",
+      icon: Link2,
+      tint: "text-vlite-purple",
+      onSelect: () => setPayOpen(true),
+    },
     {
       key: "username",
       label: "Username",
@@ -246,7 +255,6 @@ function MoveHub() {
       label: "Move networks",
       hint: "Your wallets on Arc, Base…",
       icon: ArrowRightLeft,
-      // Distinct from Other chains — bidirectional arrows = rebalance yourself
       tint: "text-vlite-cyan",
       kind: "networks",
     },
@@ -291,6 +299,7 @@ function MoveHub() {
       <Gallery title="Convert & networks" actions={convert} onOpen={open} />
 
       <TransferSheet kind={sheet} onClose={() => setSheet(null)} />
+      <PayLinkSheet open={payOpen} onClose={() => setPayOpen(false)} />
     </div>
   );
 }
