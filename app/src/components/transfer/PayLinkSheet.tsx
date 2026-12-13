@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAccount } from "wagmi";
-import clsx from "clsx";
 import { ClipboardPaste, Link2, UserX } from "lucide-react";
 import { HomeActionSheet } from "@/components/HomeActionSheet";
 import { MerchantAvatar } from "@/components/p2p/MerchantAvatar";
@@ -15,15 +14,14 @@ import { TransferSheet } from "@/components/transfer/TransferSheet";
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 /**
- * In-app entry for pay links that would otherwise only open in the browser.
- * Paste a full link or @username → preview (avatar, amount, note) → Continue opens the normal Send sheet prefilled.
+ * In-app entry for pay/request links only (not bare usernames — that is Send).
+ * Paste a shared link → preview avatar, amount, note → Continue opens Send prefilled.
  */
 export function PayLinkSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { address } = useAccount();
   const [raw, setRaw] = useState("");
   const [sendOpen, setSendOpen] = useState(false);
 
-  // Reset when the sheet closes so the next open starts clean.
   useEffect(() => {
     if (!open) {
       setRaw("");
@@ -31,8 +29,12 @@ export function PayLinkSheet({ open, onClose }: { open: boolean; onClose: () => 
     }
   }, [open]);
 
+  const trimmed = raw.trim();
   const parsed = useMemo(() => parsePayInput(raw), [raw]);
   const username = parsed?.username ?? "";
+  // Typed something that is not a link shape (e.g. bare @name) — guide them to Send.
+  const notALink = trimmed.length > 0 && !parsed;
+
   const { data: resolved, isLoading, isFetching } = useResolveUsername(username);
   const resolvedAddress = resolved && resolved !== ZERO_ADDRESS ? (resolved as `0x${string}`) : null;
   const looking = !!username && (isLoading || isFetching);
@@ -48,7 +50,7 @@ export function PayLinkSheet({ open, onClose }: { open: boolean; onClose: () => 
       const text = await navigator.clipboard.readText();
       if (text?.trim()) setRaw(text.trim());
     } catch {
-      // Permissions / non-secure context — user can still type or long-press paste.
+      // Permissions / non-secure context — user can still long-press paste.
     }
   }
 
@@ -73,14 +75,14 @@ export function PayLinkSheet({ open, onClose }: { open: boolean; onClose: () => 
       >
         <div className="space-y-1.5">
           <label htmlFor="pay-link-input" className="text-xs text-ink-muted px-0.5">
-            Pay link or @username
+            Pay or request link
           </label>
           <div className="relative">
             <input
               id="pay-link-input"
               value={raw}
               onChange={(e) => setRaw(e.target.value)}
-              placeholder="Paste a pay link or type @username"
+              placeholder="Paste a pay or request link"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
@@ -97,11 +99,20 @@ export function PayLinkSheet({ open, onClose }: { open: boolean; onClose: () => 
           </div>
         </div>
 
-        {!username && (
+        {!trimmed && (
           <div className="glass-panel-flush rounded-2xl p-5 text-center space-y-2">
             <Link2 className="mx-auto text-ink-muted" size={22} aria-hidden />
             <p className="text-sm text-ink-muted text-pretty">
-              Paste a vLitePay pay link someone shared with you, or type their @username.
+              Paste a pay or request link someone shared. To pay a username only, use Send.
+            </p>
+          </div>
+        )}
+
+        {notALink && (
+          <div className="glass-panel-flush rounded-2xl p-4 text-center">
+            <p className="text-sm text-ink-muted text-pretty">
+              That doesn't look like a pay link. Paste a full link, or use <span className="font-semibold text-ink-light dark:text-ink-dark">Send</span> for a
+              username.
             </p>
           </div>
         )}
