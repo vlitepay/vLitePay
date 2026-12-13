@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useAccount } from "wagmi";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { buildPayLink } from "@/lib/payLink";
-import { ShieldCheck, ChevronRight, Link2, LogIn, LifeBuoy, Save, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { ShieldCheck, ChevronRight, Link2, LogIn, LifeBuoy, Save, Loader2, CheckCircle2, AlertCircle, HandCoins } from "lucide-react";
 import { motion } from "framer-motion";
 import clsx from "clsx";
 import { useAdminRole } from "@/hooks/useAdminRole";
@@ -19,6 +19,7 @@ import { BankDetailsEditor } from "@/components/profile/BankDetailsEditor";
 import { MerchantApplicationCard } from "@/components/profile/MerchantApplicationCard";
 import { TradeHistoryList } from "@/components/profile/TradeHistoryList";
 import { ProfileCompletenessCard } from "@/components/profile/ProfileCompletenessCard";
+import { PayLinkSheet } from "@/components/transfer/PayLinkSheet";
 
 function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
@@ -27,7 +28,6 @@ function shortAddr(addr: string) {
 type ProfileTab = "history" | "settings";
 
 export default function ProfilePage() {
-  // Console-only helper for the one-time multi-chain wallet upgrade (vlitepayChainWallets.check / .add). No UI, nothing automatic.
   useEffect(() => {
     registerCircleChainTools();
   }, []);
@@ -41,13 +41,8 @@ export default function ProfilePage() {
   const [tab, setTab] = useState<ProfileTab>("settings");
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "success" | "error">("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [payOpen, setPayOpen] = useState(false);
 
-  // Explicit, user-triggered only — never called automatically on edits.
-  // One direct upsert (see useProfileStore.saveToSupabase): no wallet
-  // sheet, no personal_sign, no tx, no extra modal. Deliberately scoped to
-  // just avatar/bio/socials — bank details aren't part of this button and
-  // keep working exactly as they already do (local-only, shared only when
-  // explicitly posted into a trade chat).
   async function handleSave() {
     if (!address) return;
     setSaveStatus("saving");
@@ -65,18 +60,11 @@ export default function ProfilePage() {
     }
   }
 
-  // Best-effort Supabase load on mount when a wallet is connected. Purely
-  // additive/read-only — loadFromSupabase never throws and only fills in
-  // fields the local store doesn't already have, so if this fails or
-  // Supabase is unavailable, the page renders exactly as it did before
-  // this effect existed (local data only). No signature/write flow is
-  // triggered here.
   useEffect(() => {
     if (!address) return;
     loadFromSupabase(address);
   }, [address, loadFromSupabase]);
 
-  // One tap to copy the personal pay link (/@username) that anyone can open to pay you.
   const [linkCopied, setLinkCopied] = useState(false);
   async function copyPayLink() {
     if (!username) return;
@@ -143,6 +131,18 @@ export default function ProfilePage() {
             </div>
           </motion.div>
 
+          <button
+            type="button"
+            onClick={() => setPayOpen(true)}
+            className="glass-panel flex w-full items-center justify-between p-4 text-left hover:-translate-y-0.5 transition-transform active:scale-[0.995]"
+          >
+            <span className="flex items-center gap-2.5 text-sm font-medium">
+              <HandCoins size={16} className="text-vlite-cyan" /> Pay someone
+            </span>
+            <span className="text-xs text-ink-muted">Paste a pay link</span>
+            <ChevronRight size={16} className="text-ink-muted shrink-0" />
+          </button>
+
           <div className="glass-panel p-5">
             <SocialLinksEditor />
           </div>
@@ -192,7 +192,7 @@ export default function ProfilePage() {
 
           <Link href="/support" className="glass-panel flex items-center justify-between p-4 hover:-translate-y-0.5 transition-transform">
             <span className="flex items-center gap-2.5 text-sm font-medium">
-              <LifeBuoy size={16} className="text-vlite-cyan" /> FAQ &amp; Support
+              <LifeBuoy size={16} className="text-vlite-cyan" /> FAQ & Support
             </span>
             <ChevronRight size={16} className="text-ink-muted" />
           </Link>
@@ -207,6 +207,8 @@ export default function ProfilePage() {
           )}
         </div>
       )}
+
+      <PayLinkSheet open={payOpen} onClose={() => setPayOpen(false)} />
     </div>
   );
 }
