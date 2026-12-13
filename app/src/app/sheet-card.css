@@ -47,3 +47,40 @@
 .dark .sheet-card::after {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
 }
+
+/*
+ * Transfer sheet action row (Back + Confirm, or a lone primary).
+ * Sticky must be on the ROW, not only .btn-vlite-primary: when Confirm sits in a short
+ * grid cell, sticky-on-button unsticks as soon as that cell scrolls away — the CTA
+ * seemed to vanish on Home's Move sheet. Pin the whole row to the sheet body instead.
+ */
+.transfer-sheet-body .transfer-sheet-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  margin-left: -1rem;
+  margin-right: -1rem;
+  padding: 0.75rem 1rem 0.15rem;
+  background: linear-gradient(
+    to top,
+    #f7f8fc 0%,
+    #f7f8fc 72%,
+    rgba(247, 248, 252, 0) 100%
+  );
+}
+
+.dark .transfer-sheet-body .transfer-sheet-actions {
+  background: linear-gradient(
+    to top,
+    #131728 0%,
+    #131728 72%,
+    rgba(19, 23, 40, 0) 100%
+  );
+}
+
+/* Button sticky is for single-CTA panels; cancel it inside an action row so the row owns pin. */
+.transfer-sheet-body .transfer-sheet-actions .btn-vlite-primary {
+  position: relative;
+  bottom: auto;
+  box-shadow: none;
+}
