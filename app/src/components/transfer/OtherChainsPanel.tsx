@@ -29,8 +29,7 @@ const CHAIN_LOGO_SRC: Record<string, string> = {
   arc: "/chains/arc.svg",
 };
 
-const cardClass =
-  "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
+const cardClass = "sheet-card";
 
 const CHAIN_ORDER = ["base_sepolia", "arbitrum_sepolia", "ethereum_sepolia", "avalanche_fuji"] as const;
 const DEFAULT_CHAIN_KEY = "base_sepolia";
