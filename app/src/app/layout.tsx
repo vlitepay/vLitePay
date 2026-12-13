@@ -16,12 +16,12 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
+import "./sheet-card.css";
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://app.vlitepay.com").replace(/\/+$/, "");
 const TITLE = "vLitePay: Your money. Local rails. One wallet.";
 const DESCRIPTION = "Pay a username. Trade USDC for local cash in escrow. Top up airtime and data from the same balance.";
 
-// Open Graph and Twitter cards for every page. The preview image comes from opengraph-image.tsx / twitter-image.tsx in this folder.
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
   title: { default: TITLE, template: "%s | vLitePay" },
