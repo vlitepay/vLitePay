@@ -12,38 +12,16 @@ import { useVLiteStore } from "@/store/useVLiteStore";
 import { ReceiptCard } from "@/components/ReceiptCard";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
 
-/** Arc explorer link for a tx hash — the same base URL Send and Earn receipts use. Undefined when there is no hash. */
 function arcTxUrl(hash?: string, kitExplorerUrl?: string): string | undefined {
-  // The tx hash is the source of truth; the kit's own explorer link is only the fallback when no hash could be read from its result.
   return hash ? `https://testnet.arcscan.app/tx/${hash}` : kitExplorerUrl || undefined;
 }
 
-/**
- * Circle App Kit Swap (docs: https://docs.arc.network/app-kit/swap) — the
- * default, live Swap rail on Arc Testnet. USDC, EURC, and cirBTC only, no
- * cross-chain this pass, matching Arc Testnet's official supported set.
- *
- * Works for both connection types: WalletConnect/injected wallets quote
- * and execute client-side against their own EIP-1193 provider; Circle
- * Digital Wallets (email/Google) go through /api/swap/estimate +
- * /api/swap/execute, driving Circle's real user-controlled wallet adapter
- * server-side and solving the resulting signing challenge through the
- * same SDK PIN/biometric flow Send/P2P already use (see
- * hooks/useAppKitSwap.ts).
- *
- * A success receipt means the kit finished the swap without throwing after the
- * user confirmed (a quote/estimate alone is never a swap). The tx hash and
- * explorer link are shown when present and simply omitted when not.
- */
 export function AppKitSwapPanel() {
   const { available } = useAppKitSwapAvailability();
   const { balances, refetch: refetchBalances } = useTokenBalances();
   const { quote, quoting, getQuote, executeSwap, swapping, error, result, reset } = useAppKitSwap();
   const markFirstActionComplete = useVLiteStore((s) => s.markFirstActionComplete);
 
-  // Errors show in the app-wide top banner (components/shared/ErrorToaster.tsx). A dead session is the hook's own
-  // "Session expired. Sign in again." verdict and gets the banner's Sign in button; stale-looking auth text, "401" or a network
-  // failure read "Couldn't complete. Try again." / "Network busy. Try again." and leave the person signed in.
   function renderSwapError() {
     return <ErrorNotice message={error} />;
   }
@@ -51,7 +29,6 @@ export function AppKitSwapPanel() {
   const [fromToken, setFromToken] = useState<AppKitSwapToken>("USDC");
   const [toToken, setToToken] = useState<AppKitSwapToken>("EURC");
   const [amount, setAmount] = useState("");
-  // Which token picker is open (opened from the pill's chevron only).
   const [picker, setPicker] = useState<"from" | "to" | null>(null);
   const fromPickerRef = useRef<HTMLDivElement>(null);
   const toPickerRef = useRef<HTMLDivElement>(null);
@@ -77,8 +54,6 @@ export function AppKitSwapPanel() {
     return Number(quote.estimatedOutput.amount);
   }, [quote]);
 
-  // Fires only once a real transaction hash exists — a quote or an
-  // in-flight swap never triggers this.
   useEffect(() => {
     if (!result) return;
     markFirstActionComplete();
@@ -88,7 +63,6 @@ export function AppKitSwapPanel() {
       title: "Swap complete",
       message: `${result.amountIn} ${result.tokenIn} swapped to ${result.amountOut} ${result.tokenOut} via Circle App Kit.`,
       href: "/transfer",
-      // The receipt the success screen shows, saved so Home → Recent / Profile History can reopen it. No fee line.
       receipt: {
         status: "success",
         title: "Swapped!",
@@ -107,7 +81,6 @@ export function AppKitSwapPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
 
-  // Percent shortcuts round DOWN to the token's decimals so they never exceed the balance.
   function setPercentOfBalance(pct: number) {
     const factor = 10 ** decimals;
     const value = Math.floor(balance * pct * factor) / factor;
@@ -150,10 +123,7 @@ export function AppKitSwapPanel() {
     await executeSwap(fromToken, toToken, numericAmount.toFixed(decimals));
   }
 
-  // --- Success receipt (explorer link / transaction row only when the kit gave a hash) ---
   if (result) {
-    // Hash → "View on Arc Explorer" + a shareable link, built exactly like Send's and Earn's receipts. No hash → the success receipt
-    // simply has no explorer link (it is never turned into a failure). No fee line either way.
     const explorerLink = arcTxUrl(result.txHash, result.explorerUrl);
     return (
       <ReceiptCard
@@ -175,8 +145,7 @@ export function AppKitSwapPanel() {
     );
   }
 
-  const cardClass =
-    "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
+  const cardClass = "sheet-card";
 
   function renderTokenPill(side: "from" | "to") {
     const token = side === "from" ? fromToken : toToken;
@@ -232,7 +201,6 @@ export function AppKitSwapPanel() {
       )}
 
       <div className="flex flex-col gap-2">
-        {/* You pay */}
         <div className={cardClass + (picker === "from" ? " z-20" : "")}>
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm text-ink-muted">You pay</span>
@@ -272,7 +240,6 @@ export function AppKitSwapPanel() {
           </div>
         </div>
 
-        {/* Round swap button between the cards */}
         <div className="relative h-0 z-10">
           <button
             type="button"
@@ -284,7 +251,6 @@ export function AppKitSwapPanel() {
           </button>
         </div>
 
-        {/* You receive */}
         <div className={cardClass + (picker === "to" ? " z-20" : "")}>
           <span className="text-sm text-ink-muted">You receive</span>
           <div className="flex items-center justify-between gap-3 mt-4">
@@ -297,15 +263,15 @@ export function AppKitSwapPanel() {
       </div>
 
       {quote && (
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] px-4 text-sm divide-y divide-black/10 dark:divide-white/10">
-          <div className="flex justify-between py-3">
+        <div className="sheet-card px-4 text-sm divide-y divide-black/10 dark:divide-white/10 !p-0 overflow-hidden">
+          <div className="flex justify-between py-3 px-4">
             <span className="text-ink-muted">Minimum received</span>
             <span className="stat-mono">
               {quote.stopLimit.amount} {quote.stopLimit.token}
             </span>
           </div>
           {quote.fees.map((fee, i) => (
-            <div className="flex justify-between py-3" key={i}>
+            <div className="flex justify-between py-3 px-4" key={i}>
               <span className="text-ink-muted capitalize">{fee.type} fee</span>
               <span className="stat-mono">
                 {fee.amount} {fee.token}
