@@ -17,28 +17,11 @@ import { ReceiptCard } from "@/components/ReceiptCard";
 import { ARC_TOKEN_READ_MESSAGE } from "@/lib/circleErrors";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
 
-/**
- * Circle App Kit Earn (docs: https://docs.arc.network/app-kit/references/sdk-reference,
- * kit.earn.*) — idle-yield vaults on Arc Testnet, USDC/EURC only, no
- * cirBTC, no cross-chain, no new vault contract. Same AppKit instance and
- * the same two connection paths as Swap (see AppKitSwapPanel.tsx's own
- * doc comment): WalletConnect/injected wallets read and write entirely
- * client-side; Circle Digital Wallets (email/Google) go through
- * /api/earn/*, solving each signing challenge through the same SDK
- * PIN/biometric flow Send/P2P/Swap already use.
- *
- * No mocked vaults, ever — exploreVaults()'s real (possibly empty) result
- * is the only source of rows, and Deposit/Withdraw stay disabled with no
- * vault selected. No APY, protocol, badge, or balance is shown unless the
- * kit actually returned one (see lib/appKitEarn.ts's field-shape caveat).
- * Never toasts or shows a success receipt without a real txHash.
- */
 export function EarnPanel() {
   const { isConnected, connector } = useAccount();
 
   const { balances, refetch: refetchBalances } = useTokenBalances();
   const { vaults: allVaults, loading: vaultsLoading, error: vaultsError } = useEarnVaults();
-  // Read-only: which explored vaults the user already holds, so the one-row-per-asset list keeps the vault they can withdraw from.
   const { positions: heldPositions } = useEarnPositions(allVaults);
   const vaults = useMemo(() => {
     const supplied: Record<string, number> = {};
@@ -54,8 +37,6 @@ export function EarnPanel() {
 
   const selectedVault = vaults?.find((v) => v.vaultAddress === selectedVaultAddress) ?? null;
 
-  // Default to the top vault (exploreVaults already sorts by APY) once
-  // vaults load, and re-pick if the current selection disappears.
   useEffect(() => {
     if (!vaults || vaults.length === 0) {
       setSelectedVaultAddress(null);
@@ -72,7 +53,6 @@ export function EarnPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedVaultAddress, isConnected, connector?.id]);
 
-  // Fires only once a real transaction hash exists.
   useEffect(() => {
     if (!result) return;
     markFirstActionComplete();
@@ -85,7 +65,6 @@ export function EarnPanel() {
         selectedVault?.protocol ?? "the vault"
       } via Circle App Kit Earn.`,
       href: "/transfer?tab=earn",
-      // Short receipt (action + amount + token), saved so Home → Recent / Profile History can reopen it. No fee line.
       receipt: {
         status: "success",
         title: mode === "deposit" ? "Deposited!" : "Withdrawn!",
@@ -105,8 +84,6 @@ export function EarnPanel() {
 
   function renderEarnError() {
     if (!error) return null;
-    // A failed Arc USDC read is a soft failure: a quiet hint with a retry, never a red block. Confirm stays usable (it is gated on
-    // the balances already loaded, not on this message).
     if (error === ARC_TOKEN_READ_MESSAGE) {
       return (
         <p className="text-sm text-ink-muted">
@@ -117,7 +94,6 @@ export function EarnPanel() {
         </p>
       );
     }
-    // Everything else (including a dead session, which gets the banner's Sign in button) goes to the top banner.
     return <ErrorNotice message={error} />;
   }
 
@@ -157,7 +133,6 @@ export function EarnPanel() {
     }
   }
 
-  // --- Success receipt: only ever reached with a real txHash ---
   if (result) {
     return (
       <ReceiptCard
@@ -185,9 +160,7 @@ export function EarnPanel() {
     );
   }
 
-  // Same card treatment and gap as the Swap screen: no inset top-edge line.
-  const cardClass =
-    "relative rounded-2xl border border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] backdrop-blur-xl p-4";
+  const cardClass = "sheet-card";
 
   return (
     <div className="space-y-4">
@@ -199,7 +172,6 @@ export function EarnPanel() {
       )}
 
       <div className="flex flex-col gap-4">
-      {/* Card 1 — Vault (rows + risk line) */}
       <div className={cardClass}>
         <label className="text-xs text-ink-muted mb-1.5 block">Vault</label>
 
@@ -249,7 +221,6 @@ export function EarnPanel() {
       </div>
 
       {selectedVault && (
-        /* Card 2 — Amount (Deposit/Withdraw switch, amount, Max, balance) */
         <div className={clsx(cardClass, "space-y-4")}>
           <div className="glass-panel-flush rounded-2xl p-1 flex">
             {(["deposit", "withdraw"] as const).map((m) => (
