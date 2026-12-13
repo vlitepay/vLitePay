@@ -38,82 +38,98 @@ export default function TopUpPage() {
   const recentPhones = useRecentHistoryStore((s) => s.getRecent("topup-phone", address));
 
   const [country, setCountry] = useState<string>(AIRTIME_COUNTRIES[0].code);
-  const [mode, setMode] = useState<"AIRTIME" | "DATA">("AIRTIME");
-  const [operator, setOperator] = useState<ReloadlyOperator | null>(null);
+  const [mode, setMode] = useState<"airtime" | "data">("airtime");
+  const [selectedOperator, setSelectedOperator] = useState<ReloadlyOperator | null>(null);
   const [phone, setPhone] = useState("");
-  const [amountLocal, setAmountLocal] = useState("");
+  const [usdAmount, setUsdAmount] = useState("");
   const [token, setToken] = useState<TokenSymbol>("USDC");
-  const [packageId, setPackageId] = useState<string | null>(null);
+  const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [result, setResult] = useState<AirtimePurchaseResult | null>(null);
+  const [purchaseResult, setPurchaseResult] = useState<AirtimePurchaseResult | null>(null);
+  const [purchasedLabel, setPurchasedLabel] = useState<{ phone: string; operator: string; mode: string; amount: number } | null>(null);
 
   const { operators, loading: operatorsLoading, error: operatorsError } = useReloadlyOperators(country);
   const filteredOperators = useMemo(
-    () => operators.filter((o) => (mode === "AIRTIME" ? true : o.data === true)),
+    () => operators.filter((o) => (mode === "airtime" ? true : o.data === true)),
     [operators, mode]
   );
 
   useEffect(() => {
-    setOperator(null);
-    setPackageId(null);
+    setSelectedOperator(null);
+    setSelectedPackageId(null);
   }, [country, mode]);
 
-  const numericLocal = Number(amountLocal) || 0;
-  // Rough conversion via USD rates; exact charge is computed server-side.
-  const usdApprox = numericLocal / (rates.fiat[country] || rates.fiat.NGN || 1500);
-  const fee = usdApprox * (feeBps / 10_000);
-  const totalUsd = usdApprox + fee;
-  const totalToken = totalUsd; // USDC ~1:1
+  const numericUsd = Number(usdAmount) || 0;
+  const fee = numericUsd * (feeBps / 10_000);
+  const totalUsd = numericUsd + fee;
+  const totalTokenAmount = totalUsd;
   const balance = balances[token] ?? 0;
   const valid =
-    !!operator &&
-    phone.replace(/\D/g, "").length >= 8 &&
-    (mode === "AIRTIME" ? numericLocal > 0 : !!packageId) &&
-    totalToken <= balance;
+    !!selectedOperator &&
+    phone.trim().length >= 8 &&
+    numericUsd > 0 &&
+    totalTokenAmount <= balance &&
+    (mode === "airtime" || selectedPackageId != null);
 
   async function handleSubmit() {
-    if (!valid || !operator) return;
-    const res = await purchase({
-      operatorId: operator.id,
-      phone: phone.trim(),
-      amount: mode === "AIRTIME" ? numericLocal : undefined,
-      packageId: mode === "DATA" ? packageId ?? undefined : undefined,
-      token,
-      country,
+    if (!selectedOperator) return;
+    const tokenUnits = parseUnits(totalTokenAmount.toFixed(TOKENS[token].decimals), TOKENS[token].decimals);
+    const result = await purchase({
+      tokenSymbol: token,
+      tokenAmount: tokenUnits,
+      operatorId: selectedOperator.id,
+      amount: numericUsd,
+      recipientPhone: phone,
+      recipientCountryCode: country,
     });
-    if (res) {
-      setResult(res);
+    if (result) {
+      setPurchaseResult(result);
+      setPurchasedLabel({ phone, operator: selectedOperator.name, mode, amount: numericUsd });
       markFirstActionComplete();
-      if (address) addRecentPhone("topup-phone", address, phone.trim());
+      addRecentPhone("topup-phone", address, phone);
       notify({
-        category: "send",
-        title: mode === "DATA" ? "Data top-up submitted" : "Airtime top-up submitted",
-        message: `${operator.name} · ${phone.trim()}`,
+        category: "airtime",
+        title: `${mode === "data" ? "Data" : "Airtime"} top-up submitted`,
+        message: `$${numericUsd.toFixed(2)} to ${phone} via ${selectedOperator.name} is confirmed on-chain and sent to the provider.`,
         href: "/topup",
       });
     }
   }
 
+  const { status: reloadlyStatus } = useReloadlyStatusPoll(
+    purchaseResult?.transactionId ?? null,
+    purchaseResult?.status ?? null
+  );
+
+  const receiptStatus: ReceiptStatus =
+    reloadlyStatus === "SUCCESSFUL" || reloadlyStatus === "SUCCESS"
+      ? "success"
+      : reloadlyStatus === "FAILED" || reloadlyStatus === "REFUNDED"
+        ? "error"
+        : "pending";
+
   function resetTopup() {
-    setResult(null);
-    setAmountLocal("");
+    setPurchaseResult(null);
+    setPurchasedLabel(null);
+    setUsdAmount("");
     setPhone("");
-    setPackageId(null);
+    setSelectedPackageId(null);
     setReviewOpen(false);
   }
 
-  if (result) {
+  if (purchaseResult && purchasedLabel) {
     return (
       <div className="space-y-4 animate-slide-up">
         <ReceiptCard
-          status="success"
-          title="Top-up submitted"
+          status={receiptStatus}
+          title={receiptStatus === "success" ? "Top-up complete" : receiptStatus === "error" ? "Top-up failed" : "Top-up processing"}
           rows={[
-            { label: "Operator", value: operator?.name ?? "" },
-            { label: "Phone", value: phone },
-            { label: "Status", value: "Processing" },
+            { label: "Operator", value: purchasedLabel.operator },
+            { label: "Phone", value: purchasedLabel.phone },
+            { label: "Amount", value: `$${purchasedLabel.amount.toFixed(2)}` },
+            { label: "Status", value: String(reloadlyStatus ?? purchaseResult.status ?? "Submitted") },
           ]}
-          explorerUrl={result.hash ? `https://testnet.arcscan.app/tx/${result.hash}` : undefined}
+          explorerUrl={purchaseResult.hash ? `https://testnet.arcscan.app/tx/${purchaseResult.hash}` : undefined}
           explorerLabel="View on Arc Explorer"
           onDone={resetTopup}
           doneLabel="Send another top-up"
@@ -128,11 +144,13 @@ export default function TopUpPage() {
   // Same portfolio-wash glass as Send / Swap / Deposit / Move.
   const cardClass = "sheet-card";
 
-  const stepOneDone = !!operator;
+  // Card 1 is "filled" once an operator is chosen; cards 2 and 3 wait for it.
+  const stepOneDone = !!selectedOperator;
 
   return (
     <div className="space-y-4 animate-slide-up">
       <div className="flex flex-col gap-4">
+        {/* Card 1 — What */}
         <div className={cardClass + " space-y-4"}>
           <div>
             <label className="text-xs text-ink-muted">Country</label>
@@ -148,19 +166,22 @@ export default function TopUpPage() {
               ))}
             </select>
           </div>
+
           <CategoryTabs value={mode} onChange={setMode} />
+
           <div>
             <label className="text-xs text-ink-muted mb-1.5 block">Network operator</label>
             <OperatorSelector
               operators={filteredOperators}
               loading={operatorsLoading}
               error={operatorsError}
-              selectedId={operator?.id ?? null}
-              onSelect={setOperator}
+              selectedId={selectedOperator?.id ?? null}
+              onSelect={setSelectedOperator}
             />
           </div>
         </div>
 
+        {/* Card 2 — Details */}
         <fieldset
           disabled={!stepOneDone}
           aria-disabled={!stepOneDone}
@@ -174,26 +195,39 @@ export default function TopUpPage() {
               placeholder="+234 801 234 5678"
               className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
             />
-            <RecentSuggestions items={recentPhones} onPick={setPhone} />
+            <RecentSuggestions values={recentPhones} onSelect={setPhone} />
           </div>
-          {mode === "DATA" && operator && (
-            <PackageGrid operatorId={operator.id} selectedId={packageId} onSelect={setPackageId} />
-          )}
-          {mode === "AIRTIME" && (
+
+          {mode === "data" && selectedOperator && (
             <div>
-              <label className="text-xs text-ink-muted">Amount (local currency)</label>
+              <label className="text-xs text-ink-muted mb-1.5 block">Data package</label>
+              <PackageGrid
+                operatorId={selectedOperator.id}
+                selectedId={selectedPackageId}
+                onSelect={(id, priceUsd) => {
+                  setSelectedPackageId(id);
+                  if (priceUsd != null) setUsdAmount(String(priceUsd));
+                }}
+              />
+            </div>
+          )}
+
+          {mode === "airtime" && (
+            <div>
+              <label className="text-xs text-ink-muted">Amount (USD)</label>
               <input
                 type="number"
                 inputMode="decimal"
-                value={amountLocal}
-                onChange={(e) => setAmountLocal(e.target.value)}
-                placeholder="1000"
+                value={usdAmount}
+                onChange={(e) => setUsdAmount(e.target.value)}
+                placeholder="1.00"
                 className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
               />
             </div>
           )}
         </fieldset>
 
+        {/* Card 3 — Pay with */}
         <fieldset
           disabled={!stepOneDone}
           aria-disabled={!stepOneDone}
@@ -218,19 +252,16 @@ export default function TopUpPage() {
               ))}
             </div>
           </div>
-          {numericLocal > 0 && (
+
+          {numericUsd > 0 && (
             <div className="space-y-1.5 text-sm">
-              <div className="flex justify-between">
-                <span className="text-ink-muted">Approx. USD</span>
-                <span className="stat-mono">${usdApprox.toFixed(2)}</span>
-              </div>
               <div className="flex justify-between">
                 <span className="text-ink-muted">Fee ({(feeBps / 100).toFixed(2)}%)</span>
                 <span className="stat-mono">${fee.toFixed(2)}</span>
               </div>
               <div className="flex justify-between font-semibold">
                 <span>Total charged</span>
-                <span className="stat-mono">{formatTokenAmount(totalToken, token)} {token}</span>
+                <span className="stat-mono">{formatTokenAmount(totalTokenAmount, token)} {token}</span>
               </div>
               <p className="text-xs text-ink-muted stat-mono">Balance: {formatTokenAmount(balance, token)}</p>
             </div>
@@ -270,15 +301,15 @@ export default function TopUpPage() {
       >
         <div className="space-y-4">
           <div className="sheet-card text-center space-y-1">
-            <p className="text-xs text-ink-muted">{mode === "DATA" ? "You're buying data" : "You're buying airtime"}</p>
-            <p className="stat-mono text-4xl font-bold tracking-[-0.03em]">{amountLocal || "—"}</p>
+            <p className="text-xs text-ink-muted">{mode === "data" ? "You're buying data" : "You're buying airtime"}</p>
+            <p className="stat-mono text-4xl font-bold tracking-[-0.03em]">${numericUsd.toFixed(2)}</p>
           </div>
           <div className="sheet-card space-y-2 text-sm">
             {[
-              { label: "Operator", value: operator?.name ?? "" },
+              { label: "Operator", value: selectedOperator?.name ?? "" },
               { label: "Phone", value: phone },
               { label: "Fee", value: `$${fee.toFixed(2)} (${(feeBps / 100).toFixed(2)}%)` },
-              { label: "Total charged", value: `${formatTokenAmount(totalToken, token)} ${token}` },
+              { label: "Total charged", value: `${formatTokenAmount(totalTokenAmount, token)} ${token}` },
             ].map((r) => (
               <div key={r.label} className="flex justify-between gap-4">
                 <span className="text-ink-muted">{r.label}</span>
