@@ -272,7 +272,7 @@ export function MoveNetworksPanel() {
           ))}
         </div>
         <ErrorNotice message={shownError} />
-        <div className="grid grid-cols-3 gap-3">
+        <div className="transfer-sheet-actions grid grid-cols-3 gap-3">
           <button type="button" onClick={() => setReviewing(false)} disabled={working} className="btn-vlite-secondary min-h-[48px] disabled:opacity-50">
             Back
           </button>
@@ -370,17 +370,19 @@ export function MoveNetworksPanel() {
       )}
 
       <ErrorNotice message={error} />
-      <button
-        type="button"
-        onClick={() => {
-          setError(null);
-          setReviewing(true);
-        }}
-        disabled={!valid || working}
-        className="btn-vlite-primary w-full min-h-[52px]"
-      >
-        Review
-      </button>
+      <div className="transfer-sheet-actions">
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setReviewing(true);
+          }}
+          disabled={!valid || working}
+          className="btn-vlite-primary w-full min-h-[52px]"
+        >
+          Review
+        </button>
+      </div>
 
       <p className={clsx("flex items-center justify-center gap-1.5 text-[11px]", sourceGasWarning ? "text-warning" : "text-ink-muted")}>
         <Fuel size={11} aria-hidden />
