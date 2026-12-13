@@ -37,8 +37,6 @@ export function AmountEntryPanel({
 }) {
   const { address } = useAccount();
   const addRecentAmount = useRecentHistoryStore((s) => s.addRecent);
-  // Scoped per-token — a recent USDC amount isn't a useful suggestion when
-  // the offer being viewed is denominated in cirBTC.
   const recentAmounts = useRecentHistoryStore((s) => s.getRecent(`p2p-amount-${offer.tokenSymbol}`, address));
 
   const token = TOKENS[offer.tokenSymbol];
@@ -46,14 +44,10 @@ export function AmountEntryPanel({
   const max = Number(formatUnits(offer.maxAmount, token.decimals));
   const rate = Number(formatUnits(offer.rate, 18));
 
-  // Amount unit: the offer's token, or the offer's fiat. Starts on the fiat when it is the person's own local currency (a bank
-  // account saved in that fiat, else their device region), otherwise on the token. `amount` (the token amount that is locked)
-  // stays the single source of truth for the page — fiat typing is converted into it with the offer's own rate, nothing else.
   const bankAccounts = useProfileStore((s) => s.getProfile(address).bankAccounts);
   const [mode, setMode] = useState<"token" | "fiat">(() => (prefersFiat(offer.fiatCurrency, bankAccounts) ? "fiat" : "token"));
   const [fiatInput, setFiatInput] = useState("");
 
-  /** Fiat typed by the person -> token amount, floored to the token's decimals with the offer rate in integer math (exactly what gets locked). */
   function fiatToToken(fiat: string): string {
     const n = Number(fiat);
     if (!fiat || !Number.isFinite(n) || n <= 0 || offer.rate <= 0n) return "";
@@ -80,7 +74,6 @@ export function AmountEntryPanel({
 
   function switchMode(next: "token" | "fiat") {
     if (next === mode) return;
-    // Carry the current amount across for display only; `amount` itself is untouched until the person edits.
     if (next === "fiat") {
       const current = Number(amount) || 0;
       setFiatInput(current > 0 ? String(Math.round(current * rate * 100) / 100) : "");
@@ -92,11 +85,9 @@ export function AmountEntryPanel({
   const usdValue = numericAmount * usdPrice;
   const fiatValue = numericAmount * rate;
 
-  // Maker (seller/depositor) pays a fee on top of the amount they lock.
   const makerFee = numericAmount * (makerFeeBps / 10_000);
   const totalDebit = numericAmount + makerFee;
 
-  // Taker (buyer) has their fee, if any, deducted from what they receive — 0% by default.
   const takerFee = numericAmount * (takerFeeBps / 10_000);
   const buyerReceives = numericAmount - takerFee;
 
@@ -106,11 +97,10 @@ export function AmountEntryPanel({
   const aboveMax = numericAmount > max;
   const insufficientBalance = isDepositor && totalDebit > balance;
   const hasError = belowMin || aboveMax || insufficientBalance;
-  // The summary below only appears once the amount is valid (inside the offer's limits and within the balance rules above).
   const valid = numericAmount > 0 && !hasError;
 
   return (
-    <div className="glass-panel p-5 space-y-4">
+    <div className="sheet-card space-y-4">
       <div>
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <label className="text-sm font-medium text-ink-muted">Amount ({mode === "fiat" ? offer.fiatCurrency : offer.tokenSymbol})</label>
@@ -192,7 +182,7 @@ export function AmountEntryPanel({
         {isDepositor ? (
           <>
             <div className="flex items-center justify-between text-sm">
-              <span className="text-ink-muted">You&apos;ll lock</span>
+              <span className="text-ink-muted">You'll lock</span>
               <span className="stat-mono">{formatTokenAmount(numericAmount, offer.tokenSymbol)} {offer.tokenSymbol}</span>
             </div>
             {makerFeeBps > 0 && (
