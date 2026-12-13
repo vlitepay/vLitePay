@@ -1,16 +1,22 @@
-/* Main cards inside bottom sheets (Send, Swap, Earn, Deposit, Move, Other chains, Top up, P2P accept).
-   Same glass + brand wash language as the Home portfolio card and Pay preview. */
+/* Main cards inside bottom sheets (Send, Swap, Earn, Deposit, Move, Other chains, Top up, P2P).
+   Glass + brand wash — same family as the Home portfolio card and Pay preview. */
 .sheet-card {
   position: relative;
   overflow: hidden;
-  border-radius: 1.5rem;
   isolation: isolate;
+  border-radius: 1.5rem;
+  padding: 1rem;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  background-color: rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.5);
 }
 
-/* Reuse glass-panel tokens via composition in components; this file only adds wash + radius clip. */
-.sheet-card.glass-panel,
-.sheet-card {
-  /* glass-panel utilities applied in JSX where needed; wash always present */
+.dark .sheet-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 .sheet-card::before {
