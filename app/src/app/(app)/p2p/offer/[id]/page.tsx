@@ -56,11 +56,7 @@ export default function OfferDetailPage() {
   const { makerFeeBps, takerFeeBps } = useProtocolFee();
   const { allowance, refetch: refetchAllowance } = useAllowance(offer?.tokenSymbol ?? "USDC");
   const { approveToken, acceptOffer, busy, error } = useEscrowActions();
-  // Resolved from Supabase by merchant address — works for any viewer, not
-  // just the merchant viewing their own offer (see hooks/useMerchantAvatars.ts).
   const merchantAvatars = useMerchantAvatars([offer?.merchant]);
-  // Same on-chain reverseResolve lookup OfferCard already uses — falls back
-  // to the truncated address below when the merchant has no username.
   const { data: merchantUsername } = useUsernameOf(offer?.merchant);
   const setActiveTradeId = useVLiteStore((s) => s.setActiveTradeId);
 
@@ -68,12 +64,8 @@ export default function OfferDetailPage() {
   const [useAlternateTimer, setUseAlternateTimer] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
 
-  // "isDepositor" means the current user is the one locking crypto into escrow when
-  // accepting this offer — i.e. the maker/seller side of the fee model, who pays the
-  // maker fee on top of the trade amount. The buyer (taker) never pays anything extra.
   const isDepositor = offer?.side === OfferSide.MerchantBuys;
   const isOwnOffer = !!offer && !!address && offer.merchant.toLowerCase() === address.toLowerCase();
-  // Buy and Sell (Accept) are off while the merchant is not currently approved. Unknown read = not restricted.
   const merchantApprovals = useMerchantApprovals([offer?.merchant]);
   const merchantRestricted = !!offer && merchantApprovals[offer.merchant.toLowerCase()] === false;
   const decimals = offer ? TOKENS[offer.tokenSymbol].decimals : 6;
@@ -86,21 +78,18 @@ export default function OfferDetailPage() {
     }
   })() : 0n;
 
-  // Mirrors the contract's exact integer math — (amount * feeBps) / 10_000 — so the
-  // approval/deposit total always matches what P2PEscrow will actually pull.
   const makerFeeUnits = (amountUnits * BigInt(makerFeeBps)) / 10_000n;
   const depositTotalUnits = amountUnits + makerFeeUnits;
   const needsApproval = isDepositor && allowance < depositTotalUnits;
 
   const rate = offer ? Number(offer.rate) / 1e18 : 0;
   const fiatValue = numericAmount * rate;
-  const fiatAmountScaled = BigInt(Math.round(fiatValue * 100)); // 2dp-scaled, matches contract's informational fiatAmount
+  const fiatAmountScaled = BigInt(Math.round(fiatValue * 100));
 
   const min = offer ? Number(offer.minAmount) / 10 ** decimals : 0;
   const max = offer ? Number(offer.maxAmount) / 10 ** decimals : 0;
   const makerFeeAmount = numericAmount * (makerFeeBps / 10_000);
   const totalDebitIfDepositor = numericAmount + makerFeeAmount;
-  // Over the offer's max: named explicitly, and the button is already off (it requires numericAmount <= max).
   const aboveMax = !!offer && numericAmount > max;
   const valid =
     offer &&
@@ -140,14 +129,13 @@ export default function OfferDetailPage() {
     );
   }
 
-  // Human terms without the trailing PAY: line, plus the accepted payment-method labels from it (none for older offers).
   const { text: termsText, methods: payMethods } = parseTerms(offer.terms);
 
   return (
     <OfferAcceptSheet
       footer={
         <div className="space-y-3">
-        {aboveMax && <p className="text-sm text-danger text-center">Above this offer&apos;s max.</p>}
+        {aboveMax && <p className="text-sm text-danger text-center">Above this offer's max.</p>}
         <ErrorNotice message={error} />
 
         <button onClick={handleAccept} disabled={isOwnOffer || merchantRestricted || !valid || busy || !address} className="btn-vlite-primary w-full">
@@ -167,7 +155,7 @@ export default function OfferDetailPage() {
       }
     >
     <div key={params.id} className="space-y-4 pb-6">
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-panel p-5">
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="sheet-card">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <MerchantAvatar
@@ -193,7 +181,6 @@ export default function OfferDetailPage() {
 
         {termsText && (
           <div className="mt-4 rounded-2xl bg-white/40 dark:bg-white/5 p-3">
-            {/* About two lines by default; "More" only appears when the note is long enough to be cut. */}
             <p className={clsx("text-sm text-ink-muted", !termsOpen && "line-clamp-2")}>{termsText}</p>
             {(termsText.length > 90 || termsText.includes("\n")) && (
               <button
@@ -226,7 +213,7 @@ export default function OfferDetailPage() {
         takerFeeBps={takerFeeBps}
       />
 
-      <div className="glass-panel p-4">
+      <div className="sheet-card">
         <p className="text-sm font-medium mb-2 flex items-center gap-1.5">
           <Clock size={14} className="text-vlite-gold" /> Release window
         </p>
