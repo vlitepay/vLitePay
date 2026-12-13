@@ -230,32 +230,20 @@ export default function TopUpPage() {
                 <RecentSuggestions values={recentPhones} onSelect={setPhone} />
               </div>
 
-              {mode === "data" && selectedOperator && (
-                <div>
-                  <label className="text-xs text-ink-muted mb-1.5 block">Data package</label>
-                  <PackageGrid
-                    operatorId={selectedOperator.id}
-                    selectedId={amount}
-                    onSelect={(id, priceUsd) => {
-                      setAmount(priceUsd ?? null);
-                    }}
-                  />
-                </div>
-              )}
-
-              {mode === "airtime" && (
-                <div>
-                  <label className="text-xs text-ink-muted">Amount (USD)</label>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    value={amount ?? ""}
-                    onChange={(e) => setAmount(e.target.value === "" ? null : Number(e.target.value))}
-                    placeholder="1.00"
-                    className="w-full mt-1 stat-mono rounded-xl px-3 py-2.5 bg-white/50 dark:bg-white/5 border border-white/30 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-vlite-cyan"
-                  />
-                </div>
-              )}
+              <div>
+                <label className="text-xs text-ink-muted mb-1.5 block">
+                  {mode === "data" ? "Data package" : "Amount"}
+                </label>
+                <PackageGrid
+                  key={selectedOperator?.id ?? "none"}
+                  operator={selectedOperator}
+                  selectedAmount={amount}
+                  onSelect={setAmount}
+                  token={token}
+                  tokenPrice={tokenPrice}
+                  feeBps={feeBps}
+                />
+              </div>
             </>
         </fieldset>
 
