@@ -121,7 +121,7 @@ export default function TopUpPage() {
   );
 
   const receiptStatus: ReceiptStatus =
-    reloadlyStatus === "SUCCESSFUL" || reloadlyStatus === "SUCCESS"
+    reloadlyStatus === "SUCCESSFUL"
       ? "success"
       : reloadlyStatus === "FAILED" || reloadlyStatus === "REFUNDED"
         ? "failed"
@@ -139,7 +139,7 @@ export default function TopUpPage() {
     return (
       <div className="space-y-4 animate-slide-up">
         <ReceiptCard
-          status={receiptStatus === "failed" ? "error" : receiptStatus === "success" ? "success" : "pending"}
+          status={receiptStatus}
           title={
             receiptStatus === "success"
               ? "Top-up complete"
