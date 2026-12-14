@@ -15,6 +15,8 @@ import { GetStartedCard } from "@/components/GetStartedCard";
 import { InstallAppCard } from "@/components/InstallAppCard";
 import { SectionHeader } from "@/components/SectionHeader";
 import { PullToRefresh } from "@/components/PullToRefresh";
+import { AssetDetailSheet } from "@/components/AssetDetailSheet";
+import { TransferSheet, type TransferSheetKind } from "@/components/transfer/TransferSheet";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useExchangeRates } from "@/hooks/useExchangeRates";
 import { useEarnVaults, useEarnPositions } from "@/hooks/useAppKitEarn";
@@ -34,6 +36,10 @@ export default function HomePage() {
   };
   const portfolioHidden = useVLiteStore((s) => s.portfolioHidden);
   const togglePortfolioHidden = useVLiteStore((s) => s.togglePortfolioHidden);
+
+  // Asset detail sheet (Your assets row → balance + chains → Send / Move).
+  const [assetSymbol, setAssetSymbol] = useState<TokenSymbol | null>(null);
+  const [transferKind, setTransferKind] = useState<TransferSheetKind | null>(null);
 
   // Earn — read-only positions for every vault exploreVaults returned
   // (USDC/EURC). Deposit/withdraw are never called here.
@@ -85,6 +91,18 @@ export default function HomePage() {
     [balances, prices, earnUsd, otherChainUsd]
   );
 
+  function openTransferFromAsset(kind: TransferSheetKind, token?: TokenSymbol) {
+    setAssetSymbol(null);
+    if (token) {
+      // Prefill Send with this asset; recipient stays empty unless already set.
+      useSendPrefillStore.getState().setPrefill({
+        recipient: useSendPrefillStore.getState().recipient,
+        token,
+      });
+    }
+    setTransferKind(kind);
+  }
+
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <div className="space-y-4 animate-slide-up">
@@ -128,14 +146,28 @@ export default function HomePage() {
             hidden={portfolioHidden}
             earn={earnRowsBase}
             compact
+            onSelectAsset={(symbol) => setAssetSymbol(symbol)}
+            onSelectEarn={() => setTransferKind("earn")}
           />
         </section>
 
         <HomeRecentCard />
 
         <InstallAppCard />
-
       </div>
+
+      <AssetDetailSheet
+        symbol={assetSymbol}
+        amount={assetSymbol ? balances[assetSymbol] ?? 0 : 0}
+        price={assetSymbol ? prices[assetSymbol] ?? 0 : 0}
+        hidden={portfolioHidden}
+        onClose={() => setAssetSymbol(null)}
+        onSend={() => openTransferFromAsset("send", assetSymbol ?? undefined)}
+        onMove={() => openTransferFromAsset("networks")}
+        onOther={() => openTransferFromAsset("other")}
+      />
+
+      <TransferSheet kind={transferKind} onClose={() => setTransferKind(null)} />
     </PullToRefresh>
   );
 }
