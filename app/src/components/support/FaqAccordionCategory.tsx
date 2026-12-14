@@ -55,8 +55,8 @@ export function FaqAccordionCategory({ category, query }: { category: FaqCategor
   }
 
   return (
-    <div className="glass-panel overflow-hidden">
-      <div className="flex items-center gap-2.5 px-4 py-3.5 border-b border-white/15 dark:border-white/5">
+    <div className="sheet-card overflow-hidden !p-0">
+      <div className="flex items-center gap-2.5 px-4 py-3.5 border-b border-black/[0.06] dark:border-white/10">
         <div className={`h-8 w-8 rounded-full glass-panel-flush flex items-center justify-center shrink-0 ${ICON_COLOR[category.icon]}`}>
           <Icon size={15} />
         </div>

@@ -24,19 +24,17 @@ export default function SupportPage() {
 
   return (
     <div className="space-y-4 animate-slide-up pb-6">
-      <div>
-        <h1 className="font-display text-xl font-semibold flex items-center gap-2">
-          <LifeBuoy size={20} className="text-vlite-cyan" /> FAQ &amp; Support
+      <div className="px-0.5">
+        <h1 className="font-display text-xl font-semibold tracking-tight flex items-center gap-2">
+          <LifeBuoy size={20} className="text-vlite-cyan" /> Support
         </h1>
-        <p className="text-sm text-ink-muted mt-1">
-          Guides for P2P trading, becoming a merchant, disputes, and escrow, searchable below.
-        </p>
+        <p className="text-sm text-ink-muted mt-0.5">P2P, merchants, disputes, and fees.</p>
       </div>
 
       <FaqSearch value={query} onChange={setQuery} />
 
       {filteredCategories.length === 0 ? (
-        <div className="glass-panel p-8 text-center text-sm text-ink-muted">
+        <div className="sheet-card p-8 text-center text-sm text-ink-muted">
           No results for "{query}". Try a different search term, or reach out to the team below.
         </div>
       ) : (
