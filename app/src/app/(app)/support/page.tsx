@@ -34,7 +34,7 @@ export default function SupportPage() {
       <FaqSearch value={query} onChange={setQuery} />
 
       {filteredCategories.length === 0 ? (
-        <div className="sheet-card p-8 text-center text-sm text-ink-muted">
+        <div className="glass-panel p-8 text-center text-sm text-ink-muted">
           No results for "{query}". Try a different search term, or reach out to the team below.
         </div>
       ) : (
