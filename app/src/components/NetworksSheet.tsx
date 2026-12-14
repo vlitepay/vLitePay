@@ -49,12 +49,12 @@ export function NetworksSheet({
       }
     >
       <div className="space-y-4">
-        <div className="glass-panel p-5 text-center">
+        <div className="sheet-card p-5 text-center">
           <p className="text-xs text-ink-muted">Total across networks</p>
           <p className="stat-mono mt-1 text-3xl font-bold tracking-[-0.03em]">{hidden ? "••••••" : format(totalUsd)}</p>
         </div>
 
-        <ul className="glass-panel divide-y divide-black/[0.06] overflow-hidden !p-0 dark:divide-white/[0.06]">
+        <ul className="sheet-card divide-y divide-black/[0.06] dark:divide-white/[0.06] overflow-hidden !p-0">
           {visible.map(({ network, usd, address }) => {
             const missing = !network.isHome && !address;
             return (
