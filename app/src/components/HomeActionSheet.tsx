@@ -180,7 +180,7 @@ export function HomeActionSheet({
                   </>
                 );
                 const base = clsx(
-                  "glass-panel flex flex-col items-center gap-3 py-6 text-center transition-all duration-150",
+                  "sheet-card flex flex-col items-center gap-3 py-6 text-center transition-all duration-150",
                   t.fullWidth && "col-span-2"
                 );
                 return t.href ? (
