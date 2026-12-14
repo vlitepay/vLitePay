@@ -48,7 +48,9 @@ export function OperatorSelector({
           onClick={() => onSelect(op)}
           className={clsx(
             "rounded-xl py-2.5 px-2 flex flex-col items-center gap-1.5 transition-colors",
-            selectedId === op.id ? "bg-vlite-navy-light text-white" : "glass-panel-flush text-ink-muted"
+            selectedId === op.id
+              ? "bg-vlite-navy-light text-white shadow-sm"
+              : "bg-white/40 dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/10 text-ink-muted hover:bg-white/55 dark:hover:bg-white/[0.07]"
           )}
         >
           {op.logoUrls?.[0] ? (
