@@ -283,22 +283,24 @@ export function AppKitSwapPanel() {
 
       {renderSwapError()}
 
-      {!quote ? (
-        <button onClick={handleGetQuote} disabled={!canQuote || quoting} className="btn-vlite-primary w-full">
-          {quoting ? "Getting quote…" : "Get quote"}
-        </button>
-      ) : (
-        <button onClick={handleConfirm} disabled={swapping} className="btn-vlite-primary w-full">
-          {swapping ? (
-            <>
-              <Loader2 size={16} className="animate-spin" />
-              Confirming swap…
-            </>
-          ) : (
-            "Confirm swap"
-          )}
-        </button>
-      )}
+      <div className="transfer-sheet-actions">
+        {!quote ? (
+          <button onClick={handleGetQuote} disabled={!canQuote || quoting} className="btn-vlite-primary w-full min-h-[52px]">
+            {quoting ? "Getting quote…" : "Get quote"}
+          </button>
+        ) : (
+          <button onClick={handleConfirm} disabled={swapping} className="btn-vlite-primary w-full min-h-[52px]">
+            {swapping ? (
+              <>
+                <Loader2 size={16} className="animate-spin" />
+                Confirming swap…
+              </>
+            ) : (
+              "Confirm swap"
+            )}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
