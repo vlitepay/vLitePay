@@ -173,11 +173,6 @@ export default function TopUpPage() {
 
   return (
     <div className="space-y-4 animate-slide-up">
-      <header className="px-0.5">
-        <h1 className="font-display text-xl font-semibold tracking-tight">Top up</h1>
-        <p className="text-sm text-ink-muted mt-0.5">Airtime or data, paid with USDC or EURC on Arc.</p>
-      </header>
-
       <div className="flex flex-col gap-4">
         <div className={cardClass + " space-y-4"}>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">1 · Where & network</p>
